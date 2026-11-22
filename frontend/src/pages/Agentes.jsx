@@ -120,7 +120,7 @@ function AgentesGeneral({ client }) {
           description="Un agente por canal, todos con el mismo cerebro. Elige un canal para configurarlo o revisar su estado."
           icon={Radio} aside={{ label: 'Canales conectados', value: statusLoading || statusUnknown ? '—' : `${connected} de ${usable.length}`, detail: statusUnknown ? 'No se pudo leer el estado de todos los canales' : 'Instagram, email, llamadas y WhatsApp' }} />
       </motion.div>
-      {failedQs.length > 0 && (
+      {statusUnknown && failedQs.length > 0 && (
         <motion.div variants={fade}>
           <Card className="p-4 text-sm text-rose-600">
           No se pudo cargar el estado real de algunos canales; esos aparecen como «Sin estado». <button className="underline" onClick={() => failedQs.forEach((q) => q.refetch())}>Reintentar</button>

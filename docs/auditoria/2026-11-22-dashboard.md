@@ -41,8 +41,8 @@ Coincide con `lib/roles.js PAGE_ROLES`. Ningún rol cae en una ruta que no puede
 
 | # | Ruta | Hallazgo | Sev. | Evidencia | Estado |
 |---|---|---|---|---|---|
-| 1 | /agentes | Si falla `/api/config` (u otra fuente de estado), los canales salían como «Configurar» y el hero como «Canales conectados **0 de 4**»: un dato supuesto presentado como real. El aviso rojo lo reconocía («puede no ser cierto»), pero el número igual se mostraba. | P0 | `agentes-antes.jpg`; `503 GET /api/config` | **Arreglado** (15a44b3): el canal muestra «Sin estado» y el hero «—» con el motivo. `agentes-despues.jpg` |
-| 2 | /equipo | Sin Supabase configurado, el hero decía «Miembros registrados **0**» junto al aviso «falta conectar Supabase». | P0 | `equipo-antes.jpg` | **Arreglado** (15a44b3): «—». `equipo-despues.jpg` |
+| 1 | /agentes | Si falla `/api/config` (u otra fuente de estado), los canales salían como «Configurar» y el hero como «Canales conectados **0 de 4**»: un dato supuesto presentado como real. El aviso rojo lo reconocía («puede no ser cierto»), pero el número igual se mostraba. | P0 | `agentes-antes.jpg`; `503 GET /api/config` | **Arreglado** (b131d6e, f38d917): un canal cuyo dato no se pudo leer queda «Sin estado», el hero muestra «—» con el motivo, y el aviso aparece solo en ese caso y reintenta las consultas que fallaron. En `agentes-despues.jpg` falla `/api/config`, pero ningún canal depende de ella (el proveedor de WhatsApp no es `web`), así que el «0 de 4» es dato leído de `/integrations`. |
+| 2 | /equipo | Sin Supabase configurado, el hero decía «Miembros registrados **0**» junto al aviso «falta conectar Supabase». | P0 | `equipo-antes.jpg` | **Arreglado** (b131d6e): «—». `equipo-despues.jpg` |
 | 3 | /clientes, /finanzas | El MRR ($600.000) suma `acme` (el cliente demo, según CLAUDE.md) y `auditoria`, a $200.000 cada uno. Si producción tiene la misma cartera, Finanzas muestra ingresos que no existen. | P0 (backend) | `clientes-antes.jpg`, `finanzas-antes.jpg`; `GET /api/clients` → `["acme","auditoria","losetaschile"]` sobre la copia del `state.json` de producción | **Reportado a CORE.** No se parchea en el frontend: decidir qué cliente cuenta como ingreso es regla de negocio. |
 | 4 | /pipeline (operador, y admin en modo sin auth) | Con la autenticación apagada, `GET /api/pooledge/excel-review` responde 401 («no autorizado»), `lib/api.js` lo toma como sesión vencida y manda al login. En producción (auth activa) no ocurre. | P2 (backend, solo dev) | `api.py` ~l.768 `if not request.state.auth: 401`; la captura del Pipeline con admin salió como login | **Reportado a CORE.** |
 | 5 | todas | El dorado se repetía en cada vista: el eyebrow del hero (champagne), **cada** eyebrow de sección «01 / …» (gold-deep) y el halo animado del botón global «Buscar leads». La dirección pide dorado una sola vez por vista. | P1 | `gold.cjs`: en / había 4 eyebrows de sección dorados más el halo | **Arreglado:** eyebrows de sección en pewter (como la primitiva `Eyebrow`); se quitó el `<Glow>` del botón global. El eyebrow del hero queda como único acento. |
@@ -82,3 +82,13 @@ Decisiones que necesita Diego:
 2. Llamadas: ¿se suma al menú en Clientes/Agentes o sigue oculta mientras Vapi esté pospuesto?
 3. ¿Fusionar **Avances + Ciclo** en una sola página «Trabajo» con pestañas (Pedidos · Autónomo · Auditoría)?
 4. ¿**Funciones** sigue como página aparte o pasa a ser una pestaña de Ciclo?
+
+## Verificación (2026-11-22)
+
+- `python3 -m unittest discover -s tests -t .`: 1912 tests, OK.
+- `npm run build`: sin errores. El único warning (chunk > 500 kB) también aparece en `origin/main`.
+- `npm test` (frontend): 44 pass, 0 fail.
+- Recorrido «después»: 0 errores de página en las rutas de los 5 roles, misma navegación por rol.
+  El operador ahora entra; en el «antes», el 401 del hallazgo 4 lo mandaba al login.
+- Revisor: sin bloqueantes. Sus dos hallazgos importantes en Agentes (falla de Instagram no
+  reflejada en el contador; aviso que solo miraba `/api/config`) quedaron corregidos.
