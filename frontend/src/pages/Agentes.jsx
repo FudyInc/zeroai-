@@ -26,6 +26,9 @@ const TONES = {
   bad: 'text-rose-600 bg-rose-50',
 }
 
+// Estado de un canal cuya fuente falló o aún no tiene datos: no se afirma nada.
+const UNKNOWN = { t: 'Sin estado', tone: 'soon' }
+
 export default function Agentes() {
   const { client, scoped } = useApp()
   // El operador (scoped) solo ve el panel de Instagram: las demás consultas
@@ -58,8 +61,7 @@ function AgentesGeneral({ client }) {
     ? `${n} ${n === 1 ? 'lead respondió' : 'leads respondieron'} en 24h`
     : null
 
-  const UNKNOWN = { t: 'Sin estado', tone: 'soon' }
-  const igStatus = !ig ? { t: igQ.isError ? 'Sin estado' : '…', tone: 'soon' }
+  const igStatus = igQ.isError ? UNKNOWN : !ig ? { t: '…', tone: 'soon' }
     : !ig.connected ? { t: 'Meta no conectado', tone: 'warn' }
     : ig.lead_form_ids.length === 0 ? { t: 'Sin formularios', tone: 'warn' }
     : { t: 'Conectado', tone: 'ok' }
@@ -74,21 +76,21 @@ function AgentesGeneral({ client }) {
     {
       key: 'email', name: 'Email', branded: true, chip: 'bg-white border border-zinc-200',
       desc: 'Envía un pitch con demo a un prospecto y los seguimientos por correo.',
-      status: integrationsQ.isError ? UNKNOWN : integrations?.email ? { t: 'Conectado', tone: 'ok' } : { t: 'Configurar', tone: 'warn' },
+      status: !integrations ? UNKNOWN : integrations.email ? { t: 'Conectado', tone: 'ok' } : { t: 'Configurar', tone: 'warn' },
       onClick: () => nav(integrations?.email ? '/vender' : '/config'),
       activity: activityLine(emailReplied),
     },
     {
       key: 'call', name: 'Llamadas', branded: true, chip: '',
       desc: 'Llama con un agente de voz (Fernanda) por teléfono.',
-      status: integrationsQ.isError ? UNKNOWN : integrations?.vapi ? { t: 'Conectado', tone: 'ok' } : { t: 'Configurar', tone: 'warn' },
+      status: !integrations ? UNKNOWN : integrations.vapi ? { t: 'Conectado', tone: 'ok' } : { t: 'Configurar', tone: 'warn' },
       onClick: () => nav('/llamadas'),
       activity: null,
     },
     {
       key: 'wa', name: 'WhatsApp', branded: true, chip: 'bg-white border border-zinc-200',
       desc: 'Configura el agente, vincula WhatsApp Web y revisa o responde sus chats.',
-      status: (integrationsQ.isError || cfgQ.isError || readinessQ.isError) ? UNKNOWN : ((integrations?.whatsapp_provider === 'web' && cfg?.whatsapp && whatsappAssigned) ||
+      status: !integrations || (integrations.whatsapp_provider === 'web' && (cfgQ.isError || readinessQ.isError)) ? UNKNOWN : ((integrations?.whatsapp_provider === 'web' && cfg?.whatsapp && whatsappAssigned) ||
                (integrations?.whatsapp_provider === 'meta' && integrations?.whatsapp_cloud))
         ? { t: 'Número asignado', tone: 'ok' } : { t: 'Configurar / probar', tone: 'warn' },
       onClick: () => nav('/whatsapp'),
@@ -107,6 +109,7 @@ function AgentesGeneral({ client }) {
   const connected = usable.filter((a) => a.status?.tone === 'ok').length
   // Mientras cargan los estados, un "0 de 4" sería un dato falso que luego salta.
   // Si alguna fuente falló, el total no se puede afirmar: se muestra "—" con el motivo.
+  const failedQs = [igQ, cfgQ, integrationsQ, readinessQ].filter((q) => q.isError)
   const statusUnknown = usable.some((a) => a.status === UNKNOWN)
   const statusLoading = igQ.isLoading || cfgQ.isLoading || integrationsQ.isLoading || readinessQ.isLoading
 
@@ -117,10 +120,10 @@ function AgentesGeneral({ client }) {
           description="Un agente por canal, todos con el mismo cerebro. Elige un canal para configurarlo o revisar su estado."
           icon={Radio} aside={{ label: 'Canales conectados', value: statusLoading || statusUnknown ? '—' : `${connected} de ${usable.length}`, detail: statusUnknown ? 'No se pudo leer el estado de todos los canales' : 'Instagram, email, llamadas y WhatsApp' }} />
       </motion.div>
-      {cfgQ.isError && (
+      {failedQs.length > 0 && (
         <motion.div variants={fade}>
           <Card className="p-4 text-sm text-rose-600">
-          No se pudo cargar el estado real de algunos canales; esos aparecen como «Sin estado». <button className="underline" onClick={() => cfgQ.refetch()}>Reintentar</button>
+          No se pudo cargar el estado real de algunos canales; esos aparecen como «Sin estado». <button className="underline" onClick={() => failedQs.forEach((q) => q.refetch())}>Reintentar</button>
           </Card>
         </motion.div>
       )}

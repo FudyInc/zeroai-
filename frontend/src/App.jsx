@@ -7,7 +7,6 @@ import { Plus, Menu, ArrowLeft, Search, ChevronDown, Check } from 'lucide-react'
 import { api, setToken } from './lib/api'
 import { supabase } from './lib/supabase'
 import { Button, Input, Select, Card } from './components/ui'
-import { Glow } from './components/Glow'
 import Sidebar from './components/Sidebar'
 import Login from './components/Login'
 import LeadModal from './components/LeadModal'
@@ -198,14 +197,12 @@ export default function App() {
                 <BusinessSwitcher clients={clients} client={client} onSelect={setClient}
                   canAdd={canAddBusiness} onAdd={() => setNewBusinessOpen(true)} />
               )}
-              <Glow>
-                {/* En móvil queda solo el "+": la etiqueta se come el ancho del
-                    título y la acción se entiende igual por el icono. */}
-                <Button variant="primary" onClick={() => setRunOpen(true)}
-                  className="max-sm:px-3" title="Buscar leads">
-                  <Plus size={15} /> <span className="max-sm:hidden">Buscar leads</span>
-                </Button>
-              </Glow>
+              {/* En móvil queda solo el "+": la etiqueta se come el ancho del
+                  título y la acción se entiende igual por el icono. */}
+              <Button variant="primary" onClick={() => setRunOpen(true)}
+                className="max-sm:px-3" title="Buscar leads">
+                <Plus size={15} /> <span className="max-sm:hidden">Buscar leads</span>
+              </Button>
             </div>
           </header>
 

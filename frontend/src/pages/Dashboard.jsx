@@ -141,11 +141,11 @@ export default function Dashboard() {
             <Eyebrow>Salud</Eyebrow>
             <SectionTitle className="mt-0.5">Salud del embudo</SectionTitle>
             <div className="text-xs text-zinc-400 mt-0.5">% de leads que pasó el filtro</div>
-            <div className="text-[44px] leading-none font-display font-extrabold text-gold-deep text-center mt-5 tabular-nums tracking-tight">
+            <div className="text-[44px] leading-none font-display font-extrabold text-brand text-center mt-5 tabular-nums tracking-tight">
               {boardQ.isLoading ? '—' : <CountUp value={pct} />}%
             </div>
             <div className="w-full h-2 bg-zinc-100 rounded-full mt-3 overflow-hidden">
-              <motion.div className="h-full bg-gold rounded-full" {...meterFill(pct)} />
+              <motion.div className="h-full bg-brand-surface rounded-full" {...meterFill(pct)} />
             </div>
             <div className="mt-5 space-y-3 text-sm">
               <Row c="#64748b" l="En proceso" v={openN} />

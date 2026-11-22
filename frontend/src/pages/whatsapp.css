@@ -65,7 +65,7 @@
   line-height: 1.12;
   letter-spacing: -.035em;
 }
-.wa-hero h1 span { color: #ead6a8; }
+.wa-hero h1 span { color: inherit; }
 .wa-hero-main > p { max-width: 650px; margin-top: 11px; color: #dce5dc; font-size: 13px; line-height: 1.65; }
 .wa-hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .wa-meta-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid rgba(255,255,255,.16); border-radius: 100px; background: rgba(255,255,255,.07); color: #f1f5ef; font-size: 11px; font-weight: 600; }

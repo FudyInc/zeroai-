@@ -83,7 +83,7 @@ export default function Clientes() {
                     <SectionTitle className="capitalize text-base">{clientLabel(a.client)}</SectionTitle>
                     <div className="text-xs text-zinc-500 mt-1">{a.leads_per_mo ? `${a.leads_per_mo} leads/mes` : 'leads a medida'}</div>
                   </div>
-                  <div className="text-sm font-extrabold text-gold-deep tabular-nums shrink-0">{a.price_clp ? clp(a.price_clp) : 'Custom'}</div>
+                  <div className="text-sm font-extrabold text-brand tabular-nums shrink-0">{a.price_clp ? clp(a.price_clp) : 'Custom'}</div>
                 </div>
 
                 <div className="mt-4 space-y-3">
