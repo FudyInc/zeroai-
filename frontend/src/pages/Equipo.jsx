@@ -80,7 +80,7 @@ export default function Equipo() {
         <WorkspaceHero eyebrow="Administración" title="Equipo"
           description="Revisa las cuentas del dashboard, sus roles, actividad reciente y trabajo pendiente."
           icon={ShieldCheck}
-          aside={{ label: 'Miembros registrados', value: data ? users.length : '—', detail: 'Administra el acceso desde cada perfil' }} />
+          aside={{ label: 'Miembros registrados', value: data && configured ? users.length : '—', detail: 'Administra el acceso desde cada perfil' }} />
       </motion.div>
 
       <section className="workspace-section">

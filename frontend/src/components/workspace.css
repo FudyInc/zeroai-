@@ -61,7 +61,7 @@
 .workspace-hero-aside small { display: block; margin-top: 11px; color: #becbc1; font-size: 10px; line-height: 1.4; }
 
 .workspace-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 2px; }
-.workspace-section-eyebrow { color: var(--color-gold-deep); }
+.workspace-section-eyebrow { color: var(--color-pewter); }
 .workspace-section-heading h2 { margin-top: 5px; color: var(--color-zinc-900); font-family: var(--font-display); font-size: clamp(19px, 2.2vw, 24px); font-weight: 800; letter-spacing: -.025em; }
 .workspace-section-heading p { margin-top: 3px; color: var(--color-zinc-500); font-size: 12px; }
 .workspace-section-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
