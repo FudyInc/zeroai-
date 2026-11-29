@@ -7,19 +7,30 @@ debe revisar `configurado()` y avisar el motivo.
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
 import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional
 
-from .config import (LINEAR_API_URL, LINEAR_LABEL_PEDIDO, LINEAR_TEAM_KEY,
-                     LINEAR_TIMEOUT_SECONDS)
+from .config import (LINEAR_API_URL, LINEAR_LABEL_PEDIDO, LINEAR_PII_MASK,
+                     LINEAR_PII_PATTERNS, LINEAR_TEAM_KEY, LINEAR_TIMEOUT_SECONDS)
 
 _TEAM_ID_CACHE: Dict[str, str] = {}
+_LABEL_ID_CACHE: Dict[str, Optional[str]] = {}
+_PII = [re.compile(p) for p in LINEAR_PII_PATTERNS]
 
 
 class LinearError(RuntimeError):
     """Falla de Linear con un mensaje corto; nunca incluye la key."""
+
+
+def enmascarar(texto: str) -> str:
+    """Oculta emails, teléfonos y RUT: Linear es un servicio externo."""
+    for patron in _PII:
+        texto = patron.sub(LINEAR_PII_MASK, texto)
+    return texto
 
 
 def _key() -> str:
@@ -71,14 +82,20 @@ def team_id(key: str = LINEAR_TEAM_KEY) -> str:
 
 def label_id(nombre: str = LINEAR_LABEL_PEDIDO) -> Optional[str]:
     """Id de la etiqueta, o None si no existe (el issue se crea sin etiqueta)."""
+    if nombre in _LABEL_ID_CACHE:
+        return _LABEL_ID_CACHE[nombre]
     data = _gql("query { issueLabels(first: 100) { nodes { id name } } }")
     for lb in (data.get("issueLabels") or {}).get("nodes") or []:
         if str(lb.get("name", "")).lower() == nombre.lower():
+            _LABEL_ID_CACHE[nombre] = lb["id"]
             return lb["id"]
+    logging.info("Linear: no existe la etiqueta %r; los issues se crean sin etiqueta", nombre)
+    _LABEL_ID_CACHE[nombre] = None
     return None
 
 
-def _issue(node: Any) -> Dict[str, str]:
+def _issue(payload: Any) -> Dict[str, str]:
+    node = payload.get("issue") if isinstance(payload, dict) and payload.get("success") else None
     if not isinstance(node, dict) or not node.get("id"):
         raise LinearError("Linear no devolvió el issue")
     return {"id": node["id"], "identifier": node.get("identifier", ""), "url": node.get("url", "")}
@@ -91,11 +108,11 @@ def crear_issue(titulo: str, descripcion: str) -> Dict[str, str]:
         entrada["labelIds"] = [etiqueta]
     data = _gql("mutation($input: IssueCreateInput!) { issueCreate(input: $input) "
                 "{ success issue { id identifier url } } }", {"input": entrada})
-    return _issue((data.get("issueCreate") or {}).get("issue"))
+    return _issue(data.get("issueCreate"))
 
 
 def actualizar_issue(issue_id: str, descripcion: str) -> Dict[str, str]:
     data = _gql("mutation($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, "
                 "input: $input) { success issue { id identifier url } } }",
                 {"id": issue_id, "input": {"description": descripcion}})
-    return _issue((data.get("issueUpdate") or {}).get("issue"))
+    return _issue(data.get("issueUpdate"))

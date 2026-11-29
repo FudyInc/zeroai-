@@ -170,6 +170,15 @@ LINEAR_LABEL_PEDIDO = "Feature"
 LINEAR_TIMEOUT_SECONDS = 15
 LINEAR_TITLE_MAX_CHARS = 120
 
+# Datos personales que se enmascaran antes de mandar texto a Linear (servicio externo).
+# Teléfono = 8+ dígitos con +, espacios, guiones o paréntesis (no atrapa "120 m2" ni "$1.250.000").
+LINEAR_PII_MASK = "[dato oculto]"
+LINEAR_PII_PATTERNS = (
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
+    r"\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b",
+    r"(?<![\w.$])\+?\(?\d(?:[\s\-()]*\d){7,}",
+)
+
 # "Demanda real" de un hueco = clientes distintos que lo pidieron. Se recuerdan
 # los más recientes hasta este tope; el contador n_clientes nunca baja.
 GAP_MAX_CLIENTES_RECORDADOS = 500

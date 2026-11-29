@@ -46,8 +46,10 @@ def _gap_client_id(who: Any) -> str:
 
 def gap_n_clientes(item: Dict[str, Any]) -> int:
     """Clientes distintos que pidieron lo mismo; en huecos viejos, al menos 1."""
-    return max(int(item.get("n_clientes") or 0), 1 if not item.get("clientes") else 0,
-               len(item.get("esperando") or []))
+    ids = {_gap_client_id(e.get("chat_id") or e.get("lead_key")) for e in item.get("esperando") or []}
+    ids |= set(item.get("clientes") or [])
+    ids.discard("")
+    return max(int(item.get("n_clientes") or 0), len(ids), 1)
 
 
 def _now() -> str:
@@ -368,7 +370,7 @@ class SessionMemory:
             huecos[clave] = item
         if not (item.get("tipo") == "pedido" and tipo != "pedido"):
             item["tipo"] = tipo if tipo in ("pregunta", "pedido") else "pregunta"
-        self._count_gap_client(item, lead_key or chat_id)
+        self._count_gap_client(item, chat_id or lead_key)
         if chat_id:
             item["chat_id"] = str(chat_id)[:120]
             # Everyone still waiting for this same answer, not only the last one.
@@ -386,7 +388,7 @@ class SessionMemory:
     def _count_gap_client(item: Dict[str, Any], who: str) -> None:
         """Suma un cliente distinto a la demanda del hueco (no se vacía al resolver)."""
         if "clientes" not in item:           # hueco anterior a este campo
-            previos = [_gap_client_id(e.get("lead_key") or e.get("chat_id"))
+            previos = [_gap_client_id(e.get("chat_id") or e.get("lead_key"))
                        for e in item.get("esperando") or []]
             item["clientes"] = list(dict.fromkeys(p for p in previos if p))
             item["n_clientes"] = max(1, len(item["clientes"]))

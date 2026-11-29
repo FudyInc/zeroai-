@@ -88,7 +88,7 @@ def crm_status(file_path: str = "crm.json") -> dict:
     return {"crm": "respaldo_local_solo_lectura", "crm_json_modificado": mtime}
 
 
-def make_memory(file_path: str = "state.json") -> SessionMemory:
+def make_memory(file_path: str = "state.json", fresh: bool = False) -> SessionMemory:
     """Cloud state (ICP, secuencias) if Supabase está configurado — si la tabla
     app_state aún no existe, cae al archivo local sin romper nada. Esa primera caída
     deja el marcador de "estado local retenido": mientras exista, se usa el archivo
@@ -99,7 +99,7 @@ def make_memory(file_path: str = "state.json") -> SessionMemory:
             return SessionMemory(file_path)
         try:
             from .memory_supabase import SupabaseMemory
-            return SupabaseMemory()
+            return SupabaseMemory(fresh=fresh)
         except Exception as e:   # tabla ausente / red — degradar a local con aviso
             estado_retenido.marcar(str(e))
             print(f"[zero] estado en la nube no disponible ({e}); uso {file_path} local",

@@ -128,7 +128,7 @@ function CaseRow({ item, client, options, linear, onDone, onOpenChat }) {
         {item.tipo === 'pedido'
           ? <span className="wa-attn-repeat">{item.n_clientes} {item.n_clientes === 1 ? 'cliente distinto' : 'clientes distintos'}</span>
           : item.veces > 1 && <span className="wa-attn-repeat">Se repitió {item.veces} veces</span>}
-        {item.tipo === 'pedido' && item.linear_url && (
+        {item.tipo === 'pedido' && item.linear_url?.startsWith('https://linear.app/') && (
           <a className="wa-attn-repeat" href={item.linear_url} target="_blank" rel="noopener noreferrer">
             {item.linear_identifier} <ExternalLink size={12} />
           </a>

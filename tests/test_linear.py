@@ -5,6 +5,8 @@ Nunca se llama a Linear real: se mockea `urllib.request.urlopen` o `zero.linear`
 import io
 import json
 import os
+import threading
+import time
 import unittest
 import urllib.error
 from unittest import mock
@@ -64,6 +66,11 @@ class DemandaReal(unittest.TestCase):
         mem.add_knowledge_gap("losetaschile", PEDIDO, lead_key="lead-juan", tipo="pedido")
         self.assertEqual(mem.list_knowledge_gaps("losetaschile")[0]["n_clientes"], 2)
 
+    def test_mismo_cliente_con_y_sin_lead_key_cuenta_uno(self):
+        mem, _ = _memoria()
+        mem.add_knowledge_gap("losetaschile", PEDIDO, chat_id="56911112222@c.us", tipo="pedido")
+        self.assertEqual(mem.list_knowledge_gaps("losetaschile")[0]["n_clientes"], 1)
+
     def test_orden_por_clientes_antes_que_mensajes(self):
         mem, _ = _memoria()
         for _ in range(5):                     # un solo cliente insistiendo
@@ -114,9 +121,37 @@ class ClienteLinear(unittest.TestCase):
     def test_crear_sin_etiqueta_si_no_existe(self):
         with mock.patch.object(linear, "team_id", return_value="t1"), \
                 mock.patch.object(linear, "label_id", return_value=None), \
-                mock.patch.object(linear, "_gql", return_value={"issueCreate": {"issue": ISSUE}}) as g:
+                mock.patch.object(linear, "_gql", return_value={"issueCreate": {"success": True, "issue": ISSUE}}) as g:
             self.assertEqual(linear.crear_issue("t", "d"), ISSUE)
             self.assertNotIn("labelIds", g.call_args[0][1]["input"])
+
+
+    def test_success_false_es_error(self):
+        with mock.patch.object(linear, "team_id", return_value="t1"), \
+                mock.patch.object(linear, "label_id", return_value=None), \
+                mock.patch.object(linear, "_gql", return_value={"issueCreate": {"success": False, "issue": ISSUE}}):
+            with self.assertRaises(linear.LinearError):
+                linear.crear_issue("t", "d")
+
+    def test_label_id_se_cachea_tambien_la_ausencia(self):
+        linear._LABEL_ID_CACHE.clear()
+        self.addCleanup(linear._LABEL_ID_CACHE.clear)
+        with mock.patch.object(linear, "_gql", return_value={"issueLabels": {"nodes": []}}) as g:
+            self.assertIsNone(linear.label_id("Feature"))
+            self.assertIsNone(linear.label_id("Feature"))
+        self.assertEqual(g.call_count, 1)
+
+
+class Enmascarado(unittest.TestCase):
+    def test_oculta_datos_personales(self):
+        for dato in ("+56 9 1234 5678", "912345678", "juan@x.cl", "12.345.678-9", "(2) 2345-6789"):
+            out = linear.enmascarar(f"escribir a {dato} por favor")
+            self.assertNotIn(dato, out)
+            self.assertIn("[dato oculto]", out)
+
+    def test_no_toca_medidas_ni_precios(self):
+        for txt in ("120 m2", "3x4", "$1.250.000", "$45.000", "45.000 CLP", "borde 50x50", "40 m2 para 2026"):
+            self.assertEqual(linear.enmascarar(txt), txt)
 
 
 class EndpointLinear(unittest.TestCase):
@@ -180,6 +215,49 @@ class EndpointLinear(unittest.TestCase):
         for dato in ("56911112222", "c.us", "lead-maria", "Maria Perez"):
             self.assertNotIn(dato, enviado)
         self.assertIn("distintos que lo pidieron: 1", enviado)
+
+    def test_privacidad_enmascara_pedido_y_motivo(self):
+        self.mem.add_knowledge_gap("losetaschile", "Cotizar 50 m2, llamar al 912345678",
+                                   "Pidió escribir a juan@x.cl", lead_key="q", tipo="pedido")
+        with mock.patch.object(linear, "crear_issue", return_value=ISSUE) as c:
+            self._enviar(_gap_key("Cotizar 50 m2, llamar al 912345678"))
+        enviado = " ".join(c.call_args[0])
+        self.assertNotIn("912345678", enviado)
+        self.assertNotIn("juan@x.cl", enviado)
+        self.assertIn("50 m2", enviado)
+
+    def test_dos_envios_concurrentes_crean_una_sola_vez(self):
+        def lento(*a):
+            time.sleep(0.2)
+            return ISSUE
+        resultados = []
+        with mock.patch.object(linear, "crear_issue", side_effect=lento) as c, \
+                mock.patch.object(linear, "actualizar_issue", return_value=ISSUE) as a:
+            hilos = [threading.Thread(target=lambda: resultados.append(self._enviar()["accion"]))
+                     for _ in range(2)]
+            for h in hilos:
+                h.start()
+            for h in hilos:
+                h.join()
+        self.assertEqual(c.call_count, 1)
+        self.assertEqual(a.call_count, 1)
+        self.assertEqual(sorted(resultados), ["actualizado", "creado"])
+
+    def test_recarga_sin_cache_antes_de_escribir(self):
+        with mock.patch.object(linear, "crear_issue", return_value=ISSUE):
+            self._enviar()
+        self.assertEqual(api.make_memory.call_args.kwargs, {"fresh": True})
+
+    def test_caso_desaparecido_no_pierde_el_issue(self):
+        def borra(*a):
+            self.mem.clients["losetaschile"]["knowledge_gaps"].pop(self.clave)
+            return ISSUE
+        with mock.patch.object(linear, "crear_issue", side_effect=borra), \
+                self.assertLogs(level="WARNING"):
+            r = self._enviar()
+        self.assertEqual((r["ok"], r["huerfano"], r["identifier"], r["url"]), (True, True, "ZER-12", ISSUE["url"]))
+        self.assertTrue(any(a["action"] == "linear_issue" and a["identifier"] == "ZER-12"
+                            for a in self.mem.actions))
 
     def test_502_ante_error_de_linear(self):
         with mock.patch.object(linear, "crear_issue", side_effect=linear.LinearError("Linear HTTP 500")):

@@ -2083,8 +2083,9 @@ class AttentionLinear(BaseModel):
 
 def _linear_issue_text(client: str, item: dict) -> tuple:
     """Título y descripción para Linear. Sin teléfonos, chats ni nombres de contactos."""
+    from zero.linear import enmascarar
     nombre = CLIENT_DISPLAY_NAMES.get(client, client)
-    pedido = " ".join(str(item.get("pregunta", "")).split())
+    pedido = enmascarar(" ".join(str(item.get("pregunta", "")).split()))
     titulo = f"[{nombre}] {pedido}"
     if len(titulo) > LINEAR_TITLE_MAX_CHARS:
         titulo = titulo[:LINEAR_TITLE_MAX_CHARS - 1].rstrip() + "…"
@@ -2094,8 +2095,11 @@ def _linear_issue_text(client: str, item: dict) -> tuple:
               f"- Primera vez: {item.get('primera', '-')}",
               f"- Última vez: {item.get('ultima', '-')}"]
     if item.get("reason"):
-        lineas.append(f"- Motivo: {item['reason']}")
+        lineas.append(f"- Motivo: {enmascarar(item['reason'])}")
     return titulo, "\n".join(lineas)
+
+
+_linear_lock = threading.Lock()   # un envío a la vez: doble clic u otro operador no duplican el issue
 
 
 @app.post("/api/whatsapp/attention/linear")
@@ -2104,33 +2108,40 @@ def whatsapp_attention_linear(body: AttentionLinear, client: str = Query(...)):
     from zero import linear
     if not linear.configurado():
         raise HTTPException(status_code=503, detail="Linear no está configurado: falta LINEAR_API_KEY")
-    memory = make_memory(STATE_PATH)
-    item = next((i for i in memory.list_knowledge_gaps(client, incluir_resueltas=True)
-                 if i.get("clave") == body.clave), None)
-    if not item:
-        raise HTTPException(status_code=404, detail="Ese caso ya no existe")
-    if item.get("tipo") != "pedido":
-        raise HTTPException(status_code=409, detail="Solo los pedidos van a Linear")
-    titulo, descripcion = _linear_issue_text(client, item)
-    try:
-        if item.get("linear_id"):
-            issue = linear.actualizar_issue(item["linear_id"], descripcion)
-            accion = "actualizado"
+    with _linear_lock:
+        memory = make_memory(STATE_PATH)
+        item = next((i for i in memory.list_knowledge_gaps(client, incluir_resueltas=True)
+                     if i.get("clave") == body.clave), None)
+        if not item:
+            raise HTTPException(status_code=404, detail="Ese caso ya no existe")
+        if item.get("tipo") != "pedido":
+            raise HTTPException(status_code=409, detail="Solo los pedidos van a Linear")
+        titulo, descripcion = _linear_issue_text(client, item)
+        try:
+            if item.get("linear_id"):
+                issue = linear.actualizar_issue(item["linear_id"], descripcion)
+                accion = "actualizado"
+            else:
+                issue = linear.crear_issue(titulo, descripcion)
+                accion = "creado"
+        except linear.LinearError as e:
+            raise HTTPException(status_code=502, detail=str(e))
+        # La llamada tarda: recargar sin caché para no pisar lo que el agente guardó mientras tanto.
+        memory = make_memory(STATE_PATH, fresh=True)
+        hueco = (memory.clients.get(client, {}).get("knowledge_gaps") or {}).get(body.clave)
+        if hueco is not None:
+            hueco.update(linear_id=issue["id"], linear_identifier=issue["identifier"],
+                         linear_url=issue["url"], linear_enviado=datetime.now(timezone.utc).isoformat())
         else:
-            issue = linear.crear_issue(titulo, descripcion)
-            accion = "creado"
-    except linear.LinearError as e:
-        raise HTTPException(status_code=502, detail=str(e))
-    # La llamada tarda: recargar para no pisar lo que el agente guardó mientras tanto.
-    memory = make_memory(STATE_PATH)
-    hueco = (memory.clients.get(client, {}).get("knowledge_gaps") or {}).get(body.clave)
-    if hueco is not None:
-        hueco.update(linear_id=issue["id"], linear_identifier=issue["identifier"],
-                     linear_url=issue["url"], linear_enviado=datetime.now(timezone.utc).isoformat())
-    memory.log("linear_issue", client=client, clave=body.clave,
-               identifier=issue["identifier"], accion=accion)
-    memory.save()
-    return {"ok": True, "accion": accion, "identifier": issue["identifier"], "url": issue["url"]}
+            logging.warning("Linear: el caso %s de %s desapareció tras crear %s (%s)",
+                            body.clave, client, issue["identifier"], issue["url"])
+        memory.log("linear_issue", client=client, clave=body.clave,
+                   identifier=issue["identifier"], accion=accion)
+        memory.save()
+    out = {"ok": True, "accion": accion, "identifier": issue["identifier"], "url": issue["url"]}
+    if hueco is None:
+        out["huerfano"] = True
+    return out
 
 
 class AttentionAnswer(BaseModel):
