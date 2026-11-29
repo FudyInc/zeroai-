@@ -656,16 +656,98 @@ class PersistenceBackupTest(unittest.TestCase):
         self.assertEqual(load_json(bak), {"v": 1})  # la versión anterior quedó a salvo
 
     def test_save_json_never_leaves_a_half_written_file(self):
-        """Si la escritura del temporal fallara a mitad de camino, `path` no se
-        toca (nunca queda un archivo a medio escribir) — se prueba escribiendo
-        primero un archivo bueno y confirmando que sigue intacto tras crear (sin
-        completar) un .tmp con contenido basura."""
+        """Si el guardado se corta antes de poner el archivo nuevo en su lugar,
+        `path` queda intacto (nunca a medio escribir) y no sobra ningún temporal."""
+        from unittest import mock
+        from zero import persistence
         from zero.persistence import load_json, save_json
         path = self._tmp_path("crm.json")
         save_json(path, {"v": "bueno"})
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text("{ escritura interrumpida", "utf-8")   # simula un tmp a medias
+        real_replace = os.replace
+
+        def replace_que_falla(src, dst):
+            if Path(dst) == path:          # el paso final: se corta justo ahí
+                raise OSError("disco lleno")
+            return real_replace(src, dst)
+
+        with mock.patch.object(persistence.os, "replace", side_effect=replace_que_falla), \
+                self.assertRaises(OSError):
+            save_json(path, {"v": "nuevo"})
         self.assertEqual(load_json(path), {"v": "bueno"})     # path sigue intacto
+        self.assertEqual([p.name for p in path.parent.iterdir() if p.name.endswith(".tmp")], [])
+
+    def test_save_json_keeps_file_permissions(self):
+        """mkstemp crea con 0600: guardar no debe cambiar los permisos en silencio."""
+        from zero.persistence import save_json
+        path = self._tmp_path("state.json")
+        save_json(path, {"v": 1})
+        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+        os.chmod(path, 0o664)
+        save_json(path, {"v": 2})
+        self.assertEqual(path.stat().st_mode & 0o777, 0o664)
+
+    def test_save_json_never_leaves_path_missing_for_a_concurrent_reader(self):
+        """Carrera real (2026-11-29): save_json movía `path` a `.bak` y RECIÉN
+        después ponía el nuevo; en ese hueco `path` no existía, y un lector de
+        otro hilo (SessionMemory arranca vacía si no hay archivo) veía el estado
+        vacío — y si guardaba, lo pisaba. Un lector concurrente debe ver SIEMPRE
+        el archivo, con la versión vieja o la nueva, nunca nada."""
+        import threading
+        from zero.persistence import load_json, save_json
+        path = self._tmp_path("state.json")
+        save_json(path, {"v": 0, "relleno": "x" * 20000})
+        parar = threading.Event()
+        huecos = []
+
+        def lector():
+            while not parar.is_set():
+                if not path.exists():
+                    huecos.append("no existe")
+                    continue
+                try:
+                    load_json(path)
+                except RuntimeError as e:   # pragma: no cover — sería otra falla
+                    huecos.append(str(e))
+
+        hilos = [threading.Thread(target=lector) for _ in range(2)]
+        for h in hilos:
+            h.start()
+        try:
+            for i in range(1, 400):
+                save_json(path, {"v": i, "relleno": "x" * 20000})
+        finally:
+            parar.set()
+            for h in hilos:
+                h.join()
+        self.assertEqual(huecos, [])
+        self.assertEqual(load_json(path)["v"], 399)
+
+    def test_save_json_concurrent_writers_do_not_crash_or_corrupt(self):
+        """Dos hilos guardando a la vez compartían el mismo `<path>.tmp`: uno le
+        movía el temporal al otro y ese reventaba con FileNotFoundError. Cada
+        escritura usa su propio temporal; gana la última, sin excepciones."""
+        import threading
+        from zero.persistence import load_json, save_json
+        path = self._tmp_path("state.json")
+        save_json(path, {"v": "inicio"})
+        errores = []
+
+        def escritor(n):
+            for i in range(150):
+                try:
+                    save_json(path, {"v": f"{n}-{i}", "relleno": "y" * 5000})
+                except Exception as e:   # noqa: BLE001 — es justo lo que se prueba
+                    errores.append(repr(e))
+
+        hilos = [threading.Thread(target=escritor, args=(n,)) for n in range(3)]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join()
+        self.assertEqual(errores, [])
+        self.assertIn(load_json(path)["v"].split("-")[0], {"0", "1", "2"})
+        sobras = [p.name for p in path.parent.iterdir() if p.name.endswith(".tmp")]
+        self.assertEqual(sobras, [])             # ningún temporal huérfano
 
     def test_load_json_recovers_from_backup_when_main_file_is_corrupt(self):
         from zero.persistence import load_json, save_json
