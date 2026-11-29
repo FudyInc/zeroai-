@@ -1043,5 +1043,9 @@ ESTADO_CONFIRMACION = "SI"                            # lo que hay que escribir 
 # False = fail-closed: con el marcador puesto el envío automático queda bloqueado, igual
 # que con la nube caída (no se decide con un state.json que quizá no tiene lo último).
 # True = el guard lee el state.json local, que durante la retención es la fuente viva.
-# Política pendiente de decidir; cambiarla es cambiar esta constante.
-GUARD_USA_LOCAL_RETENIDO = False
+# Decisión de Diego (2026-11-29): True. Con False el agente de PoolEdge llevaba 4 días
+# sin responder solo (todo a revisión humana) desde la caída del 25-11. Riesgo aceptado:
+# una pausa manual puesta en la nube antes del corte y ausente del state.json local no
+# se respeta. Lo acota el propio guard: relee el chat real y se detiene si alguien
+# escribió después del cliente, y los eventos viejos se descartan por antigüedad.
+GUARD_USA_LOCAL_RETENIDO = True

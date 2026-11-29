@@ -155,11 +155,32 @@ class TestInterruptor(Base):
              contextlib.redirect_stderr(self.err):
             return whatsapp_web._guard_event_send(context, body, "acme")
 
-    def test_guard_de_whatsapp_bloquea_con_marcador_por_defecto(self):
+    def test_politica_vigente_usa_el_estado_local(self):
+        # Decisión de Diego 2026-11-29 (config.py): con el estado retenido el guard
+        # lee el state.json local en vez de bloquear todo el envío automático.
         from zero import config
-        self.assertFalse(config.GUARD_USA_LOCAL_RETENIDO)
-        with self.assertRaises(CloudStateUnavailable):     # fail-closed, como con la nube caída
+        self.assertTrue(config.GUARD_USA_LOCAL_RETENIDO)
+
+    def test_guard_de_whatsapp_bloquea_con_marcador_si_la_politica_es_fail_closed(self):
+        with mock.patch("zero.config.GUARD_USA_LOCAL_RETENIDO", False), \
+                self.assertRaises(CloudStateUnavailable):  # fail-closed, como con la nube caída
             self._guard()
+        self.assertEqual(self.nube.reads + self.nube.writes, 0)
+
+    def test_guard_local_respeta_una_pausa_manual_del_state_json(self):
+        from zero import whatsapp_web
+        mem = SessionMemory(self.state)
+        mem.set_client_agent_profile("acme", {"response_mode": "auto"})
+        mem.set_whatsapp_handoff("acme", "56911112222@c.us", "pausa manual del equipo")
+        mem.save()
+        estado_retenido.marcar("x")
+        context = {"message": {"chat_id": "56911112222@c.us"}}
+        body = {"chat_id": "56911112222@c.us", "to": "56911112222@c.us"}
+        with _nube(self.nube), \
+             mock.patch.dict(os.environ, {"STATE_PATH": self.state}), \
+             contextlib.redirect_stderr(self.err), \
+             self.assertRaisesRegex(RuntimeError, "El equipo tomó el chat"):
+            whatsapp_web._guard_event_send(context, body, "acme")
         self.assertEqual(self.nube.reads + self.nube.writes, 0)
 
     def test_guard_de_whatsapp_lee_local_si_la_politica_lo_permite(self):
