@@ -113,18 +113,41 @@ class TestInterruptor(Base):
                     SupabaseMemory(**kwargs)
         self.assertEqual(self.nube.reads, 0)
 
-    def test_constructor_directo_que_falla_deja_marcador(self):
+    def test_constructor_directo_que_falla_no_deja_marcador(self):
+        # El constructor no escribió nada local: no hay divergencia que proteger. El
+        # marcador lo pone solo make_memory, que es quien cae de verdad al archivo.
         self.nube.down = True
         with _nube(self.nube), self.assertRaises(SupabaseError):
             SupabaseMemory(fresh=True)
-        self.assertTrue(os.path.exists(self.marca))
+        self.assertFalse(os.path.exists(self.marca))
 
-    def _guard(self):
+    def test_caida_transitoria_en_el_guard_no_bloquea_envios_cuando_vuelve_la_nube(self):
+        self.nube.down = True
+        with self.assertRaises(SupabaseError):           # nube caída: fail-closed
+            self._guard(marcar=False)
+        self.assertFalse(os.path.exists(self.marca))
+        self.nube.down = False
+        try:
+            self._guard(marcar=False)                    # nube de vuelta: el guard la consulta
+        except RuntimeError as e:    # puede frenar por reglas posteriores; no por la nube
+            self.assertNotIsInstance(e, SupabaseError)
+        self.assertGreater(self.nube.reads, 0)
+        self.assertFalse(os.path.exists(self.marca))
+
+    def test_caida_real_a_local_en_make_memory_si_deja_marcador(self):
+        self.nube.down = True
+        with _nube(self.nube):
+            mem = self.make()
+        self.assertNotIsInstance(mem, SupabaseMemory)
+        self.assertTrue(estado_retenido.activo())
+
+    def _guard(self, marcar=True):
         from zero import whatsapp_web
         mem = SessionMemory(self.state)
         mem.set_client_agent_profile("acme", {"response_mode": "auto"})
         mem.save()
-        estado_retenido.marcar("x")
+        if marcar:
+            estado_retenido.marcar("x")
         context = {"message": {"chat_id": "56911112222@c.us"}}
         body = {"chat_id": "56911112222@c.us", "to": "56911112222@c.us"}
         with _nube(self.nube), \
