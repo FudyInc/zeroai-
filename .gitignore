@@ -17,6 +17,7 @@ tareas.json.tmp
 *.json.bak
 *.json.bak-*
 *.json.tmp
+*.json.*.tmp
 .venv/
 venv/
 
