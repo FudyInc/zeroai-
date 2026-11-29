@@ -107,11 +107,12 @@ class SupabaseMemory(SessionMemory):
         self.url = url.rstrip("/")
         self.key = key
         super().__init__(path=None)     # empty in-memory fields, no file
-        try:
-            self._load_cloud(force=fresh)   # may raise CloudStateUnavailable
-        except (SupabaseError, OSError, ValueError) as e:
-            estado_retenido.marcar(str(e))   # desde acá lo local diverge: no volver solo
-            raise
+        # Una falla acá solo levanta. El marcador de estado retenido lo pone
+        # store.make_memory, que es donde de verdad se cae al archivo local: un
+        # constructor directo (p.ej. el guard de WhatsApp, fresh=True) no escribió nada
+        # local, así que no hay divergencia que proteger, y marcar acá dejaba bloqueados
+        # todos los envíos automáticos aunque la nube volviera.
+        self._load_cloud(force=fresh)   # may raise CloudStateUnavailable / SupabaseError
 
     def _req(self, method: str, path: str, body=None, prefer=None, timeout: float = 20):
         # SupabaseError (incl. table-missing) propagates → make_memory falls back to local.
