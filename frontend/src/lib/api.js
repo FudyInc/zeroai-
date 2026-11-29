@@ -205,6 +205,10 @@ export const api = {
     req('/api/whatsapp/attention/dismiss?client=' + q(c), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave }),
     }),
+  sendAttentionToLinear: (c, clave) =>
+    req('/api/whatsapp/attention/linear?client=' + q(c), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave }),
+    }),
   config: () => req('/api/config'),
   clientIntegrations: (c) => req('/api/integrations?client=' + q(c)),
   setClientIntegration: (c, channel, values) =>

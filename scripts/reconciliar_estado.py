@@ -40,7 +40,8 @@ REGLAS DE FUSIÓN, por clave del snapshot (`SessionMemory.snapshot()`):
     knowledge_gaps     clave -> hueco. Gana el lado con el evento más reciente (ultima,
                        resuelta_en, atendida_en, descartada_en) como base; los campos que
                        solo tiene el otro se conservan; `veces` = el mayor, `primera` = la
-                       más antigua, `esperando` = unión por chat_id (vacío si el ganador
+                       más antigua, `clientes` = unión (con tope) y `n_clientes` = el mayor,
+                       `esperando` = unión por chat_id (vacío si el ganador
                        está resuelto/atendido/descartado). Sin marca o empate = conflicto.
     whatsapp_handoffs  lead -> pausa. Un solo lado: se conserva (más seguro: el agente
                        callado). En ambos y distinta: gana la de `at` más reciente.
@@ -86,7 +87,8 @@ from zero import estado_retenido  # noqa: E402
 from zero._env import load_env  # noqa: E402
 from zero._supabase import SupabaseError, sb_request  # noqa: E402
 from zero.config import (ESTADO_CONFIRMACION, ESTADO_RESPALDO_PREFIJO,  # noqa: E402
-                         ESTADO_RESPALDOS_DIR, MAX_KNOWLEDGE_VERSIONS)
+                         ESTADO_RESPALDOS_DIR, GAP_MAX_CLIENTES_RECORDADOS,
+                         MAX_KNOWLEDGE_VERSIONS)
 from zero.memory import SessionMemory, _parse  # noqa: E402
 from zero.persistence import load_json, save_json  # noqa: E402
 
@@ -335,6 +337,11 @@ def _hueco(f: Fusion, clave: str, ruta: str, n: Any, l: Any) -> Any:
     primeras = [p for p in (n.get("primera"), l.get("primera")) if _t(p)]
     if primeras:
         out["primera"] = min(primeras, key=_t)
+    if "clientes" in n or "clientes" in l:   # demanda real: unión, y el contador nunca baja
+        union = list(dict.fromkeys((n.get("clientes") or []) + (l.get("clientes") or [])))
+        out["clientes"] = union[-GAP_MAX_CLIENTES_RECORDADOS:]
+        out["n_clientes"] = max(int(n.get("n_clientes") or 0), int(l.get("n_clientes") or 0),
+                                len(union))
     if out.get("estado") in ("resuelta", "atendida", "descartada"):
         out["esperando"] = []
     else:
