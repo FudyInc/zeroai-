@@ -35,7 +35,8 @@ load_env()   # secrets locales (.env) — los de Render env ya están en os.envi
 from zero.cloud_env import backed_up_keys, load_into_environ, save_secret
 load_into_environ()   # + secretos guardados en la nube (sobreviven a redeploys)
 from zero.agents import build_agents
-from zero.config import (LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER,
+from zero.config import (LOGIN_LOCK_BASE_SECONDS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_PAIR,
+                         LOGIN_MAX_FAILS_PER_USER, LOGIN_MAX_TRUSTED_IPS_PER_USER, LOGIN_TRUSTED_IP_SECONDS,
                          LOGIN_MAX_TRACKED_KEYS, LOGIN_MAX_USERNAME_LEN, LOGIN_WINDOW_SECONDS, AGENCY_CLIENT_ID, CLIENT_DISPLAY_NAMES, CRM_OPEN_STAGES, CRM_STAGES,
                          MAX_CORRIDAS_RECORDADAS,
                          DEFAULT_INBOUND_CLIENT_ID, DEFAULT_INBOUND_WHATSAPP_NUMBER,
@@ -321,19 +322,44 @@ class Login(BaseModel):
     password: str
 
 
-_login_fails: dict = {}   # "u:<usuario>" / "ip:<ip>" -> [timestamps de intentos fallidos]
+_login_fails: dict = {}     # "u:<usuario>" / "ip:<ip>" / "p:<(usuario, ip)>" -> [timestamps de fallos]
+_login_trusted: dict = {}   # "u:<usuario>" -> {ip: timestamp del último login correcto desde ahí}
 _login_lock = threading.Lock()
+_login_now = time.time      # indirección para que los tests controlen el reloj
 
 
 def _login_recent(key: str, ahora: float) -> list:
     return [t for t in _login_fails.get(key, []) if ahora - t < LOGIN_WINDOW_SECONDS]
 
 
-def _login_blocked(user_key: str, ip_key: str) -> bool:
-    ahora = time.time()
+def _login_lock_remaining(key: str, tope: int, ahora: float) -> float:
+    """Segundos que le quedan al bloqueo de `key` (0 = libre). Al llegar al tope
+    el bloqueo dura LOGIN_LOCK_BASE_SECONDS desde el último fallo y se duplica por
+    cada fallo extra, sin pasar de la ventana: siempre vence."""
+    fallos = _login_recent(key, ahora)
+    if len(fallos) < tope:
+        return 0.0
+    dura = min(LOGIN_LOCK_BASE_SECONDS * 2 ** min(len(fallos) - tope, 30), LOGIN_WINDOW_SECONDS)
+    return max(0.0, fallos[-1] + dura - ahora)
+
+
+def _login_is_trusted(user_key: str, ip: str, ahora: float) -> bool:
+    ts = _login_trusted.get(user_key, {}).get(ip)
+    return ts is not None and ahora - ts < LOGIN_TRUSTED_IP_SECONDS
+
+
+def _login_blocked(user_key: str, ip_key: str, pair_key: Optional[str] = None,
+                   ip: Optional[str] = None) -> float:
+    """Segundos de espera (0 = puede intentar). El tope por usuario (respaldo
+    contra rotación de IPs) no aplica a una IP donde ese usuario ya entró bien."""
+    ahora = _login_now()
     with _login_lock:
-        return (len(_login_recent(user_key, ahora)) >= LOGIN_MAX_FAILS_PER_USER
-                or len(_login_recent(ip_key, ahora)) >= LOGIN_MAX_FAILS_PER_IP)
+        esperas = [_login_lock_remaining(ip_key, LOGIN_MAX_FAILS_PER_IP, ahora)]
+        if pair_key is not None:
+            esperas.append(_login_lock_remaining(pair_key, LOGIN_MAX_FAILS_PER_PAIR, ahora))
+        if ip is None or not _login_is_trusted(user_key, ip, ahora):
+            esperas.append(_login_lock_remaining(user_key, LOGIN_MAX_FAILS_PER_USER, ahora))
+        return max(esperas)
 
 
 def _login_evict_oldest(prefijo: str) -> bool:
@@ -346,18 +372,22 @@ def _login_evict_oldest(prefijo: str) -> bool:
     return True
 
 
-def _login_register_fail(user_key: str, ip_key: str) -> None:
+def _login_register_fail(user_key: str, ip_key: str, pair_key: Optional[str] = None) -> None:
     """Registra un fallo. Con la tabla llena se EXPULSA lo más antiguo en vez de
     ignorar lo nuevo (ignorarlo deja a un atacante llenar la tabla con claves
     inventadas y luego forzar un usuario real sin límite). La clave de usuario
-    es la que cuenta: tiene prioridad y desaloja IPs antes que usuarios; la de
-    IP es secundaria y nunca desaloja una clave de usuario."""
-    ahora = time.time()
+    tiene prioridad y desaloja IPs y pares antes que usuarios; la de par desaloja
+    IPs y pares; la de IP nunca desaloja una clave de usuario ni de par."""
+    ahora = _login_now()
     with _login_lock:
         if len(_login_fails) >= LOGIN_MAX_TRACKED_KEYS:   # primero, lo vencido
             for k in [k for k in _login_fails if not _login_recent(k, ahora)]:
                 _login_fails.pop(k, None)
-        for k, prefijos in ((user_key, ("ip:", "u:")), (ip_key, ("ip:",))):
+        claves = [(user_key, ("ip:", "p:", "u:"))]
+        if pair_key is not None:
+            claves.append((pair_key, ("ip:", "p:")))
+        claves.append((ip_key, ("ip:",)))
+        for k, prefijos in claves:
             if k not in _login_fails:
                 while len(_login_fails) >= LOGIN_MAX_TRACKED_KEYS:
                     if not any(_login_evict_oldest(pf) for pf in prefijos):
@@ -366,23 +396,41 @@ def _login_register_fail(user_key: str, ip_key: str) -> None:
                 _login_fails[k] = _login_recent(k, ahora) + [ahora]
 
 
+def _login_register_success(user_key: str, pair_key: str, ip: str) -> None:
+    """Limpia el par (no el contador por usuario: un login bueno del dueño no
+    debe regalarle intentos frescos a quien esté rotando IPs) y recuerda la IP."""
+    ahora = _login_now()
+    with _login_lock:
+        _login_fails.pop(pair_key, None)
+        ips = {i: t for i, t in _login_trusted.get(user_key, {}).items()
+               if ahora - t < LOGIN_TRUSTED_IP_SECONDS and i != ip}
+        ips[ip] = ahora
+        if len(ips) > LOGIN_MAX_TRUSTED_IPS_PER_USER:   # se queda con las más recientes
+            ips = dict(sorted(ips.items(), key=lambda kv: kv[1])[-LOGIN_MAX_TRUSTED_IPS_PER_USER:])
+        _login_trusted[user_key] = ips
+
+
 @app.post("/api/login")
 def login(body: Login, request: Request):
-    """Cuenta solo intentos fallidos, por usuario (control real) y por IP
-    (secundario). No hay tope global: un atacante no puede bloquear a todos."""
+    """Cuenta solo intentos fallidos: por par usuario+IP (freno principal), por IP
+    y por usuario (respaldo contra rotar IPs). Todos los bloqueos vencen y no hay
+    tope global: un atacante no puede bloquear a todos, ni dejar fuera al dueño
+    desde una IP donde ya entró. Ver LOGIN_* en zero/config.py."""
     from zero.auth import make_token, verify_password
     if len(body.username) > LOGIN_MAX_USERNAME_LEN:   # no inflar la tabla con claves enormes
         raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
-    user_key = "u:" + body.username.strip().lower()
-    ip_key = "ip:" + _client_ip(request)
-    if _login_blocked(user_key, ip_key):
-        raise HTTPException(status_code=429, detail="Demasiados intentos, espera unos minutos")
+    usuario = body.username.strip().lower()
+    ip = _client_ip(request)
+    user_key, ip_key, pair_key = "u:" + usuario, "ip:" + ip, "p:" + repr((usuario, ip))
+    espera = _login_blocked(user_key, ip_key, pair_key, ip)
+    if espera > 0:
+        raise HTTPException(status_code=429, detail="Demasiados intentos, espera unos minutos",
+                            headers={"Retry-After": str(max(1, int(-(-espera // 1))))})
     token = make_token(body.username) if verify_password(body.username, body.password) else None
     if not token:
-        _login_register_fail(user_key, ip_key)
+        _login_register_fail(user_key, ip_key, pair_key)
         raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
-    with _login_lock:
-        _login_fails.pop(user_key, None)
+    _login_register_success(user_key, pair_key, ip)
     return {"token": token}
 
 

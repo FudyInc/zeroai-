@@ -303,13 +303,17 @@ class LocalLoginSupabaseDownTest(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code
 
-    def test_per_user_lockout_does_not_block_other_users(self):
-        from zero.config import LOGIN_MAX_FAILS_PER_USER
-        for i in range(LOGIN_MAX_FAILS_PER_USER):
+    def test_failures_from_other_ips_do_not_lock_out_the_real_user(self):
+        from zero.config import LOGIN_MAX_FAILS_PER_PAIR
+        for i in range(LOGIN_MAX_FAILS_PER_PAIR):
             self.assertEqual(self._login_raw("lucas", "mala", f"10.0.0.{i}"), 401)
-        # bloqueado aunque la contraseña sea buena y la IP sea otra...
-        self.assertEqual(self._login_raw("lucas", self.PASSWORD, "10.9.9.9"), 429)
-        # ...pero otro usuario sigue entrando: no hay tope global.
+        # antes esto daba 429: 5 fallos ajenos dejaban fuera al dueño de la cuenta
+        self.assertEqual(self._login_raw("lucas", self.PASSWORD, "10.9.9.9"), 200)
+        # la IP que falla sí queda frenada para ese usuario
+        for _ in range(LOGIN_MAX_FAILS_PER_PAIR):
+            self._login_raw("lucas", "mala", "10.0.1.1")
+        self.assertEqual(self._login_raw("lucas", self.PASSWORD, "10.0.1.1"), 429)
+        # y otro usuario sigue entrando: no hay tope global.
         self.assertEqual(self._login_raw(self.USERNAME, self.PASSWORD, "10.8.8.8"), 200)
 
     def test_per_ip_lockout_is_secondary_and_scoped_to_that_ip(self):
