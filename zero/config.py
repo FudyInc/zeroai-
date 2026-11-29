@@ -955,11 +955,24 @@ LOCAL_LOGIN_ROLES = ("admin", "cro", "cto", "cco", "operador")
 LOCAL_LOGIN_SCOPED_ROLES = ("operador",)
 LOCAL_LOGIN_MIN_PASSWORD_LEN = 12
 
-# Límite de intentos FALLIDOS de POST /api/login (ventana deslizante). El tope por
-# usuario es el control real; el de IP es secundario (X-Forwarded-For es falsificable).
-LOGIN_MAX_FAILS_PER_USER = 5
+# Límite de intentos FALLIDOS de POST /api/login (ventana deslizante de
+# LOGIN_WINDOW_SECONDS). Tres contadores, cada uno con bloqueo que VENCE:
+#  - par usuario+IP: el freno principal. Frena a la IP que falla sin tocar al
+#    dueño que entra desde otra (antes el tope era solo por usuario y 5 fallos
+#    desde cualquier lado dejaban fuera al dueño mientras el atacante insistiera).
+#  - IP: secundario, frena a una IP que prueba muchos usuarios.
+#  - usuario (cualquier IP): respaldo contra rotar IPs (X-Forwarded-For es
+#    falsificable). Más alto, y no aplica a IPs donde ese usuario ya entró bien
+#    en los últimos LOGIN_TRUSTED_IP_SECONDS.
+# Al llegar al tope, el bloqueo dura LOGIN_LOCK_BASE_SECONDS y se duplica con cada
+# fallo extra (tope: LOGIN_WINDOW_SECONDS). Los intentos bloqueados no cuentan.
+LOGIN_MAX_FAILS_PER_PAIR = 5
 LOGIN_MAX_FAILS_PER_IP = 20
+LOGIN_MAX_FAILS_PER_USER = 30
 LOGIN_WINDOW_SECONDS = 900
+LOGIN_LOCK_BASE_SECONDS = 60
+LOGIN_TRUSTED_IP_SECONDS = 30 * 24 * 3600
+LOGIN_MAX_TRUSTED_IPS_PER_USER = 10
 LOGIN_MAX_TRACKED_KEYS = 2000   # tope de claves en memoria (usuarios inventados no la inflan)
 LOGIN_MAX_USERNAME_LEN = 64   # más largo = credencial inválida, sin registrar el fallo
 
