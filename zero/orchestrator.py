@@ -2075,6 +2075,17 @@ class Zero:
             if matches:
                 rec = matches[0]
                 inbound_client = rec["client_id"]
+            elif not inbound_client:
+                # Contacto nuevo en número global: si hay exactamente un cliente
+                # cuyo vendor está asignado a este número, úsalo. Si no, busca
+                # el cliente por defecto.
+                matching_clients = [cid for cid in self.memory.clients
+                                    if credentials_for(self.vendor_for(cid))[0] == str(to_phone_id)]
+                if len(matching_clients) == 1:
+                    inbound_client = matching_clients[0]
+                elif not matching_clients:
+                    # Sin cliente específico para el número global, usa el default.
+                    inbound_client = self._resolve_inbound_client(None)
 
         if to_phone_id and not inbound_client and not rec and not self._vendors_for_recipient(to_phone_id):
             self.memory.log("inbound_unmatched", channel=channel, sender=from_contact,
