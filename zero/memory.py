@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .config import (DEFAULT_VENDOR_ID, MAX_KNOWLEDGE_VERSIONS, MAX_TEST_CASES_PER_CLIENT,
+from .config import (DEFAULT_VENDOR_ID, GAP_MAX_CLIENTES_RECORDADOS, MAX_KNOWLEDGE_VERSIONS, MAX_TEST_CASES_PER_CLIENT,
                      followup_step)
 from .persistence import load_json, save_json
 from .vendors import seed_vendors
@@ -38,6 +38,16 @@ def _gap_key(question: str) -> str:
     palabras = [w[:-1] if len(w) > 3 and w.endswith("s") else w
                 for w in re.findall(r"[a-z0-9]+", plano)]
     return " ".join(palabras)[:200]
+
+
+def _gap_client_id(who: Any) -> str:
+    return " ".join(str(who or "").split()).lower()[:120]
+
+
+def gap_n_clientes(item: Dict[str, Any]) -> int:
+    """Clientes distintos que pidieron lo mismo; en huecos viejos, al menos 1."""
+    return max(int(item.get("n_clientes") or 0), 1 if not item.get("clientes") else 0,
+               len(item.get("esperando") or []))
 
 
 def _now() -> str:
@@ -353,10 +363,12 @@ class SessionMemory:
                 item["estado"] = "abierta"   # otro cliente con el mismo pedido
         else:
             item = {"pregunta": texto, "reason": reason[:200], "veces": 1,
-                    "primera": _now(), "ultima": _now(), "estado": "abierta"}
+                    "primera": _now(), "ultima": _now(), "estado": "abierta",
+                    "clientes": [], "n_clientes": 0}
             huecos[clave] = item
         if not (item.get("tipo") == "pedido" and tipo != "pedido"):
             item["tipo"] = tipo if tipo in ("pregunta", "pedido") else "pregunta"
+        self._count_gap_client(item, lead_key or chat_id)
         if chat_id:
             item["chat_id"] = str(chat_id)[:120]
             # Everyone still waiting for this same answer, not only the last one.
@@ -370,15 +382,35 @@ class SessionMemory:
             item["lead_key"] = str(lead_key)[:120]
         return item
 
+    @staticmethod
+    def _count_gap_client(item: Dict[str, Any], who: str) -> None:
+        """Suma un cliente distinto a la demanda del hueco (no se vacía al resolver)."""
+        if "clientes" not in item:           # hueco anterior a este campo
+            previos = [_gap_client_id(e.get("lead_key") or e.get("chat_id"))
+                       for e in item.get("esperando") or []]
+            item["clientes"] = list(dict.fromkeys(p for p in previos if p))
+            item["n_clientes"] = max(1, len(item["clientes"]))
+        ident = _gap_client_id(who)
+        if not ident:
+            return
+        clientes = item["clientes"]
+        if ident in clientes:
+            clientes.remove(ident)           # reaparece: pasa a ser el más reciente
+        else:
+            item["n_clientes"] = int(item.get("n_clientes") or 0) + 1
+        clientes.append(ident)
+        del clientes[:-GAP_MAX_CLIENTES_RECORDADOS]
+
     def list_knowledge_gaps(self, client_id: str,
                             incluir_resueltas: bool = False) -> List[Dict[str, Any]]:
         """Huecos ordenados por frecuencia: lo más preguntado se responde antes."""
         huecos = self.clients.get(client_id, {}).get("knowledge_gaps") or {}
-        salida = [dict(v, clave=k) for k, v in huecos.items()
+        salida = [dict(v, clave=k, n_clientes=gap_n_clientes(v)) for k, v in huecos.items()
                   if incluir_resueltas or (v or {}).get("estado") != "resuelta"]
         salida = [h for h in salida if incluir_resueltas or
                   h.get("estado") not in ("descartada", "atendida")]
-        return sorted(salida, key=lambda h: (-int(h.get("veces") or 1), h.get("primera") or ""))
+        return sorted(salida, key=lambda h: (-h["n_clientes"], -int(h.get("veces") or 1),
+                                             h.get("primera") or ""))
 
     def resolve_knowledge_gap(self, client_id: str, clave: str,
                               respuesta: str) -> bool:

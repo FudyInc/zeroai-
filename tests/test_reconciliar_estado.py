@@ -194,6 +194,17 @@ class TestClients(unittest.TestCase):
         self.assertEqual([e["chat_id"] for e in esperando], ["c1", "c2"])
         self.assertEqual(esperando[0]["at"], T1)
 
+    def test_huecos_fusionan_clientes_y_el_contador_no_baja(self):
+        nube = {"clients": {"a": {"knowledge_gaps": {"k": {
+            "veces": 1, "ultima": T0, "estado": "abierta", "clientes": ["x", "y"], "n_clientes": 7}}}}}
+        local = {"clients": {"a": {"knowledge_gaps": {"k": {
+            "veces": 2, "ultima": T1, "estado": "resuelta", "resuelta_en": T1,
+            "clientes": ["y", "z"], "n_clientes": 3}}}}}
+        out, _ = fusionar(nube, local)
+        h = out["clients"]["a"]["knowledge_gaps"]["k"]
+        self.assertEqual(h["clientes"], ["x", "y", "z"])
+        self.assertEqual(h["n_clientes"], 7)
+
     def test_huecos_sin_marca_de_tiempo_es_conflicto(self):
         nube = {"clients": {"a": {"knowledge_gaps": {"k": {"estado": "abierta", "veces": 1}}}}}
         local = {"clients": {"a": {"knowledge_gaps": {"k": {"estado": "resuelta", "veces": 1}}}}}

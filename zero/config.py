@@ -162,6 +162,18 @@ QUOTE_REVIEW_REQUIRED_CLIENT_IDS = frozenset({"losetaschile"})
 # del CRM y de la configuración.
 CLIENT_DISPLAY_NAMES = {"losetaschile": "Pooledge"}
 
+# Pedidos del agente de WhatsApp que el equipo manda a mano al backlog de Linear.
+# La key va en LINEAR_API_KEY (env), nunca aquí. Un pedido va como "Feature".
+LINEAR_API_URL = "https://api.linear.app/graphql"
+LINEAR_TEAM_KEY = "ZER"
+LINEAR_LABEL_PEDIDO = "Feature"
+LINEAR_TIMEOUT_SECONDS = 15
+LINEAR_TITLE_MAX_CHARS = 120
+
+# "Demanda real" de un hueco = clientes distintos que lo pidieron. Se recuerdan
+# los más recientes hasta este tope; el contador n_clientes nunca baja.
+GAP_MAX_CLIENTES_RECORDADOS = 500
+
 # Tarifa provisional confirmada por Diego el 2026-10-08. La distancia debe ser
 # por ruta y estar verificada antes de incluir un importe de flete.
 LOSETASCHILE_FLETE_ORIGIN = "Los Granados 029, La Pintana"

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { MessageSquareText, CheckCheck, ChevronDown, Send, Lightbulb, X } from 'lucide-react'
+import { MessageSquareText, CheckCheck, ExternalLink, ChevronDown, Send, Lightbulb, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { timeAgo } from '../lib/whatsapp-attention'
 import { Card, Button, Badge, Select, Skeleton } from './ui'
@@ -55,7 +55,7 @@ export default function AttentionCard({ client }) {
       ) : (
         <div className="wa-attn-list">
           {open.map((item) => (
-            <CaseRow key={item.clave} item={item} client={client} options={options} onDone={refresh} onOpenChat={openChat} />
+            <CaseRow key={item.clave} item={item} client={client} options={options} linear={!!attn.data?.linear} onDone={refresh} onOpenChat={openChat} />
           ))}
         </div>
       )}
@@ -84,7 +84,7 @@ export default function AttentionCard({ client }) {
   )
 }
 
-function CaseRow({ item, client, options, onDone, onOpenChat }) {
+function CaseRow({ item, client, options, linear, onDone, onOpenChat }) {
   const [text, setText] = useState('')
   const [option, setOption] = useState('')
   const isEvent = item.tipo === 'evento'
@@ -114,13 +114,32 @@ function CaseRow({ item, client, options, onDone, onOpenChat }) {
     onSuccess: () => { toast.success(isEvent ? 'Caso cerrado' : isQuestion ? 'Caso descartado' : 'Caso marcado como atendido'); onDone() },
     onError: (e) => toast.error('No se pudo actualizar el caso: ' + e.message),
   })
-  const busy = answer.isPending || alias.isPending || dismiss.isPending
+  const toLinear = useMutation({
+    mutationFn: () => api.sendAttentionToLinear(client, item.clave),
+    onSuccess: (r) => { toast.success(`${r.identifier}: ${r.accion === 'creado' ? 'enviado a Linear' : 'actualizado en Linear'}`); onDone() },
+    onError: (e) => toast.error('No se pudo enviar a Linear: ' + e.message),
+  })
+  const busy = answer.isPending || alias.isPending || dismiss.isPending || toLinear.isPending
 
   return (
     <Card className="wa-attn-case">
       <div className="wa-attn-head">
         <Badge color={type.color}>{type.label}</Badge>
-        {item.veces > 1 && <span className="wa-attn-repeat">Se repitió {item.veces} veces</span>}
+        {item.tipo === 'pedido'
+          ? <span className="wa-attn-repeat">{item.n_clientes} {item.n_clientes === 1 ? 'cliente distinto' : 'clientes distintos'}</span>
+          : item.veces > 1 && <span className="wa-attn-repeat">Se repitió {item.veces} veces</span>}
+        {item.tipo === 'pedido' && item.linear_url && (
+          <a className="wa-attn-repeat" href={item.linear_url} target="_blank" rel="noopener noreferrer">
+            {item.linear_identifier} <ExternalLink size={12} />
+          </a>
+        )}
+        {item.tipo === 'pedido' && (
+          <span title={linear ? undefined : 'Falta LINEAR_API_KEY'}>
+            <Button variant="soft" disabled={busy || !linear} onClick={() => toLinear.mutate()}>
+              {item.linear_url ? 'Actualizar en Linear' : 'Enviar a Linear'}
+            </Button>
+          </span>
+        )}
         <span className="wa-attn-when">{[item.contacto, timeAgo(item.ultima)].filter(Boolean).join(' · ')}</span>
         {item.chat_id && (
           <Button variant="soft" className="wa-attn-open" onClick={() => onOpenChat(item.chat_id)}>
