@@ -18,7 +18,11 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from .config import (LOSETASCHILE_AGENT, WHATSAPP_UNREADABLE_HANDOFF_HOURS,
+from .config import (LOSETASCHILE_AGENT, REVIEW_GROUP_NOTICE_ASK_CHARS,
+                     REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS, REVIEW_GROUP_NOTICE_NO_NAME,
+                     REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
+                     REVIEW_GROUP_NOTICE_TEMPLATE,
+                     WHATSAPP_UNREADABLE_HANDOFF_HOURS,
     LOSETASCHILE_CHOICE_STYLE,
     LOSETASCHILE_PAVER_PRICE_IDS,
     LOSETASCHILE_FULGET_REPLY, LOSETASCHILE_GREETING_TAIL,
@@ -726,6 +730,47 @@ class Zero:
         return ""
 
     # --- sending (OUTREACH/TRACKER draft; the outbox delivers) ---------------
+    def _notify_review_group(self, client_id: str, key: str, rec: dict, text: str, reason: str,
+                             to_phone_id: Optional[str], from_contact: str,
+                             profile_name: Optional[str]) -> None:
+        """Avisa en el grupo de revisión del cliente que una consulta quedó para una persona.
+
+        Genérico: el cliente de PoolEdge usa sus propios formateadores y no pasa por aquí.
+        Sin grupo configurado no hace nada (el caso sigue en Atención). Un aviso por chat y
+        motivo dentro de la ventana de config; si el envío falla se registra y no se finge.
+        """
+        data = client_data(self.memory, client_id)
+        group_id = data.review_group_id()
+        if client_id == "losetaschile" or not group_id or not to_phone_id:
+            return
+        notices = self.memory.clients.setdefault(client_id, {}).setdefault("review_group_notices", {})
+        now = datetime.now(timezone.utc)
+        horizon = now - timedelta(hours=REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS)
+        for old, at in list(notices.items()):
+            if not isinstance(at, str) or at < horizon.isoformat():
+                del notices[old]
+        signature = hashlib.sha256(f"{key}\n{reason}".encode("utf-8")).hexdigest()[:24]
+        if signature in notices:
+            return
+        phone = re.sub(r"\D", "", rec.get("phone") or from_contact or "")
+        name = " ".join(str(
+            profile_name or rec.get("name") or self.memory.clients.get(client_id, {}).get(
+                "whatsapp_display_names", {}).get(key) or "").split())
+        notice = REVIEW_GROUP_NOTICE_TEMPLATE.format(
+            prefix=REVIEW_GROUP_NOTICE_PREFIX, empresa=data.rules()["display_name"],
+            cliente=name[:80] or REVIEW_GROUP_NOTICE_NO_NAME,
+            pidio=" ".join((text or "").split())[:REVIEW_GROUP_NOTICE_ASK_CHARS] or REVIEW_GROUP_NOTICE_NO_TEXT,
+            motivo=reason, chat=f"https://wa.me/{phone}" if phone else key)
+        try:
+            from .whatsapp_web import send_group_text
+            send_group_text(client_id, to_phone_id, group_id, notice)
+        except (RuntimeError, ValueError) as exc:
+            self.memory.log("review_group_notice_failed", client=client_id, lead=key,
+                            reason=reason[:200], error=str(exc)[:200])
+            return
+        notices[signature] = now.isoformat()
+        self.memory.log("review_group_notice", client=client_id, lead=key, reason=reason[:200])
+
     def _alert_owner_handoff(self, client_id: str, key: str, rec: dict, text: str,
                              reason: str) -> None:
         """Avisa al dueño por WhatsApp que un cliente pide una persona o está molesto.
@@ -2299,6 +2344,8 @@ class Zero:
                     client_id, text, reason, chat_id=whatsapp_chat_id or key,
                     contacto=rec.get("name") or rec.get("phone") or "", lead_key=key,
                     tipo="pedido")
+            self._notify_review_group(client_id, key, rec, text, reason, to_phone_id,
+                                      from_contact, name_from_profile)
             # Only an unreadable message pauses for a while; a person, an upset
             # customer or a pool photo keeps the chat with the team.
             self.memory.set_whatsapp_handoff(
@@ -2742,6 +2789,8 @@ class Zero:
                 client_id, text, reason, chat_id=whatsapp_chat_id or key,
                 contacto=rec.get("name") or rec.get("phone") or "", lead_key=key,
                 tipo="pedido" if res.get("review_reason") else "pregunta")
+            self._notify_review_group(client_id, key, rec, text, reason, to_phone_id,
+                                      from_contact, name_from_profile)
             self.memory.save()
             if self.crm:
                 self.crm.log(client_id, key, "awaiting_human", reason)

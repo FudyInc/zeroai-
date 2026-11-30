@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import logging
 import math
+import os
 from typing import Any, Dict, List
 
 from . import config
@@ -107,6 +108,12 @@ class MemoryClientData:
                         nombre, self.client_id, valor)
             return copy.deepcopy(default)
         return copy.deepcopy(valor)
+
+    def review_group_id(self) -> str:
+        """Id @g.us del grupo de revisión del cliente; "" si no tiene. Vive en el entorno
+        (<CLIENTE>_REVIEW_GROUP_ID) porque el puente de WhatsApp y el parser del webhook
+        también lo leen de ahí: una sola fuente."""
+        return (os.environ.get(self.rules()["review_group_env"]) or "").strip()
 
     def rules(self) -> dict:
         cid = self.client_id or ""     # el motor tolera client_id vacío; aquí también
