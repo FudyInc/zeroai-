@@ -38,6 +38,8 @@ class GrupoRevisionClienteTest(unittest.TestCase):
                 mock.patch.object(self.zero, "converse_result", return_value=dict(self.answer)):
             self.zero.handle_inbound(PHONE, text, to_phone_id=BOT, profile_name="Ana Pérez",
                                      whatsapp_chat_id=CHAT)
+        for thread in getattr(self.zero, "_review_threads", []):
+            thread.join(5)
         return send
 
     def test_derivacion_envia_un_aviso_generico_al_grupo_correcto(self):
@@ -76,16 +78,59 @@ class GrupoRevisionClienteTest(unittest.TestCase):
         send.assert_not_called()
         self.assertTrue(self.zero.memory.list_knowledge_gaps("acme"))
 
-    def test_fallo_de_envio_se_registra_y_no_levanta(self):
+    def test_fallo_de_envio_se_registra_no_reintenta_en_la_ventana_y_luego_si(self):
         send = mock.Mock(side_effect=RuntimeError("sin puente"))
         self.inbound(send=send)
         self.assertTrue(self.zero.memory.list_knowledge_gaps("acme"))
         self.assertTrue(any(a["action"] == "review_group_notice_failed"
                             for a in self.zero.memory.actions))
-        # no quedó marcado como enviado: el siguiente evento lo reintenta
+        self.inbound("Otra vez", send=send)
+        self.assertEqual(send.call_count, 1)
+        notices = self.zero.memory.clients["acme"]["review_group_notices"]
+        for sig in notices:
+            notices[sig] = "2000-01-01T00:00:00+00:00"
         ok = mock.Mock(return_value={"id": "g1", "ack": 0})
-        self.inbound("Otra vez", send=ok)
+        self.inbound("Y otra", send=ok)
         ok.assert_called_once()
+
+    def test_excepcion_inesperada_no_rompe_la_derivacion(self):
+        for exc in (OSError("reset"), TimeoutError("lento")):
+            with self.subTest(exc=type(exc).__name__):
+                self.zero = _acme()
+                self.inbound(send=mock.Mock(side_effect=exc))
+                self.assertTrue(self.zero.memory.get_whatsapp_handoff("acme", CHAT) or
+                                self.zero.memory.list_knowledge_gaps("acme"))
+                self.assertTrue(self.zero.memory.list_knowledge_gaps("acme"))
+                self.assertTrue(any(a["action"] == "review_group_notice_failed"
+                                    for a in self.zero.memory.actions))
+
+    def test_pedir_persona_pausa_el_chat_aunque_el_aviso_falle(self):
+        with mock.patch.object(self.zero, "_alert_owner_handoff"):
+            self.inbound("Quiero hablar con una persona", send=mock.Mock(side_effect=OSError("x")))
+        self.assertTrue(self.zero.memory.get_whatsapp_handoff("acme", CHAT))
+        self.assertTrue(self.zero.memory.list_knowledge_gaps("acme"))
+
+    def test_el_aviso_sale_despues_del_acuse_al_cliente(self):
+        orden = []
+        self.zero._deliver.side_effect = lambda *a, **k: (orden.append("acuse"),
+                                                           {"status": "sent", "id": "t"})[1]
+        send = mock.Mock(side_effect=lambda *a: (orden.append("aviso"), {"id": "g", "ack": 0})[1])
+        self.inbound(send=send)
+        self.assertEqual(orden, ["acuse", "aviso"])
+
+    def test_envio_sin_confirmacion_no_se_duplica(self):
+        send = mock.Mock(side_effect=RuntimeError(
+            "Envío al grupo sin confirmación; revisar antes de reintentar"))
+        self.inbound(send=send)
+        notices = self.zero.memory.clients["acme"]["review_group_notices"]
+        self.assertEqual(len(notices), 1)
+        self.inbound("Otra vez", send=send)
+        self.assertEqual(send.call_count, 1)
+        # la ventana larga (no la corta de reintento) sigue vigente
+        until = next(iter(notices.values()))
+        from datetime import datetime, timedelta, timezone
+        self.assertGreater(datetime.fromisoformat(until), datetime.now(timezone.utc) + timedelta(
+            hours=config.REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS - 1))
 
     def test_poolEdge_no_usa_el_aviso_generico(self):
         send = mock.Mock(return_value={"id": "g1", "ack": 0})

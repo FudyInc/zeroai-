@@ -105,6 +105,11 @@ REVIEW_GROUP_NOTICE_NO_TEXT = "mensaje sin texto (audio, foto o adjunto)"
 REVIEW_GROUP_NOTICE_ASK_CHARS = 200
 # Un mismo chat con el mismo motivo avisa una sola vez dentro de esta ventana (horas).
 REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS = 6
+# Tras un fallo claro del envío (puente caído, grupo inválido) se reintenta recién pasado esto
+# (minutos), para no esperar al puente en cada mensaje que derive.
+REVIEW_GROUP_NOTICE_RETRY_MINUTES = 30
+# Un envío "sin confirmación" puede haber llegado: se cuenta como enviado, no se reintenta.
+REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 
 # Texto que lee el cliente de LosetasChile cuando pide una persona o está molesto: el bot
 # queda pausado en ese chat y el pedido aparece en la bandeja de atención.
