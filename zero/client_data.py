@@ -30,6 +30,11 @@ def _default(nombre: str) -> Any:
         raise KeyError(f"regla de cliente desconocida: {nombre!r}") from None
 
 
+def regla_default(nombre: str) -> Any:
+    """Copia del default de config.py de la regla `nombre`. KeyError si no existe."""
+    return copy.deepcopy(_default(nombre))
+
+
 def _calza(valor: Any, default: Any, cero: bool = False) -> bool:
     """La sobrescritura tiene la misma forma que el default (bool y número no se mezclan).
     Los números deben ser finitos y > 0 (>= 0 si `cero`): NaN/inf romperían un timedelta y

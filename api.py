@@ -35,7 +35,7 @@ load_env()   # secrets locales (.env) — los de Render env ya están en os.envi
 from zero.cloud_env import backed_up_keys, load_into_environ, save_secret
 load_into_environ()   # + secretos guardados en la nube (sobreviven a redeploys)
 from zero.agents import build_agents
-from zero.config import (LOGIN_LOCK_BASE_SECONDS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_PAIR,
+from zero.config import (REGLAS_CLIENTE_DEFAULT, REGLAS_CLIENTE_ETIQUETAS, LOGIN_LOCK_BASE_SECONDS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_PAIR,
                          LOGIN_MAX_FAILS_PER_USER, LOGIN_MAX_TRUSTED_IPS_PER_USER, LOGIN_TRUSTED_IP_SECONDS,
                          LOGIN_MAX_TRACKED_KEYS, LOGIN_MAX_USERNAME_LEN, LOGIN_WINDOW_SECONDS, AGENCY_CLIENT_ID, CLIENT_DISPLAY_NAMES, CRM_OPEN_STAGES, CRM_STAGES,
                          MAX_CORRIDAS_RECORDADAS, LINEAR_TITLE_MAX_CHARS,
@@ -50,6 +50,7 @@ from zero.icp import normalize_icp
 from zero.orchestrator import Zero
 from zero.quotes import client_pricing, compute_quote, format_quote, normalize_pricing
 from zero import onboarding
+from zero.client_data import client_data, regla_default, reglas_validas
 from zero import runs, tasks, telemetry, progress_log
 from zero.store import crm_status, estado_status, make_crm, make_memory
 from zero.vendors import clients_count_for
@@ -3280,6 +3281,63 @@ def onboarding_status(request: Request, client: str):
         raise HTTPException(404, detail=_CLIENT_NOT_FOUND)
     from zero.client_integrations import configured
     return onboarding.checklist(make_memory(STATE_PATH), client, configured(client, "whatsapp"))
+
+
+def _regla_tipo(default) -> str:
+    return "bool" if isinstance(default, bool) else "dict" if isinstance(default, dict) else "number"
+
+
+@app.get("/api/onboarding/reglas")
+def onboarding_reglas_get(request: Request, client: str):
+    """Las reglas de negocio del cliente: valor efectivo, default y si está sobrescrita."""
+    _require_client(request, client)
+    if client not in _all_client_ids():
+        raise HTTPException(404, detail=_CLIENT_NOT_FOUND)
+    memory = make_memory(STATE_PATH)
+    datos = client_data(memory, client)
+    guardadas = memory.clients.get(client, {}).get("reglas")
+    guardadas = guardadas if isinstance(guardadas, dict) else {}
+    reglas = []
+    for nombre in REGLAS_CLIENTE_DEFAULT:
+        default = regla_default(nombre)
+        etiqueta, ayuda = REGLAS_CLIENTE_ETIQUETAS.get(nombre, (nombre, ""))
+        reglas.append({"nombre": nombre, "etiqueta": etiqueta, "ayuda": ayuda,
+                       "tipo": _regla_tipo(default), "valor": datos.regla(nombre), "default": default,
+                       "sobrescrita": nombre in guardadas and reglas_validas(nombre, guardadas[nombre])})
+    return {"client": client, "bloqueado": client in ONBOARDING_LOCKED_CLIENTS, "reglas": reglas}
+
+
+class OnboardingReglasBody(BaseModel):
+    reglas: dict
+
+
+@app.post("/api/onboarding/reglas")
+def onboarding_reglas_set(request: Request, client: str, body: OnboardingReglasBody):
+    """Sobrescribe reglas del cliente; `null` en una clave vuelve esa regla a su default."""
+    _require_client(request, client)
+    if client in ONBOARDING_LOCKED_CLIENTS:
+        raise HTTPException(409, detail=("este cliente tiene un agente afinado a mano; "
+                                         "sus reglas no se editan desde aquí"))
+    if client not in _all_client_ids():
+        raise HTTPException(404, detail=_CLIENT_NOT_FOUND)
+    memory = make_memory(STATE_PATH)
+    actuales = memory.clients.get(client, {}).get("reglas")
+    nuevas = dict(actuales) if isinstance(actuales, dict) else {}
+    for nombre, valor in body.reglas.items():
+        if valor is None:
+            nuevas.pop(nombre, None)
+        else:
+            nuevas[nombre] = valor
+    try:
+        for nombre in body.reglas:
+            if nombre not in REGLAS_CLIENTE_DEFAULT:
+                raise KeyError(f"regla de cliente desconocida: {nombre!r}")
+        memory.set_client_reglas(client, nuevas)
+    except (KeyError, ValueError) as e:
+        raise HTTPException(422, detail=str(e.args[0]) if e.args else str(e))
+    memory.log("reglas_actualizadas", client=client, claves=sorted(body.reglas))
+    memory.save()
+    return onboarding_reglas_get(request, client)
 
 
 # --- banco de casos de prueba (por cliente) -----------------------------------
