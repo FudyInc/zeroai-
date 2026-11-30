@@ -251,6 +251,10 @@ LOSETASCHILE_CHAT_OPEN_HOURS = 12
 # Abono que se pide para confirmar un pedido de LosetasChile (el resto va contra
 # entrega). Lo usa el presupuesto final que se publica en el grupo de revisión.
 LOSETASCHILE_DEPOSIT_CLP = 10000
+
+# --- Planilla de ventas de PoolEdge (zero/pooledge_excel.py) -------------------
+# Comisión de Diego sobre la VENTA NETA (el IVA no existe en esta planilla).
+POOLEDGE_COMMISSION_RATE = 0.10
 # Diego, 2026-11-22: cuando responde el borrador en el grupo con la fecha y el despacho
 # (o la fecha de retiro), el presupuesto final y los datos de abono se le envían al cliente.
 # Su respuesta es la revisión humana; sin ella no sale nada. False = se publican en el grupo.
