@@ -29,7 +29,11 @@ async function req(path, opts = {}) {
   if (!r.ok) {
     let body = null
     try { body = await r.json() } catch { /* respuesta sin JSON */ }
-    const err = new Error((body && body.detail) || r.statusText || 'HTTP ' + r.status)
+    // `detail` es texto, salvo en la validación de FastAPI/Pydantic: ahí es una lista de {loc, msg}.
+    const detail = body && Array.isArray(body.detail)
+      ? body.detail.map((d) => (d && d.msg ? [...(d.loc || []).filter((x) => x !== 'body'), d.msg].join(': ') : String(d))).join('; ')
+      : body && body.detail
+    const err = new Error(detail || r.statusText || 'HTTP ' + r.status)
     err.status = r.status
     err.body = body
     throw err

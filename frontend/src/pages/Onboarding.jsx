@@ -99,7 +99,10 @@ function Importar({ client, kind, nombre, onApplied }) {
       setHecho(r); setPreview(null); setMotivo('')
       toast.success(`${nombre} aplicado`, { description: `Ficha v${r.version}` })
       onApplied()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) {
+      if (e.status === 410) setPreview(null)   // la vista previa expiró: hay que subir el archivo otra vez
+      setError(e.message)
+    } finally { setBusy(false) }
   }
 
   const s = preview?.summary
@@ -201,34 +204,43 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const mostrar = (v) => (typeof v === 'boolean' ? (v ? 'Sí' : 'No') : typeof v === 'object' && v !== null
   ? Object.entries(v).map(([k, x]) => `${k}: ${x}`).join(' · ') : String(v))
 
-function EditorDict({ valor, onChange, numerico }) {
-  const filas = Object.entries(valor)
-  const set = (i, k, v) => onChange(Object.fromEntries(filas.map(([ok, ov], j) => (j === i ? [k, v] : [ok, ov]))))
+/* Un dict se edita como lista de pares [clave, valor-en-texto]: el orden de las filas no cambia
+   mientras se escribe y una clave a medio teclear no colapsa con otra. */
+const aPares = (d) => Object.entries(d).map(([k, v]) => [k, String(v)])
+
+function EditorDict({ pares, onChange }) {
+  const set = (i, j, v) => onChange(pares.map((p, n) => (n === i ? (j === 0 ? [v, p[1]] : [p[0], v]) : p)))
+  const repetida = (k, i) => k.trim() !== '' && pares.some(([o], n) => n !== i && o.trim() === k.trim())
   return (
     <div className="space-y-1.5">
-      {filas.map(([k, v], i) => (
+      {pares.map(([k, v], i) => (
         <div key={i} className="flex gap-2 items-center">
-          <Input value={k} onChange={(e) => set(i, e.target.value, v)} className="max-w-[14rem]" aria-label="Clave" />
-          <Input value={v} type={numerico ? 'number' : 'text'} onChange={(e) => set(i, k, e.target.value)} className="max-w-[8rem]" aria-label="Valor" />
-          <button type="button" aria-label="Quitar" onClick={() => onChange(Object.fromEntries(filas.filter((_, j) => j !== i)))}
+          <Input value={k} onChange={(e) => set(i, 0, e.target.value)} aria-label="Clave" aria-invalid={repetida(k, i)}
+            className={cn('max-w-[14rem]', repetida(k, i) && 'border-red-400')} title={repetida(k, i) ? 'Clave repetida' : undefined} />
+          <Input value={v} onChange={(e) => set(i, 1, e.target.value)} className="max-w-[8rem]" aria-label="Valor" />
+          <button type="button" aria-label="Quitar" onClick={() => onChange(pares.filter((_, n) => n !== i))}
             className="text-zinc-400 hover:text-zinc-700"><X size={14} /></button>
         </div>
       ))}
-      <Button variant="ghost" type="button" onClick={() => onChange({ ...valor, '': '' })}><Plus size={13} /> Agregar</Button>
+      <Button variant="ghost" type="button" disabled={pares.some(([k]) => k.trim() === '')}
+        onClick={() => onChange([...pares, ['', '']])}><Plus size={13} /> Agregar</Button>
     </div>
   )
 }
 
 function Regla({ regla, client, bloqueado, onSaved }) {
-  const [borrador, setBorrador] = useState(regla.valor)
+  const esDict = regla.tipo === 'dict'
+  const [borrador, setBorrador] = useState(esDict ? aPares(regla.valor) : regla.valor)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { setBorrador(regla.valor); setError(null) }, [regla.valor])
+  useEffect(() => { setBorrador(esDict ? aPares(regla.valor) : regla.valor); setError(null) }, [regla.valor, esDict])
 
-  const numericoDict = regla.tipo === 'dict' && typeof Object.values(regla.default)[0] === 'number'
-  // el borrador de un dict guarda texto en los valores; se convierte al tipo del default al enviar
-  const aEnviar = regla.tipo === 'dict' && numericoDict
-    ? Object.fromEntries(Object.entries(borrador).map(([k, v]) => [k, v === '' ? v : Number(v)]))
+  // Lo que se enviaría: los dicts sin claves vacías y con los valores en el tipo que declara el backend.
+  const claves = esDict ? borrador.map(([k]) => k.trim()).filter(Boolean) : []
+  const duplicada = new Set(claves).size !== claves.length
+  const aEnviar = esDict
+    ? Object.fromEntries(borrador.filter(([k]) => k.trim() !== '')
+      .map(([k, v]) => [k.trim(), regla.tipo_valor === 'number' && v.trim() !== '' ? Number(v) : v]))
     : regla.tipo === 'number' ? (borrador === '' ? borrador : Number(borrador)) : borrador
   const cambiado = !igual(aEnviar, regla.valor)
 
@@ -257,19 +269,20 @@ function Regla({ regla, client, bloqueado, onSaved }) {
             <Select value={borrador ? 'si' : 'no'} disabled={bloqueado} onChange={(e) => setBorrador(e.target.value === 'si')}>
               <option value="si">Sí</option><option value="no">No</option>
             </Select>
-          ) : regla.tipo === 'dict' ? (
-            <EditorDict valor={borrador} onChange={setBorrador} numerico={numericoDict} />
+          ) : esDict ? (
+            <EditorDict pares={borrador} onChange={setBorrador} />
           ) : (
             <Input type="number" value={borrador} disabled={bloqueado} onChange={(e) => setBorrador(e.target.value)} className="w-36 text-right" />
           )}
           {!bloqueado && (
             <div className="flex gap-2">
               {regla.sobrescrita && <Button variant="ghost" disabled={busy} onClick={() => guardar(null)}>Volver al default</Button>}
-              <Button variant="soft" disabled={busy || !cambiado} onClick={() => guardar(aEnviar)}>Guardar</Button>
+              <Button variant="soft" disabled={busy || !cambiado || duplicada} onClick={() => guardar(aEnviar)}>Guardar</Button>
             </div>
           )}
         </div>
       </div>
+      {duplicada && <div className="mt-2 text-sm text-red-700">Hay claves repetidas: cada clave debe aparecer una sola vez.</div>}
       {error && <div role="alert" className="mt-2 text-sm text-red-700">{error}</div>}
     </div>
   )
@@ -279,7 +292,12 @@ function Reglas({ client }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['onboarding-reglas', client], queryFn: () => api.onboardingReglas(client), enabled: !!client })
   if (q.isLoading) return <Skeleton className="h-24 w-full" />
-  if (q.error) return <p className="text-sm text-red-700">{q.error.message}</p>
+  if (q.error) return (
+    <div className="flex items-center gap-3 text-sm text-red-700">
+      {q.error.message} <Button variant="soft" onClick={() => q.refetch()}>Reintentar</Button>
+    </div>
+  )
+  if (!q.data.aplica) return <p className="text-sm text-zinc-500">{q.data.motivo}</p>
   return (
     <div>
       {q.data.bloqueado && <p className="text-sm text-zinc-500 mb-2">Este negocio tiene su agente afinado a mano: sus reglas no se editan desde aquí.</p>}
@@ -293,10 +311,10 @@ function Reglas({ client }) {
 
 export default function Onboarding() {
   const { id } = useParams()
-  const { client: ctxClient, setClient } = useApp()
+  const { client: ctxClient, setClient, clients } = useApp()
   const clientLabel = useClientLabel()
   const qc = useQueryClient()
-  useEffect(() => { if (id && id !== ctxClient) setClient(id) }, [id, ctxClient, setClient])
+  useEffect(() => { if (id && id !== ctxClient && (clients || []).includes(id)) setClient(id) }, [id, ctxClient, setClient, clients])
 
   const statusQ = useQuery({ queryKey: ['onboarding-status', id], queryFn: () => api.onboardingStatus(id), enabled: !!id })
   const refrescar = () => {

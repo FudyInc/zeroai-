@@ -16,7 +16,8 @@ class ReglasEndpointsTest(unittest.TestCase):
         self.memory.register_client("acme", "STARTER")
         self.memory.save = mock.Mock()
         for patch in (mock.patch.object(api, "make_memory", return_value=self.memory),
-                      mock.patch.object(api, "_client_scope", return_value=None)):
+                      mock.patch.object(api, "_client_scope", return_value=None),
+                      mock.patch.object(api, "REGLAS_CLIENTES_CON_FLUJO", frozenset({"acme", "losetaschile"}))):
             patch.start()
             self.addCleanup(patch.stop)
         self.request = mock.Mock()
@@ -65,8 +66,40 @@ class ReglasEndpointsTest(unittest.TestCase):
         self.memory.save.assert_not_called()
         self.assertNotIn("reglas", self.memory.clients["acme"])
 
+    def test_get_aplica_y_tipo_valor_de_los_dicts(self):
+        out = self.get()
+        self.assertTrue(out["aplica"])
+        reglas = self.por_nombre(out)
+        self.assertEqual(reglas["piezas_por_m2"]["tipo_valor"], "number")
+        self.assertEqual(reglas["tamanos_pieza"]["tipo_valor"], "text")
+        self.assertIsNone(reglas["abono_clp"]["tipo_valor"])
+
+    def test_cliente_sin_flujo_no_ve_valores_y_post_da_409(self):
+        with mock.patch.object(api, "REGLAS_CLIENTES_CON_FLUJO", frozenset()):
+            out = self.get()
+            self.assertFalse(out["aplica"])
+            self.assertEqual(out["reglas"], [])
+            self.assertEqual(out["motivo"], config.REGLAS_NO_APLICAN_MOTIVO)
+            with self.assertRaises(HTTPException) as ctx:
+                self.post({"flete_clp_por_km": 3500})
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertEqual(ctx.exception.detail, config.REGLAS_NO_APLICAN_MOTIVO)
+        self.memory.save.assert_not_called()
+
+    def test_sobrescritura_guardada_invalida_no_bloquea_un_post_valido(self):
+        self.memory.clients["acme"]["reglas"] = {"flete_clp_por_km": -1, "vieja": 3, "abono_clp": 500}
+        out = self.post({"horas_chat_abierto": 6})
+        self.assertEqual(self.memory.clients["acme"]["reglas"], {"abono_clp": 500, "horas_chat_abierto": 6})
+        self.assertTrue(self.por_nombre(out)["horas_chat_abierto"]["sobrescrita"])
+
+    def test_reglas_vacias_no_guardan_ni_loguean(self):
+        self.post({})
+        self.memory.save.assert_not_called()
+        self.assertFalse([a for a in self.memory.actions if a["action"] == "reglas_actualizadas"])
+
     def test_cliente_bloqueado_da_409(self):
         locked = next(iter(config.ONBOARDING_LOCKED_CLIENTS))
+        self.memory.register_client(locked, "STARTER")
         with self.assertRaises(HTTPException) as ctx:
             self.post({"flete_clp_por_km": 3500}, client=locked)
         self.assertEqual(ctx.exception.status_code, 409)
