@@ -4,7 +4,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  LayoutDashboard, Users, GitBranch, Bot, TrendingUp, Briefcase, Settings, Mail, Network, LogOut, Megaphone, X, User, Wallet, AlertTriangle, ShieldCheck, Terminal, SlidersHorizontal, Activity, CheckCheck, ClipboardList, MessageCircle,
+  LayoutDashboard, Users, GitBranch, Bot, TrendingUp, Briefcase, Settings, Mail, Network, LogOut, Megaphone, X, User, Wallet, AlertTriangle, ShieldCheck, Terminal, SlidersHorizontal, Activity, CheckCheck, ClipboardList, MessageCircle, ClipboardCheck,
 } from 'lucide-react'
 import { cn } from '../lib/util'
 import { api } from '../lib/api'
@@ -26,6 +26,7 @@ const SECTIONS = [
       { to: '/campanas', label: 'Campañas', icon: Megaphone },
       { to: '/agentes', label: 'Agentes', icon: Bot },
       { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
+      { to: '/clientes/:id/onboarding', label: 'Onboarding', icon: ClipboardCheck },
     ],
   },
   {
@@ -60,7 +61,7 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
   const [hover, setHover] = useState(false)
   const open = hover || mobileOpen
   const visibleSections = SECTIONS
-    .map((sec) => ({ ...sec, items: sec.items.filter((i) => canSeePage(i.to, role, authEnabled)) }))
+    .map((sec) => ({ ...sec, items: sec.items.filter((i) => canSeePage(i.to, role, authEnabled) && (client || !i.to.includes(':id'))) }))
     .filter((sec) => sec.items.length > 0)
   // Misma queryKey que WhatsAppAttentionWatcher: comparten la petición.
   const attention = useQuery({
@@ -127,8 +128,10 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
                   {sec.title}
                 </motion.span>
               </div>
-              {sec.items.map(({ to, label: text, icon: Icon, end }) => (
-                <NavLink key={to} to={to} end={end} title={text} onClick={onClose}
+              {sec.items.map(({ to: path, label: text, icon: Icon, end }) => {
+                const to = path.replace(':id', encodeURIComponent(client || ''))   // rutas por cliente: usa el negocio elegido
+                return (
+                <NavLink key={path} to={to} end={end} title={text} onClick={onClose}
                   className={({ isActive }) => cn(
                     'flex items-center gap-3 px-3 py-1.5 rounded-xl text-sm transition-colors',
                     isActive ? 'bg-zinc-100 text-zinc-900 font-semibold' : 'text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800',
@@ -145,7 +148,8 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
                       aria-label={`${badges[to]} casos pendientes`}>{badges[to]}</span>
                   )}
                 </NavLink>
-              ))}
+                )
+              })}
             </div>
           ))}
         </nav>

@@ -298,6 +298,23 @@ REGLAS_CLIENTE_DEFAULT = {
 }
 # Las reglas numéricas exigen valor > 0 (finito); estas admiten además 0 (p. ej. sin abono).
 REGLAS_CLIENTE_ADMITEN_CERO = frozenset({"abono_clp"})
+# Clientes cuyo flujo lee las reglas de arriba. Un cliente nuevo entra aquí cuando
+# tenga flujo de presupuestos; mientras no, la pantalla no le muestra reglas ni valores.
+REGLAS_CLIENTES_CON_FLUJO = frozenset({"losetaschile"})
+REGLAS_NO_APLICAN_MOTIVO = ("Las reglas de negocio aún no aplican a este cliente: "
+                            "su agente no tiene flujo de presupuestos")
+# Cómo se muestra cada regla en la pantalla de onboarding: nombre → (etiqueta, ayuda corta).
+REGLAS_CLIENTE_ETIQUETAS = {
+    "flete_clp_por_km": ("Flete por km (CLP)", "Lo que se cobra por cada kilómetro de despacho."),
+    "abono_clp": ("Abono (CLP)", "Monto que se pide para reservar un pedido; 0 si no hay abono."),
+    "piezas_por_m2": ("Piezas por m²", "Cuántas piezas entran en un metro cuadrado, por tipo de producto."),
+    "tamanos_pieza": ("Tamaños de pieza", "Medida de cada pieza, por tipo de producto."),
+    "horas_estado_revision": ("Horas de un presupuesto en revisión",
+                              "Cuánto tiempo se mantiene el estado de revisión de un presupuesto."),
+    "horas_chat_abierto": ("Horas de chat abierto", "Cuánto tiempo se considera abierta una conversación."),
+    "auto_envio_presupuesto_revisado": ("Enviar solo el presupuesto revisado",
+                                        "Si está activo, un presupuesto aprobado se envía al cliente sin otro paso."),
+}
 # Cuántos borradores de revisión (por cliente) se recuerdan para leer la respuesta
 # del dueño que los cita.
 REVIEW_DRAFTS_KEPT = 50

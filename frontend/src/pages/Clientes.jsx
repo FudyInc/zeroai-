@@ -8,6 +8,7 @@ import { api } from '../lib/api'
 import { useDismiss } from '../hooks/useDismiss'
 import { Card, Skeleton, Select, Input, Button, CountUp, pageState, SectionTitle } from '../components/ui'
 import { useApp } from '../App'
+import { canSeePage } from '../lib/roles'
 import { rise, fade, surface, stagger, overlay, dialog } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { useClientLabel } from '../lib/clientLabels'
@@ -16,7 +17,7 @@ const clp = (n) => '$' + Math.round(n || 0).toLocaleString('es-CL')
 
 export default function Clientes() {
   const clientLabel = useClientLabel()
-  const { setClient } = useApp()
+  const { setClient, role } = useApp()
   const nav = useNavigate()
   const qc = useQueryClient()
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['accounts'], queryFn: api.accounts })
@@ -100,6 +101,12 @@ export default function Clientes() {
                     className="w-full text-sm text-gold-deep font-medium flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg hover:bg-champagne/10 transition">
                     Ver dashboard <ArrowRight size={14} />
                   </button>
+                  {canSeePage('/clientes/:id/onboarding', role, !!role) && (
+                    <button onClick={() => { setClient(a.client); nav(`/clientes/${encodeURIComponent(a.client)}/onboarding`) }}
+                      className="w-full text-sm text-gold-deep font-medium flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg hover:bg-champagne/10 transition">
+                      Onboarding del agente <ArrowRight size={14} />
+                    </button>
+                  )}
                 </div>
               </Card>
             </motion.div>

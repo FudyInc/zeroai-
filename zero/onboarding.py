@@ -584,6 +584,8 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
         manual, faqs, roto = knowledge.strip(), 0, e.motivo
     productos = len(client_data(memory, client).catalog())
     huecos = len(memory.list_knowledge_gaps(client))
+    datos = client_data(memory, client)
+    grupo, env = datos.review_group_id(), datos.rules()["review_group_env"]
     items = [
         {"clave": "ficha", "ok": bool(manual) and not roto,
          "detalle": roto or (f"{len(manual)} caracteres escritos a mano" if manual
@@ -600,6 +602,10 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
          "detalle": "credenciales de WhatsApp cargadas" if whatsapp_ok
                     else "sin credenciales de WhatsApp para esta empresa",
          "accion": "" if whatsapp_ok else "carga el token y el phone ID de WhatsApp en Configuración"},
+        {"clave": "grupo_revision", "ok": bool(grupo),
+         "detalle": "grupo de revisión definido" if grupo
+                    else f"Define {env} en .env y en WHATSAPP_WEB_REVIEW_GROUP_IDS",
+         "accion": "" if grupo else f"define {env} con el id del grupo y agrégalo a WHATSAPP_WEB_REVIEW_GROUP_IDS"},
         {"clave": "huecos_abiertos", "ok": huecos == 0,
          "detalle": f"{huecos} preguntas que el agente no supo responder",
          "accion": "" if huecos == 0 else "responde los huecos de conocimiento pendientes"},

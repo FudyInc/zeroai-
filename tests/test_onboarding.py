@@ -414,7 +414,8 @@ class EndpointsTest(unittest.TestCase):
         out = self._status(False)
         self.assertFalse(out["listo"])
         items = {i["clave"]: i for i in out["items"]}
-        self.assertEqual(set(items), {"ficha", "catalogo", "faq", "whatsapp_conectado", "huecos_abiertos"})
+        self.assertEqual(set(items), {"ficha", "catalogo", "faq", "whatsapp_conectado",
+                                    "grupo_revision", "huecos_abiertos"})
         self.assertFalse(items["whatsapp_conectado"]["ok"])
         self.assertTrue(items["whatsapp_conectado"]["accion"])
         self.assertTrue(items["catalogo"]["ok"] and items["faq"]["ok"] and items["ficha"]["ok"])
