@@ -88,10 +88,16 @@ def credit_status(record, now=None):
         except (OSError, ValueError, KeyError, ArithmeticError, TypeError):
             state = "unavailable"
     through = max(saved, end).isoformat() if state == "estimated" else None
-    if state in ("recorded", "unavailable") and consumo.hay_registro():
-        # Sin Admin API: se descuenta lo que el propio agente registró desde la anotación.
-        gastado = Decimal(str(consumo.gasto_desde(CLIENT, saved)))
-        available = max(Decimal(0), Decimal(str(record["available"])) - gastado)
-        state, through = "estimated_local", now.isoformat()
+    if state == "recorded" and consumo.hay_registro():
+        # Sin Admin API configurada: se descuenta lo que el propio agente registró desde
+        # la anotación. Con Admin API que falla se queda en "unavailable" (esa señal no se
+        # tapa: el consumo local solo cubre al agente, no otros usos de la key).
+        try:
+            gastado = Decimal(str(consumo.gasto_desde(CLIENT, saved)))
+        except (OSError, ValueError, ArithmeticError):
+            gastado = None              # registro ilegible: queda el saldo anotado tal cual
+        if gastado is not None:
+            available = max(Decimal(0), Decimal(str(record["available"])) - gastado)
+            state, through = "estimated_local", now.isoformat()
     return {"state": state, "available": float(available.quantize(Decimal(".01"))),
             "capacity": float(capacity), "at": record["at"], "through": through}

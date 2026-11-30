@@ -301,7 +301,10 @@ def _saldo_claude() -> list:
     try:
         from zero.pooledge_credit import CLIENT, FIELD, credit_status
         from zero.store import make_memory
-        registro = make_memory(os.environ.get("STATE_PATH", "state.json")).clients.get(CLIENT, {}).get(FIELD)
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        ruta = os.environ.get("STATE_PATH", "state.json")
+        ruta = ruta if os.path.isabs(ruta) else os.path.join(raiz, ruta)   # no depende del cwd
+        registro = make_memory(ruta).clients.get(CLIENT, {}).get(FIELD)
         if not registro:
             return []
         estado = credit_status(registro)
@@ -356,8 +359,9 @@ def revisar() -> list:
         except Exception as e:
             fallas.append(f"no se pudo verificar el puente WhatsApp Web: {e}")
     fallas.extend(_corrio_en_mock())
-    if claude:
-        fallas.extend(_saldo_claude())
+    # Siempre, no solo con Claude como motor general: el agente de PoolEdge usa
+    # Opus directo (LOSETASCHILE_AGENT) sea cual sea WHATSAPP_ENGINE.
+    fallas.extend(_saldo_claude())
     if not claude:
         # probar-agente.py prueba el modelo local; con Claude como motor no aplica y,
         # con Ollama apagado, nunca completa: avisaría todos los días por nada.

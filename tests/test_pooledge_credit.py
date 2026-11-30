@@ -23,6 +23,22 @@ class CreditTest(unittest.TestCase):
         cost.side_effect = OSError()
         self.assertEqual(credit_status(self.record, self.now)["state"], "unavailable")
 
+    @patch("zero.pooledge_credit.consumo.gasto_desde", return_value=3)
+    @patch("zero.pooledge_credit.consumo.hay_registro", return_value=True)
+    @patch("zero.pooledge_credit.source", return_value=("test", "key"))
+    @patch("zero.pooledge_credit.cost", side_effect=OSError())
+    def test_admin_api_que_falla_no_se_tapa_con_el_consumo_local(self, *_):
+        # Con Admin API configurada y caída, la señal "unavailable" se mantiene.
+        self.assertEqual(credit_status(self.record, self.now)["state"], "unavailable")
+
+    @patch("zero.pooledge_credit.consumo.gasto_desde", side_effect=PermissionError())
+    @patch("zero.pooledge_credit.consumo.hay_registro", return_value=True)
+    @patch("zero.pooledge_credit.source", return_value=(None, None))
+    def test_registro_ilegible_cae_al_saldo_anotado(self, *_):
+        result = credit_status(self.record, self.now)
+        self.assertEqual(result["state"], "recorded")
+        self.assertEqual(result["available"], 15)
+
     @patch("zero.pooledge_credit.urlopen")
     def test_provider_filter_and_cents_across_partial_hours(self, request):
         import io
