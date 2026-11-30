@@ -1,0 +1,99 @@
+"""La puerta única de datos del cliente (zero/client_data.py).
+
+Se protege: que cada método devuelva lo mismo que la lectura directa que
+reemplaza, que el IVA fijo se aplique solo a los clientes de config, que
+rules() refleje los conjuntos de config.py, y que el motor no vuelva a leer
+ficha/precios por fuera de la puerta.
+
+Run: python3 -m unittest tests.test_client_data -v
+"""
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+from zero import config
+from zero.client_data import client_data
+from zero.memory import SessionMemory
+from zero.onboarding import render_section
+from zero.quotes import client_pricing
+
+ROWS = [
+    {"nombre": "Loseta A", "precio": 1000, "unidad": "m2", "stock": "1.200 m2"},
+    {"nombre": "Loseta B", "precio": 2500},
+]
+FAQ = [{"pregunta": "¿Hacen envíos?", "respuesta": "Sí, a todo Chile."}]
+PRICING = {"currency": "CLP", "iva_rate": 0.19,
+           "items": [{"id": "a", "name": "Loseta A", "unit_price": 1000},
+                     {"id": "b", "name": "Loseta B", "unit_price": 2500}]}
+FIXED = next(iter(config.CLIENT_FIXED_IVA_RATES))
+
+
+def _memory(cid: str) -> SessionMemory:
+    m = SessionMemory(None)
+    ficha = "Somos un negocio.\n\n" + render_section("catalogo", ROWS) + "\n\n" + render_section("faq", FAQ)
+    m.set_client_knowledge(cid, ficha)
+    m.set_client_pricing(cid, PRICING)
+    return m
+
+
+class ClientDataTest(unittest.TestCase):
+    def test_knowledge_y_default(self):
+        m = _memory("acme")
+        self.assertEqual(client_data(m, "acme").knowledge(), m.get_client_knowledge("acme"))
+        self.assertEqual(client_data(m, "otro").knowledge(), "")
+
+    def test_faq(self):
+        faq = client_data(_memory("acme"), "acme").faq()
+        self.assertEqual(list(faq.values()), ["Sí, a todo Chile."])
+
+    def test_stock(self):
+        self.assertEqual(client_data(_memory("acme"), "acme").stock(), {"Loseta A": "1.200 m2"})
+        self.assertEqual(client_data(SessionMemory(None), "acme").stock(), {})
+
+    def test_price_raw_y_catalog(self):
+        m = _memory("acme")
+        cd = client_data(m, "acme")
+        self.assertEqual(cd.price_raw(), m.get_client_pricing("acme"))
+        self.assertEqual([i["name"] for i in cd.catalog()], ["Loseta A", "Loseta B"])
+
+    def test_price_iva_fijo_solo_para_su_cliente(self):
+        m = _memory(FIXED)
+        m.set_client_pricing("acme", PRICING)
+        self.assertEqual(client_data(m, FIXED).price()["iva_rate"], config.CLIENT_FIXED_IVA_RATES[FIXED])
+        self.assertEqual(client_data(m, "acme").price(), client_pricing("acme", PRICING))
+        self.assertEqual(client_data(m, "acme").price()["iva_rate"], 0.19)
+
+    def test_rules_reflejan_config(self):
+        for cid in ({"acme"} | set(config.QUOTE_REVIEW_REQUIRED_CLIENT_IDS)
+                    | set(config.WHATSAPP_SILENT_REVIEW_CLIENTS)
+                    | set(config.WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS)
+                    | set(config.ONBOARDING_LOCKED_CLIENTS)):
+            r = client_data(SessionMemory(None), cid).rules()
+            self.assertEqual(r["quote_review_required"], cid in config.QUOTE_REVIEW_REQUIRED_CLIENT_IDS)
+            self.assertEqual(r["silent_review"], cid in config.WHATSAPP_SILENT_REVIEW_CLIENTS)
+            self.assertEqual(r["owner_phone_handoff"], cid in config.WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS)
+            self.assertEqual(r["onboarding_locked"], cid in config.ONBOARDING_LOCKED_CLIENTS)
+            self.assertEqual(r["display_name"], config.CLIENT_DISPLAY_NAMES.get(cid, cid))
+            self.assertEqual(r["review_group_env"], f"{cid.upper()}_REVIEW_GROUP_ID")
+
+
+class LecturaDirectaGuardTest(unittest.TestCase):
+    """Parte A migró OUTREACH, TRACKER, CONCIERGE, price() y rules(). Quedan
+    8 lecturas directas en orchestrator.py, todas de la parte B:
+      - pricing crudo del flujo PoolEdge (4: normalize_pricing sin IVA fijo)
+      - losetas_agent.responder knowledge/pricing_raw (2)
+      - _unverified_shipping_claim (2)
+    La parte B baja este tope a 0."""
+    MAX_ORCHESTRATOR = 8
+
+    def test_orchestrator_no_vuelve_a_leer_directo(self):
+        src = (Path(__file__).resolve().parent.parent / "zero" / "orchestrator.py").read_text(encoding="utf-8")
+        found = len(re.findall(r"get_client_(?:knowledge|pricing)\(", src))
+        self.assertLessEqual(found, self.MAX_ORCHESTRATOR,
+                             "orchestrator.py lee ficha/precios por fuera de client_data()")
+
+
+if __name__ == "__main__":
+    unittest.main()
