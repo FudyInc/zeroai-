@@ -8,7 +8,9 @@ el stock real o un MCP entren, entran por aquí y el motor no se entera.
 
 from __future__ import annotations
 
+import copy
 import logging
+import math
 from typing import Any, Dict, List
 
 from . import config
@@ -27,21 +29,31 @@ def _default(nombre: str) -> Any:
         raise KeyError(f"regla de cliente desconocida: {nombre!r}") from None
 
 
-def _calza(valor: Any, default: Any) -> bool:
-    """La sobrescritura tiene la misma forma que el default (bool y número no se mezclan)."""
+def _calza(valor: Any, default: Any, cero: bool = False) -> bool:
+    """La sobrescritura tiene la misma forma que el default (bool y número no se mezclan).
+    Los números deben ser finitos y > 0 (>= 0 si `cero`): NaN/inf romperían un timedelta y
+    0 o un negativo darían horas o tarifas sin sentido. Un dict vacío no calza: dejaría la
+    regla sin ningún valor, y se usa el default."""
     if isinstance(default, bool):
         return isinstance(valor, bool)
     if isinstance(default, (int, float)):
-        return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+        return (isinstance(valor, (int, float)) and not isinstance(valor, bool)
+                and math.isfinite(valor) and (valor >= 0 if cero else valor > 0))
     if isinstance(default, dict):
         muestra = next(iter(default.values()), None)
-        return isinstance(valor, dict) and all(
+        return isinstance(valor, dict) and bool(valor) and all(
             isinstance(k, str) and (muestra is None or _calza(v, muestra)) for k, v in valor.items())
     return isinstance(valor, type(default))
 
 
+def reglas_validas(nombre: str, valor: Any) -> bool:
+    """¿`valor` sirve como sobrescritura de la regla `nombre`? KeyError si la regla no existe."""
+    return _calza(valor, _default(nombre), nombre in config.REGLAS_CLIENTE_ADMITEN_CERO)
+
+
 def regla_de(data: Any, nombre: str) -> Any:
     """Regla `nombre` de `data` (MemoryClientData) o, sin él, su default de config.py.
+    Sin `data` una sobrescritura de cliente se ignora: hoy todo camino de producción pasa `data`.
     Para funciones puras que a veces se llaman sin memory/client_id a mano."""
     return data.regla(nombre) if data is not None else _default(nombre)
 
@@ -85,15 +97,16 @@ class MemoryClientData:
         """Regla de negocio: la sobrescritura del cliente si es válida, si no el default de config.
         Un dato mal cargado nunca rompe un mensaje: se avisa y se usa el default."""
         default = _default(nombre)    # KeyError claro si el nombre no existe
+        # copia: un llamador que mute un dict no debe contaminar el default global de config
         reglas = self.memory.clients.get(self.client_id, {}).get("reglas")
         if not isinstance(reglas, dict) or nombre not in reglas:
-            return default
+            return copy.deepcopy(default)
         valor = reglas[nombre]
-        if not _calza(valor, default):
+        if not reglas_validas(nombre, valor):
             log.warning("regla %r de %r ignorada: %r no calza con el tipo del default",
                         nombre, self.client_id, valor)
-            return default
-        return valor
+            return copy.deepcopy(default)
+        return copy.deepcopy(valor)
 
     def rules(self) -> dict:
         cid = self.client_id or ""     # el motor tolera client_id vacío; aquí también

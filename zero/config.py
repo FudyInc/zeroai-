@@ -265,7 +265,6 @@ LOSETASCHILE_AUTO_SEND_REVIEWED_BUDGET = True
 # no el valor: client_data lo resuelve en vivo, así que cambiar la constante cambia el default.
 # Un cliente sin sobrescritura (PoolEdge) usa estas constantes tal cual.
 REGLAS_CLIENTE_DEFAULT = {
-    "flete_origen": "LOSETASCHILE_FLETE_ORIGIN",
     "flete_clp_por_km": "LOSETASCHILE_FLETE_CLP_PER_KM",
     "abono_clp": "LOSETASCHILE_DEPOSIT_CLP",
     "piezas_por_m2": "LOSETASCHILE_PAVER_PIECES_PER_M2",
@@ -274,6 +273,8 @@ REGLAS_CLIENTE_DEFAULT = {
     "horas_chat_abierto": "LOSETASCHILE_CHAT_OPEN_HOURS",
     "auto_envio_presupuesto_revisado": "LOSETASCHILE_AUTO_SEND_REVIEWED_BUDGET",
 }
+# Las reglas numéricas exigen valor > 0 (finito); estas admiten además 0 (p. ej. sin abono).
+REGLAS_CLIENTE_ADMITEN_CERO = frozenset({"abono_clp"})
 # Cuántos borradores de revisión (por cliente) se recuerdan para leer la respuesta
 # del dueño que los cita.
 REVIEW_DRAFTS_KEPT = 50

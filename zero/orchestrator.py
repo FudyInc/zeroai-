@@ -2409,10 +2409,11 @@ class Zero:
                       if client_id == "losetaschile" and channel == "whatsapp" else [])
         open_order = current_order(menu_turns)
         pending_review = self.memory.lead_notes(client_id, key).get("budget_review")
-        if (paver_review_status(open_order, pending=pending_review, data=client_data(self.memory, client_id)) and
+        data = client_data(self.memory, client_id)
+        if (paver_review_status(open_order, pending=pending_review, data=data) and
                 not paver_review_reply(text, open_order, _simple_greeting(text),
-                                       status=paver_review_status(open_order, pending=pending_review, data=client_data(self.memory, client_id)),
-                                       data=client_data(self.memory, client_id))):
+                                       status=paver_review_status(open_order, pending=pending_review, data=data),
+                                       data=data)):
             # The order is with the team: whatever else she writes, they must see it.
             self.memory.add_knowledge_gap(
                 client_id, f"Pedido en revisión: el cliente escribió «{text[:200]}»",
@@ -2499,9 +2500,9 @@ class Zero:
             internal_budget = (
                 format_internal_budget(quote, profile_name=review_name, phone=from_contact,
                                        tone=res.get("selected_tone"),
-                                       data=client_data(self.memory, client_id)) if quote else
+                                       data=data) if quote else
                 format_paver_order_draft(paver_order, profile_name=review_name,
-                                         phone=from_contact, data=client_data(self.memory, client_id)))
+                                         phone=from_contact, data=data))
             self.memory.add_turn(client_id, key, "lead", text)
             group_id = (os.environ.get(client_data(self.memory, client_id).rules()["review_group_env"]) or "").strip()
             if not internal_budget or not group_id or not to_phone_id or not whatsapp_chat_id:
@@ -2538,7 +2539,7 @@ class Zero:
                     signatures[key] = signature
                     # Build a quote from the paver order so the review flow can
                     # auto-process "ok" replies into a final customer budget.
-                    paver_quote = paver_order_to_quote(paver_order, client_data(self.memory, client_id)) if paver_order else None
+                    paver_quote = paver_order_to_quote(paver_order, data) if paver_order else None
                     final_quote = quote or paver_quote
                     store_review_draft(self.memory, client_id, group_result["id"], {
                         "lead": key, "name": " ".join((
@@ -2699,7 +2700,7 @@ class Zero:
             reply = answer + "\n\n" + menu_aside_closing(aside_menu)
         elif (client_id == "losetaschile" and channel == "whatsapp" and reply and
               intent != "handoff" and not res.get("flow_step") and not _greets(text) and
-              _recent_agent_turn(prior_turns, client_data(self.memory, client_id))):
+              _recent_agent_turn(prior_turns, data)):
             # The model greets back at «Juan Pérez» after a handoff: the chat is already open.
             reply = _without_salutation(reply)
         if client_id == "losetaschile" and channel == "whatsapp" and reply:

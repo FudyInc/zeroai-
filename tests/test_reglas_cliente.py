@@ -31,6 +31,13 @@ def memory_with(**reglas_por_cliente):
     return memory
 
 
+def memory_cruda(cid, reglas):
+    """Como si el dato viniera mal cargado de disco: sin pasar por el setter que valida."""
+    memory = SessionMemory(None)
+    memory.clients[cid] = {"reglas": reglas}
+    return memory
+
+
 class ReglasTest(unittest.TestCase):
     def test_sin_sobrescritura_es_la_constante_de_config(self):
         data = client_data(SessionMemory(None), POOL)
@@ -55,8 +62,8 @@ class ReglasTest(unittest.TestCase):
     def test_tipo_invalido_usa_default_y_avisa(self):
         malas = {"abono_clp": "diez mil", "flete_clp_por_km": True, "horas_chat_abierto": None,
                  "auto_envio_presupuesto_revisado": 1, "piezas_por_m2": {"x": "seis"},
-                 "tamanos_pieza": ["40x40"], "flete_origen": 5}
-        memory = memory_with(acme=malas)
+                 "tamanos_pieza": ["40x40"]}
+        memory = memory_cruda("acme", malas)
         for nombre in malas:
             with self.subTest(regla=nombre):
                 with self.assertLogs("zero.client_data", level="WARNING"):
@@ -76,12 +83,56 @@ class ReglasTest(unittest.TestCase):
 
     def test_tipos_validos_se_aceptan(self):
         memory = memory_with(acme={"horas_chat_abierto": 6.5, "piezas_por_m2": {"p": 9},
-                                   "auto_envio_presupuesto_revisado": False, "flete_origen": "Otra 1"})
+                                   "auto_envio_presupuesto_revisado": False})
         data = client_data(memory, "acme")
         self.assertEqual(data.regla("horas_chat_abierto"), 6.5)
         self.assertEqual(data.regla("piezas_por_m2"), {"p": 9})
         self.assertIs(data.regla("auto_envio_presupuesto_revisado"), False)
-        self.assertEqual(data.regla("flete_origen"), "Otra 1")
+
+
+class ValidacionTest(unittest.TestCase):
+    def test_numeros_no_finitos_cero_y_negativos(self):
+        for nombre in ("flete_clp_por_km", "horas_estado_revision", "horas_chat_abierto"):
+            for malo in (float("nan"), float("inf"), float("-inf"), 0, -1, -0.5):
+                with self.subTest(regla=nombre, valor=malo):
+                    memory = memory_cruda("acme", {nombre: malo})
+                    with self.assertLogs("zero.client_data", level="WARNING"):
+                        valor = client_data(memory, "acme").regla(nombre)
+                    self.assertEqual(valor, getattr(config, config.REGLAS_CLIENTE_DEFAULT[nombre]))
+
+    def test_abono_admite_cero_pero_no_negativo(self):
+        self.assertEqual(client_data(memory_with(acme={"abono_clp": 0}), "acme").regla("abono_clp"), 0)
+        with self.assertLogs("zero.client_data", level="WARNING"):
+            valor = client_data(memory_cruda("acme", {"abono_clp": -1}), "acme").regla("abono_clp")
+        self.assertEqual(valor, config.LOSETASCHILE_DEPOSIT_CLP)
+
+    def test_valores_del_dict_y_dict_vacio(self):
+        for malo in ({"p": 0}, {"p": -4}, {"p": float("nan")}, {}):
+            with self.subTest(valor=malo):
+                with self.assertLogs("zero.client_data", level="WARNING"):
+                    valor = client_data(memory_cruda("acme", {"piezas_por_m2": malo}), "acme").regla("piezas_por_m2")
+                self.assertEqual(valor, config.LOSETASCHILE_PAVER_PIECES_PER_M2)
+        with self.assertLogs("zero.client_data", level="WARNING"):
+            client_data(memory_cruda("acme", {"tamanos_pieza": {}}), "acme").regla("tamanos_pieza")
+
+    def test_set_client_reglas_valida(self):
+        memory = SessionMemory(None)
+        with self.assertRaises(KeyError):
+            memory.set_client_reglas("acme", {"no_existe": 1})
+        with self.assertRaises(ValueError):
+            memory.set_client_reglas("acme", {"abono_clp": "x"})
+        with self.assertRaises(ValueError):
+            memory.set_client_reglas("acme", {"horas_chat_abierto": float("nan")})
+        self.assertNotIn("reglas", memory.clients.get("acme", {}))
+
+    def test_mutar_lo_devuelto_no_contamina(self):
+        data = client_data(SessionMemory(None), POOL)
+        data.regla("piezas_por_m2")["nuevo"] = 99
+        self.assertNotIn("nuevo", config.LOSETASCHILE_PAVER_PIECES_PER_M2)
+        propio = {"p": 3}
+        memory = memory_with(acme={"piezas_por_m2": propio})
+        client_data(memory, "acme").regla("piezas_por_m2")["q"] = 1
+        self.assertEqual(memory.clients["acme"]["reglas"]["piezas_por_m2"], {"p": 3})
 
 
 class PuntaAPuntaTest(unittest.TestCase):
