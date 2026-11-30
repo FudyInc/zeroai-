@@ -8,12 +8,42 @@ el stock real o un MCP entren, entran por aquí y el motor no se entera.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Dict, List
 
+from . import config
 from .config import (CLIENT_DISPLAY_NAMES, ONBOARDING_LOCKED_CLIENTS, QUOTE_REVIEW_REQUIRED_CLIENT_IDS,
                      WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS, WHATSAPP_SILENT_REVIEW_CLIENTS)
 
+log = logging.getLogger("zero.client_data")
+
 _STOCK_MARK = " Stock: "
+
+
+def _default(nombre: str) -> Any:
+    try:
+        return getattr(config, config.REGLAS_CLIENTE_DEFAULT[nombre])
+    except KeyError:
+        raise KeyError(f"regla de cliente desconocida: {nombre!r}") from None
+
+
+def _calza(valor: Any, default: Any) -> bool:
+    """La sobrescritura tiene la misma forma que el default (bool y número no se mezclan)."""
+    if isinstance(default, bool):
+        return isinstance(valor, bool)
+    if isinstance(default, (int, float)):
+        return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+    if isinstance(default, dict):
+        muestra = next(iter(default.values()), None)
+        return isinstance(valor, dict) and all(
+            isinstance(k, str) and (muestra is None or _calza(v, muestra)) for k, v in valor.items())
+    return isinstance(valor, type(default))
+
+
+def regla_de(data: Any, nombre: str) -> Any:
+    """Regla `nombre` de `data` (MemoryClientData) o, sin él, su default de config.py.
+    Para funciones puras que a veces se llaman sin memory/client_id a mano."""
+    return data.regla(nombre) if data is not None else _default(nombre)
 
 
 class MemoryClientData:
@@ -50,6 +80,20 @@ class MemoryClientData:
             text = tail.strip()
             out[name] = text[:-1] if text.endswith(".") else text
         return out
+
+    def regla(self, nombre: str) -> Any:
+        """Regla de negocio: la sobrescritura del cliente si es válida, si no el default de config.
+        Un dato mal cargado nunca rompe un mensaje: se avisa y se usa el default."""
+        default = _default(nombre)    # KeyError claro si el nombre no existe
+        reglas = self.memory.clients.get(self.client_id, {}).get("reglas")
+        if not isinstance(reglas, dict) or nombre not in reglas:
+            return default
+        valor = reglas[nombre]
+        if not _calza(valor, default):
+            log.warning("regla %r de %r ignorada: %r no calza con el tipo del default",
+                        nombre, self.client_id, valor)
+            return default
+        return valor
 
     def rules(self) -> dict:
         cid = self.client_id or ""     # el motor tolera client_id vacío; aquí también

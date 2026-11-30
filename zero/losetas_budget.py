@@ -7,14 +7,13 @@ from datetime import date as Date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from . import config as _config
-from .config import LOSETASCHILE_PAVER_PIECES_PER_M2
+from .client_data import regla_de
 from .losetas_polls import FACTORY_ADDRESS, FACTORY_MAP_URL
 
 
-def paver_pieces(area_m2: Any, price_id: str | None) -> int | None:
+def paver_pieces(area_m2: Any, price_id: str | None, data: Any = None) -> int | None:
     """Pieces that cover the area, rounded up; None when the size has no known yield."""
-    rate = LOSETASCHILE_PAVER_PIECES_PER_M2.get(price_id or "")
+    rate = regla_de(data, "piezas_por_m2").get(price_id or "")
     try:
         area = Decimal(str(area_m2).replace(",", "."))
     except (InvalidOperation, ValueError):
@@ -24,7 +23,7 @@ def paver_pieces(area_m2: Any, price_id: str | None) -> int | None:
     return math.ceil(area * rate)
 
 
-def review_question(delivery: str) -> list[str]:
+def review_question(delivery: str, data: Any = None) -> list[str]:
     """Lo que el borrador le pregunta a Diego; con su respuesta el presupuesto sale al cliente."""
     if delivery.startswith("Retiro en fábrica"):
         ask = ["*¿Fecha de retiro?*", "Responde citando este mensaje, por ejemplo: «Fecha: 3/12»."]
@@ -32,7 +31,7 @@ def review_question(delivery: str) -> list[str]:
         ask = ["*¿Costo y fecha de despacho?*",
                "Responde citando este mensaje, por ejemplo: «Despacho $20.000» y «Fecha: 3/12»"
                " (o «Retiro» si lo retira en fábrica)."]
-    if _config.LOSETASCHILE_AUTO_SEND_REVIEWED_BUDGET:
+    if regla_de(data, "auto_envio_presupuesto_revisado"):
         ask.append("Con tu respuesta, el presupuesto final y los datos de abono le llegan al cliente.")
     else:
         ask.append("Borrador interno. Revisar y enviar manualmente al cliente.")
@@ -40,7 +39,7 @@ def review_question(delivery: str) -> list[str]:
 
 
 def format_internal_budget(quote: dict[str, Any], *, profile_name: str | None,
-                           phone: str, tone: str | None) -> str | None:
+                           phone: str, tone: str | None, data: Any = None) -> str | None:
     """Include the customer's number, and their WhatsApp display name if present."""
     digits = re.sub(r"\D", "", phone or "")
     if not 8 <= len(digits) <= 15 or quote.get("currency") != "CLP":
@@ -77,11 +76,11 @@ def format_internal_budget(quote: dict[str, Any], *, profile_name: str | None,
     lines.append("Fecha de entrega: pendiente de confirmación del equipo.")
     for note in quote.get("review_notes") or ():
         lines.append("Nota: " + " ".join(str(note).split())[:300])
-    lines.extend(review_question(delivery))
+    lines.extend(review_question(delivery, data))
     return "\n".join(lines)
 
 
-def paver_order_to_quote(order: dict[str, Any]) -> dict[str, Any] | None:
+def paver_order_to_quote(order: dict[str, Any], data: Any = None) -> dict[str, Any] | None:
     """Quote of a complete paver order, in the shape format_customer_budget takes.
 
     None when the order lacks model, area, price id or unit price."""
@@ -89,7 +88,7 @@ def paver_order_to_quote(order: dict[str, Any]) -> dict[str, Any] | None:
     unit, model = order.get("unit_price"), order.get("model")
     if not (area and price_id and unit and model):
         return None
-    pieces = paver_pieces(area, price_id)
+    pieces = paver_pieces(area, price_id, data)
     if not pieces:
         return None
     subtotal = pieces * unit
@@ -128,7 +127,7 @@ def paver_quote_from_draft(text: str) -> dict[str, Any] | None:
 
 
 def format_paver_order_draft(order: dict[str, Any], *, profile_name: str | None,
-                             phone: str) -> str | None:
+                             phone: str, data: Any = None) -> str | None:
     """Paver order for the review group. No price: the team quotes, and says so."""
     digits = re.sub(r"\D", "", phone or "")
     if not 8 <= len(digits) <= 15 or not order.get("model") or not order.get("area_m2"):
@@ -146,10 +145,10 @@ def format_paver_order_draft(order: dict[str, Any], *, profile_name: str | None,
     unit = order.get("unit_price")
     lines.append(f"Precio unitario: ${round(unit):,}".replace(",", ".") if unit
                  else "Precio pendiente de confirmar (modelo sin precio confirmado).")
-    pieces = paver_pieces(order["area_m2"], order.get("price_id"))
+    pieces = paver_pieces(order["area_m2"], order.get("price_id"), data)
     money = lambda amount: "$" + f"{round(amount):,}".replace(",", ".")
     if pieces and unit:
-        rate = LOSETASCHILE_PAVER_PIECES_PER_M2[order["price_id"]]
+        rate = regla_de(data, "piezas_por_m2")[order["price_id"]]
         lines.extend(["", f"{pieces} × {order['model']} · {money(unit)} c/u = "
                           f"{money(pieces * unit)}",
                       f"({order['area_m2']} m² × {rate} piezas por m², redondeado hacia arriba)",
@@ -165,7 +164,7 @@ def format_paver_order_draft(order: dict[str, Any], *, profile_name: str | None,
         lines.append("Costo de envío: pendiente de confirmación del equipo.")
     if not (pieces and unit):
         lines.append("Cantidad de piezas y total: pendientes de calcular por el equipo.")
-    lines.extend(review_question(delivery))
+    lines.extend(review_question(delivery, data))
     return "\n".join(lines)
 
 

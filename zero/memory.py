@@ -263,6 +263,10 @@ class SessionMemory:
     def get_client_pricing(self, client_id: str) -> Dict[str, Any]:
         return self.clients.get(client_id, {}).get("pricing") or {}
 
+    # --- reglas por cliente (sobrescriben los defaults de config.REGLAS_CLIENTE_DEFAULT) ---
+    def set_client_reglas(self, client_id: str, reglas: Dict[str, Any]) -> None:
+        self.clients.setdefault(client_id, {})["reglas"] = reglas
+
     def set_client_agent_profile(self, client_id: str, profile: Dict[str, str]) -> None:
         """Instructions for this business only; vendor identities remain reusable."""
         self.clients.setdefault(client_id, {})["agent_profile"] = profile

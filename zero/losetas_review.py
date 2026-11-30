@@ -15,11 +15,9 @@ from datetime import date as Date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .client_data import client_data
+from .client_data import client_data, regla_de
 from .attention import fixed_answer
-from . import config as _config
-from .config import (LOSETASCHILE_DEPOSIT_CLP, LOSETASCHILE_PAVER_REVIEW_STATE_HOURS, REVIEW_DATE_ROLLOVER_DAYS, REVIEW_DRAFTS_KEPT,
-                     REVIEW_MIN_SHIPPING_CLP, WHATSAPP_TIME_ZONE)
+from .config import REVIEW_DATE_ROLLOVER_DAYS, REVIEW_DRAFTS_KEPT, REVIEW_MIN_SHIPPING_CLP, WHATSAPP_TIME_ZONE
 from .losetas_budget import format_customer_budget
 from .losetas_color import COLOR_NAMES
 from .losetas_polls import FACTORY_ADDRESS, PRODUCT_POLL_QUESTION, selected_category_from_history
@@ -105,11 +103,11 @@ _CORRECTION = re.compile(rf"(?:mejor |prefiero |cambielo a )?(?:(?P<color>{_COLO
                          r"(?P<pickup>lo retiro yo|retiro en fabrica|paso a retirar|lo paso a retirar)?")
 
 
-def _current_order_notice(at, history):
+def _current_order_notice(at, history, data=None):
     """A notice may attach to the next draft only while the same order is open."""
     try:
         notice = datetime.fromisoformat(at)
-        if not timedelta() <= datetime.now(timezone.utc) - notice <= timedelta(hours=LOSETASCHILE_PAVER_REVIEW_STATE_HOURS):
+        if not timedelta() <= datetime.now(timezone.utc) - notice <= timedelta(hours=regla_de(data, "horas_estado_revision")):
             return False
         for turn in reversed(history):
             if turn.get("role") == "agent" and PRODUCT_POLL_QUESTION in str(turn.get("text") or ""):
@@ -124,7 +122,8 @@ def customer_review_change(memory, client_id, lead, message, history, review_sta
     notes = memory.lead_notes(client_id, lead).get("budget_review") or {}
     drafts = memory.clients.get(client_id, {}).get("review_drafts", {})
     draft_id = notes.get("draft_id")
-    if notes.get("at") and not _current_order_notice(notes["at"], history or memory.get_conversation(client_id, lead)):
+    if notes.get("at") and not _current_order_notice(notes["at"], history or memory.get_conversation(client_id, lead),
+                                                     client_data(memory, client_id)):
         draft_id, review_status = None, None
     if not draft_id and review_status:  # Older review notes lack the group message ID.
         candidates = [k for k, d in drafts.items() if d.get("lead") == lead and
@@ -197,7 +196,8 @@ def store_review_draft(memory: Any, client_id: str, group_message_id: str,
     lead = draft.get("lead")
     notice = memory.lead_notes(client_id, lead).get("unassigned_deposit") if lead else None
     if notice:
-        if _current_order_notice(notice.get("at"), memory.get_conversation(client_id, lead)):
+        if _current_order_notice(notice.get("at"), memory.get_conversation(client_id, lead),
+                                 client_data(memory, client_id)):
             drafts[group_message_id]["deposit_reported"] = True
         memory.set_lead_note(client_id, lead, "unassigned_deposit", None)
     index[text_key(draft.get("text", ""))] = group_message_id
@@ -442,7 +442,7 @@ def _money(amount: float) -> str:
 
 
 def final_messages(draft: dict[str, Any], reading: dict[str, Any], knowledge: str,
-                   issued: Date | None = None) -> dict[str, Any]:
+                   issued: Date | None = None, data: Any = None) -> dict[str, Any]:
     """What to post in the group. `budget`/`payment` say which of the messages are
     the final budget and the payment message; no messages means stay silent."""
     def only(*texts: str) -> dict[str, Any]:
@@ -465,7 +465,7 @@ def final_messages(draft: dict[str, Any], reading: dict[str, Any], knowledge: st
         customer=name if any(c.isalpha() for c in name) else "Cliente", phone=phone,
         address=fields["address"], color=draft.get("color"), pool=fields["pool"],
         shipping=fields["shipping"], shipping_label=label,
-        delivery=fields["delivery"], deposit=None if draft.get("deposit_reported") else LOSETASCHILE_DEPOSIT_CLP,
+        delivery=fields["delivery"], deposit=None if draft.get("deposit_reported") else regla_de(data, "abono_clp"),
         map_url=fields["map_url"], pickup=fields["pickup"])
     if budget is None:
         early = any(day < issued for day in fields["delivery"])
@@ -483,8 +483,9 @@ def final_messages(draft: dict[str, Any], reading: dict[str, Any], knowledge: st
     if not bank:
         return {"messages": [budget, "Falta en la ficha: datos de transferencia"],
                 "budget": True, "payment": False}
-    payment = (f"Para confirmar su pedido se hace un abono de {_money(LOSETASCHILE_DEPOSIT_CLP)} "
-               f"y el resto ({_money(total - LOSETASCHILE_DEPOSIT_CLP)}) se paga contra entrega, "
+    deposit = regla_de(data, "abono_clp")
+    payment = (f"Para confirmar su pedido se hace un abono de {_money(deposit)} "
+               f"y el resto ({_money(total - deposit)}) se paga contra entrega, "
                f"en efectivo o por transferencia.\n\nDatos para la transferencia:\n{bank}\n\n"
                "Cuando haga el abono, envíenos el comprobante por este chat.")
     return {"messages": [budget, payment], "budget": True, "payment": True}
@@ -598,13 +599,14 @@ def handle_review_message(memory: Any, message: dict[str, str]) -> dict[str, Any
     try:
         issued = today()
         reading = read_owner_reply(message.get("text", ""), draft, issued)
-        plan = final_messages(draft, reading, client_data(memory, client_id).knowledge(), issued)
+        data = client_data(memory, client_id)
+        plan = final_messages(draft, reading, data.knowledge(), issued, data)
         if not plan["messages"] and is_approval(message.get("text", "")):
             plan = {"messages": [approval_hint(reading)], "budget": False, "payment": False}
         if not plan["messages"]:
             return out
         draft["partial"] = reading["partial"]
-        if _config.LOSETASCHILE_AUTO_SEND_REVIEWED_BUDGET and plan["budget"] and draft.get("chat_id"):
+        if data.regla("auto_envio_presupuesto_revisado") and plan["budget"] and draft.get("chat_id"):
             # Diego respondió con los datos: esa es la revisión. Sale al cliente, y en el
             # grupo queda el aviso; si algo falla, los mensajes quedan aquí para él.
             delivered = _send_to_customer(memory, client_id, draft, plan["messages"])
