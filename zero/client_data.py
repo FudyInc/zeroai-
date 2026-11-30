@@ -52,7 +52,7 @@ class MemoryClientData:
         return out
 
     def rules(self) -> dict:
-        cid = self.client_id
+        cid = self.client_id or ""     # el motor tolera client_id vacío; aquí también
         return {
             "quote_review_required": cid in QUOTE_REVIEW_REQUIRED_CLIENT_IDS,
             "silent_review": cid in WHATSAPP_SILENT_REVIEW_CLIENTS,

@@ -9,7 +9,6 @@ Run: python3 -m unittest tests.test_client_data -v
 """
 from __future__ import annotations
 
-import re
 import unittest
 from pathlib import Path
 
@@ -89,10 +88,22 @@ class LecturaDirectaGuardTest(unittest.TestCase):
     MAX_ORCHESTRATOR = 8
 
     def test_orchestrator_no_vuelve_a_leer_directo(self):
+        # Cuenta LLAMADAS reales (ast), no menciones en comentarios o docstrings. Es
+        # igualdad a propósito: al migrar una lectura hay que bajar el tope aquí.
+        import ast
         src = (Path(__file__).resolve().parent.parent / "zero" / "orchestrator.py").read_text(encoding="utf-8")
-        found = len(re.findall(r"get_client_(?:knowledge|pricing)\(", src))
-        self.assertLessEqual(found, self.MAX_ORCHESTRATOR,
-                             "orchestrator.py lee ficha/precios por fuera de client_data()")
+        found = sum(1 for n in ast.walk(ast.parse(src))
+                    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                    and n.func.attr in ("get_client_knowledge", "get_client_pricing"))
+        self.assertEqual(found, self.MAX_ORCHESTRATOR,
+                         "orchestrator.py lee ficha/precios por fuera de client_data() "
+                         "(o se migró una lectura y falta bajar MAX_ORCHESTRATOR)")
+
+    def test_rules_tolera_client_id_vacio(self):
+        from zero.client_data import client_data
+        reglas = client_data(SessionMemory(None), None).rules()
+        self.assertFalse(reglas["silent_review"])
+        self.assertFalse(reglas["quote_review_required"])
 
 
 if __name__ == "__main__":
