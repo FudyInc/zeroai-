@@ -5,7 +5,8 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from .config import LOSETASCHILE_PAVER_REVIEW_STATE_HOURS, WHATSAPP_REVIEW_NOTICES
+from .client_data import regla_de
+from .config import WHATSAPP_REVIEW_NOTICES
 from .customer_text import normalize as normalize_customer_input
 from .losetas_text import closest, normalize_customer_text, plain
 
@@ -70,7 +71,7 @@ def border_review_sentence(color: str | None = None, delivery_detail: str | None
 
 
 def paver_review_status(history: list[dict[str, Any]], now: datetime | None = None,
-                        pending: dict[str, Any] | None = None) -> str | None:
+                        pending: dict[str, Any] | None = None, data: Any = None) -> str | None:
     """The sentence we gave for a paver order in review, while the state has not expired.
 
     A turn without a readable timestamp counts as expired: never trap the chat."""
@@ -90,7 +91,7 @@ def paver_review_status(history: list[dict[str, Any]], now: datetime | None = No
             return None
         if at.tzinfo is None:
             return None
-        if now - at > timedelta(hours=LOSETASCHILE_PAVER_REVIEW_STATE_HOURS):
+        if now - at > timedelta(hours=regla_de(data, "horas_estado_revision")):
             return None
         return found.group(0)
     return None
@@ -120,10 +121,11 @@ def review_thanks(message: str) -> bool:
 
 
 def paver_review_reply(message: str, history: list[dict[str, Any]],
-                       is_greeting: bool = False, status: str | None = None) -> str | None:
+                       is_greeting: bool = False, status: str | None = None,
+                       data: Any = None) -> str | None:
     """The status sentence when the message only acknowledges, asks for the status,
     or repeats a message the order already answered; None for anything else."""
-    status = status or paver_review_status(history)
+    status = status or paver_review_status(history, data=data)
     value = " ".join((message or "").split())
     if not status or not value:
         return None

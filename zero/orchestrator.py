@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_CHAT_OPEN_HOURS, WHATSAPP_UNREADABLE_HANDOFF_HOURS,
+from .config import (LOSETASCHILE_AGENT, WHATSAPP_UNREADABLE_HANDOFF_HOURS,
     LOSETASCHILE_CHOICE_STYLE,
     LOSETASCHILE_PAVER_PRICE_IDS,
     LOSETASCHILE_FULGET_REPLY, LOSETASCHILE_GREETING_TAIL,
@@ -83,7 +83,7 @@ from .losetas_polls import (DELIVERY_POLL_QUESTION as LOSETAS_DELIVERY_POLL_QUES
                             paver_review_reply, paver_review_sentence, paver_review_status,
                             border_review_sentence, review_thanks, unknown_option_named,
                             WHATSAPP_WEB_POLL_KEYS)
-from .client_data import client_data
+from .client_data import client_data, regla_de
 from .memory import SessionMemory
 from .quotes import (compute_quote, extract_request, format_quote,
                      normalize_pricing)
@@ -212,8 +212,8 @@ def _greets(text: str) -> bool:
     return bool(re.match(rf"[\s¡¿]*{_GREETING_WORD}\b", text or "", re.IGNORECASE))
 
 
-def _recent_agent_turn(turns: list, hours: float = LOSETASCHILE_CHAT_OPEN_HOURS) -> bool:
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+def _recent_agent_turn(turns: list, data: Any = None) -> bool:
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=regla_de(data, "horas_chat_abierto"))
     for turn in reversed(turns[-6:]):
         if turn.get("role") != "agent":
             continue
@@ -1428,7 +1428,7 @@ class Zero:
         if client_id == "losetaschile" and channel == "whatsapp":
             order_history = without_choice_slips(current_order(order_history))
             review_status = paver_review_status(order_history, pending=self.memory.lead_notes(
-                client_id, (lead or {}).get("key") or "").get("budget_review"))
+                client_id, (lead or {}).get("key") or "").get("budget_review"), data=client_data(self.memory, client_id))
             # Typos fixed and loose sizes rewritten before any step reads it.
             message = normalize_customer_text(message)
             change = customer_review_change(self.memory, client_id, (lead or {}).get("key") or "",
@@ -1561,7 +1561,8 @@ class Zero:
         # A question asked mid-menu skips the fixed steps: they would only send the menu again.
         losetas_steps = client_id == "losetaschile" and channel == "whatsapp" and not open_menu
         if losetas_steps:
-            in_review = paver_review_reply(message, order_history, _simple_greeting(message), status=review_status)
+            in_review = paver_review_reply(message, order_history, _simple_greeting(message), status=review_status,
+                                           data=client_data(self.memory, client_id))
             if in_review:
                 if client_data(self.memory, client_id).rules()["silent_review"]:
                     return {"reply": "", "intent": "info", "wait": True,
@@ -1608,7 +1609,7 @@ class Zero:
                 return {"reply": LOSETASCHILE_WHATSAPP_CATALOG_MESSAGE, "intent": "catalog"}
             if not direct_product_category(message):
                 price_pricing = normalize_pricing(client_data(self.memory, client_id).price_raw())
-                price_reply = paver_price_reply(message, price_pricing)
+                price_reply = paver_price_reply(message, price_pricing, client_data(self.memory, client_id))
                 if price_reply:
                     if selected_category_from_history(order_history) == "pastelones":
                         return {"reply": price_reply, "intent": "pricing", "aside": "verbatim"}
@@ -2143,7 +2144,7 @@ class Zero:
             text = learned_alias(self.memory, client_id, text) or text
             choice_history = without_choice_slips(self.memory.get_conversation(client_id, key))
             if not paver_review_status(choice_history, pending=self.memory.lead_notes(
-                    client_id, key).get("budget_review")):
+                    client_id, key).get("budget_review"), data=client_data(self.memory, client_id)):
                 text = canonical_choice(text, choice_history) or text
         if name_from_profile and channel == "whatsapp":
             display_names = self.memory.clients.setdefault(client_id, {}).setdefault(
@@ -2167,7 +2168,8 @@ class Zero:
         if response_mode == "manual" or handoff:
             if channel == "whatsapp" and client_id == "losetaschile":
                 history = without_choice_slips(current_order(self.memory.get_conversation(client_id, key)))
-                status = paver_review_status(history, pending=self.memory.lead_notes(client_id, key).get("budget_review"))
+                status = paver_review_status(history, pending=self.memory.lead_notes(client_id, key).get("budget_review"),
+                                             data=client_data(self.memory, client_id))
                 change = customer_review_change(self.memory, client_id, key, text, history, status)
                 if change:
                     record_review_change(self.memory, client_id, change)
@@ -2320,7 +2322,8 @@ class Zero:
                 (client_id == "losetaschile" and channel == "whatsapp" and
                  (catalog_requested(text) or paver_review_status(
                      self.memory.get_conversation(client_id, key),
-                     pending=self.memory.lead_notes(client_id, key).get("budget_review"))))):
+                     pending=self.memory.lead_notes(client_id, key).get("budget_review"),
+                     data=client_data(self.memory, client_id))))):
             body = build_info_summary(self.memory.get_client_icp(client_id), rec)
             out_channel, to = pick_channel(text, rec, default_channel=channel)
             if live_messages is not None:
@@ -2406,9 +2409,11 @@ class Zero:
                       if client_id == "losetaschile" and channel == "whatsapp" else [])
         open_order = current_order(menu_turns)
         pending_review = self.memory.lead_notes(client_id, key).get("budget_review")
-        if (paver_review_status(open_order, pending=pending_review) and
+        data = client_data(self.memory, client_id)
+        if (paver_review_status(open_order, pending=pending_review, data=data) and
                 not paver_review_reply(text, open_order, _simple_greeting(text),
-                                       status=paver_review_status(open_order, pending=pending_review))):
+                                       status=paver_review_status(open_order, pending=pending_review, data=data),
+                                       data=data)):
             # The order is with the team: whatever else she writes, they must see it.
             self.memory.add_knowledge_gap(
                 client_id, f"Pedido en revisión: el cliente escribió «{text[:200]}»",
@@ -2494,9 +2499,10 @@ class Zero:
                 client_id, {}).get("whatsapp_display_names", {}).get(key))
             internal_budget = (
                 format_internal_budget(quote, profile_name=review_name, phone=from_contact,
-                                       tone=res.get("selected_tone")) if quote else
+                                       tone=res.get("selected_tone"),
+                                       data=data) if quote else
                 format_paver_order_draft(paver_order, profile_name=review_name,
-                                         phone=from_contact))
+                                         phone=from_contact, data=data))
             self.memory.add_turn(client_id, key, "lead", text)
             group_id = (os.environ.get(client_data(self.memory, client_id).rules()["review_group_env"]) or "").strip()
             if not internal_budget or not group_id or not to_phone_id or not whatsapp_chat_id:
@@ -2533,7 +2539,7 @@ class Zero:
                     signatures[key] = signature
                     # Build a quote from the paver order so the review flow can
                     # auto-process "ok" replies into a final customer budget.
-                    paver_quote = paver_order_to_quote(paver_order) if paver_order else None
+                    paver_quote = paver_order_to_quote(paver_order, data) if paver_order else None
                     final_quote = quote or paver_quote
                     store_review_draft(self.memory, client_id, group_result["id"], {
                         "lead": key, "name": " ".join((
@@ -2694,7 +2700,7 @@ class Zero:
             reply = answer + "\n\n" + menu_aside_closing(aside_menu)
         elif (client_id == "losetaschile" and channel == "whatsapp" and reply and
               intent != "handoff" and not res.get("flow_step") and not _greets(text) and
-              _recent_agent_turn(prior_turns)):
+              _recent_agent_turn(prior_turns, data)):
             # The model greets back at «Juan Pérez» after a handoff: the chat is already open.
             reply = _without_salutation(reply)
         if client_id == "losetaschile" and channel == "whatsapp" and reply:

@@ -17,10 +17,11 @@ import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional
 
-from .config import CLIENT_FIXED_IVA_RATES, IVA_RATE, LOSETASCHILE_FLETE_CLP_PER_KM
+from .client_data import regla_de
+from .config import CLIENT_FIXED_IVA_RATES, IVA_RATE
 
 
-def compute_losetas_shipping_cost(route_km: Any) -> int | None:
+def compute_losetas_shipping_cost(route_km: Any, data: Any = None) -> int | None:
     """Calculate CLP only from a verified route distance supplied by a person."""
     try:
         km = Decimal(str(route_km))
@@ -28,7 +29,7 @@ def compute_losetas_shipping_cost(route_km: Any) -> int | None:
         return None
     if not km.is_finite() or km <= 0:
         return None
-    return int((km * LOSETASCHILE_FLETE_CLP_PER_KM).quantize(
+    return int((km * Decimal(str(regla_de(data, "flete_clp_por_km")))).quantize(
         Decimal("1"), rounding=ROUND_HALF_UP))
 
 # La lista de precios de un cliente (la carga el dashboard, vive en memory):

@@ -14,7 +14,8 @@ from decimal import ROUND_CEILING, Decimal
 from .customer_text import normalize as normalize_customer_input
 from typing import Any, Optional
 
-from .config import (LOSETASCHILE_PAVER_PIECE_SIZES, LOSETASCHILE_PAVER_PRICE_ID,
+from .client_data import regla_de
+from .config import (LOSETASCHILE_PAVER_PRICE_ID,
                      LOSETASCHILE_PAVER_PRICE_IDS,
                      LOSETASCHILE_PRICE_ID_DURMIENTE, LOSETASCHILE_PRICE_ID_PASTELON_50,
                      LOSETASCHILE_WHATSAPP_CATALOG_MESSAGE,
@@ -538,7 +539,7 @@ def _money(value: Any) -> str:
     return "$" + f"{round(value):,}".replace(",", ".")
 
 
-def paver_price_reply(message: str, pricing: dict[str, Any]) -> str | None:
+def paver_price_reply(message: str, pricing: dict[str, Any], data: Any = None) -> str | None:
     """List price of a paver model, a paver size or the durmiente, read from the
     client's price list; None when the message asks for something else or the list
     has no price for it."""
@@ -553,7 +554,7 @@ def paver_price_reply(message: str, pricing: dict[str, Any]) -> str | None:
     model = next((label for label, pattern in _PAVER_MODEL_NAMES if pattern.search(message)), None)
     if model:
         price_id = LOSETASCHILE_PAVER_PRICE_IDS.get(model, LOSETASCHILE_PAVER_PRICE_ID)
-        price, size = unit.get(price_id), LOSETASCHILE_PAVER_PIECE_SIZES.get(price_id)
+        price, size = unit.get(price_id), regla_de(data, "tamanos_pieza").get(price_id)
         name = model.replace(" 50×50", "")
         return (f"El pastelón {name} es de {size} y vale {_money(price)} c/u."
                 if price and size else None)
