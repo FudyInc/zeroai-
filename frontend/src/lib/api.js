@@ -154,6 +154,23 @@ export const api = {
 
   setKnowledge: (c, knowledge) =>
     req('/api/knowledge?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ knowledge }) }),
+  /* Onboarding por archivo: plantilla, vista previa, aplicar, lista de chequeo y reglas del negocio. */
+  onboardingStatus: (c) => req('/api/onboarding/status?client=' + q(c)),
+  onboardingTemplate: async (kind) => {
+    const t = getToken()
+    const r = await fetch(BASE + '/api/onboarding/template?kind=' + q(kind), {
+      headers: { ...(t ? { Authorization: 'Bearer ' + t } : {}), 'ngrok-skip-browser-warning': 'true' },
+    })
+    if (!r.ok) throw new Error(r.statusText || 'HTTP ' + r.status)
+    return r.blob()
+  },
+  onboardingPreview: (c, body) =>
+    req('/api/onboarding/preview?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  onboardingApply: (c, body) =>
+    req('/api/onboarding/apply?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  onboardingReglas: (c) => req('/api/onboarding/reglas?client=' + q(c)),
+  setOnboardingReglas: (c, reglas) =>
+    req('/api/onboarding/reglas?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reglas }) }),
   conversation: (c, lead, limit = 50) =>
     req(`/api/conversation?client=${q(c)}&lead=${q(lead)}&limit=${limit}`),
   pitchCompose: (body) =>

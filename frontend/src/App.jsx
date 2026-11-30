@@ -34,6 +34,7 @@ import Ciclo from './pages/Ciclo'
 import Aprobar from './pages/Aprobar'
 import Preferencias from './pages/Preferencias'
 import Avances from './pages/Avances'
+import Onboarding from './pages/Onboarding'
 import { useClientLabel } from './lib/clientLabels'
 
 const AppCtx = createContext(null)
@@ -78,7 +79,7 @@ export default function App() {
   const { pathname } = useLocation()
   const nav = useNavigate()
   const qc = useQueryClient()
-  const [title, sub] = TITLES[pathname] || ['ZeroAI', '']
+  const [title, sub] = TITLES[pathname] || (/^\/clientes\/[^/]+\/onboarding$/.test(pathname) && ['Onboarding', 'Deja listo el agente de WhatsApp de un negocio nuevo']) || ['ZeroAI', '']
   const [authed, setAuthed] = useState(null)   // null=checking · false=login · true=in
   const [authError, setAuthError] = useState(null)
   const [username, setUsername] = useState(null)
@@ -227,6 +228,7 @@ export default function App() {
                 <Route path="/pipeline" element={<Pipeline />} />
                 <Route path="/forecast" element={<Forecast />} />
                 <Route path="/clientes" element={<Clientes />} />
+                <Route path="/clientes/:id/onboarding" element={<Onboarding />} />
                 <Route path="/finanzas" element={<Finanzas />} />
                 <Route path="/arquitectura" element={<Arquitectura />} />
                 <Route path="/agentes" element={<Agentes />} />

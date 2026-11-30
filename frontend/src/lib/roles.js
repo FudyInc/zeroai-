@@ -43,6 +43,7 @@ export const PAGE_ROLES = {
   '/vender': ['cro', 'cco'],
   '/campanas': ['cro', 'cco'],
   '/clientes': ['cro'],
+  '/clientes/:id/onboarding': ['cco'],   // admin siempre; mismo alcance que POST /api/onboarding
   '/finanzas': ['cro'],
   '/agentes': ['operador'],
   '/llamadas': [],
@@ -61,6 +62,7 @@ export const PAGE_ROLES = {
 // mismo comportamiento de siempre. `role=null` con auth activo → sin rol
 // asignado, fail closed también acá (nada le funcionaría del lado del API).
 export function canSeePage(path, role, authEnabled) {
+  path = path.replace(/^\/clientes\/[^/]+\/onboarding$/, '/clientes/:id/onboarding')
   if (!authEnabled) return true
   if (role === 'admin') return true
   if (!role) return false
