@@ -36,6 +36,7 @@ from .config import (ONBOARDING_CHECKLIST_REQUIRED, ONBOARDING_COLUMNS, ONBOARDI
                      ONBOARDING_MAX_PREVIEWS_PER_CLIENT,
                      ONBOARDING_PREVIEW_TTL_S, ONBOARDING_REQUIRED_COLUMNS,
                      ONBOARDING_XLSX_MAX_EXPANDED_BYTES)
+from .client_data import client_data
 from .quotes import normalize_pricing
 
 KINDS = tuple(ONBOARDING_COLUMNS)
@@ -516,11 +517,11 @@ def apply_rows(memory: Any, client: str, kind: str, rows: List[Dict[str, Any]],
     rollback) y, si es catálogo, la lista de precios. La ficha se regenera sobre
     la vigente AHORA, no sobre la de la vista previa: una edición manual hecha
     entre medio no se pierde. No guarda a disco: eso es de quien llama."""
-    actual = memory.get_client_knowledge(client)
+    actual = client_data(memory, client).knowledge()
     nueva = replace_section(actual, kind, render_section(kind, rows))
     pricing = None
     if kind == "catalogo":
-        previo = memory.get_client_pricing(client) or {}
+        previo = client_data(memory, client).price_raw() or {}
         pricing = price_normalizer({"currency": "CLP", "iva_rate": previo.get("iva_rate"),
                                     "items": pricing_items(rows)})
         memory.set_client_pricing(client, pricing)
@@ -574,14 +575,14 @@ PREVIEWS = PreviewStore()
 
 def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
     """¿Puede este agente salir a producción? Cada ítem dice qué falta y qué hacer."""
-    knowledge = memory.get_client_knowledge(client)
+    knowledge = client_data(memory, client).knowledge()
     try:
         manual = manual_text(knowledge)
         faqs = len(faq_entries(knowledge))
         roto = ""
     except OnboardingError as e:
         manual, faqs, roto = knowledge.strip(), 0, e.motivo
-    productos = len(normalize_pricing(memory.get_client_pricing(client)).get("items", []))
+    productos = len(client_data(memory, client).catalog())
     huecos = len(memory.list_knowledge_gaps(client))
     items = [
         {"clave": "ficha", "ok": bool(manual) and not roto,

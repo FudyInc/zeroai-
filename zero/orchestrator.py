@@ -32,7 +32,6 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_CHAT_OPEN_HOURS, WHATSAPP_
     LOSETASCHILE_WHATSAPP_CATALOG_URL,
     FORECAST_RATES,
     MAX_INBOUND_MESSAGE_CHARS,
-    QUOTE_REVIEW_REQUIRED_CLIENT_IDS,
     RECONTACT_BLACKOUT_DAYS,
     REQUIRED_FIELDS,
     email_subject_fallback,
@@ -44,8 +43,7 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_CHAT_OPEN_HOURS, WHATSAPP_
     WHATSAPP_FALLBACK_GREETINGS,
     WHATSAPP_FALLBACK_GREETINGS_NAMED,
     WHATSAPP_HUMAN_REQUEST_ACK,
-    CLIENT_DISPLAY_NAMES,
-    WHATSAPP_REVIEW_NOTICES, WHATSAPP_SILENT_REVIEW_CLIENTS,
+    WHATSAPP_REVIEW_NOTICES,
     LOSETASCHILE_REVIEW_NOTICE_PATTERN, LOSETASCHILE_FALLBACK_GREETINGS,
     LOSETASCHILE_FALLBACK_GREETINGS_NAMED,
 )
@@ -85,8 +83,9 @@ from .losetas_polls import (DELIVERY_POLL_QUESTION as LOSETAS_DELIVERY_POLL_QUES
                             paver_review_reply, paver_review_sentence, paver_review_status,
                             border_review_sentence, review_thanks, unknown_option_named,
                             WHATSAPP_WEB_POLL_KEYS)
+from .client_data import client_data
 from .memory import SessionMemory
-from .quotes import (client_pricing, compute_quote, extract_request, format_quote,
+from .quotes import (compute_quote, extract_request, format_quote,
                      normalize_pricing)
 from .pool_border import (has_pool_size, POOL_PHOTO_MARKER, POOL_PHOTO_REQUEST, POOL_SIZE_CONFIRMATION, _MEASUREMENT_QUESTION as POOL_MEASUREMENT_QUESTION,
                           pool_photo_followup, roman_pool,
@@ -737,7 +736,7 @@ class Zero:
         if self.memory.path is None and type(self.memory) is SessionMemory:
             return
         from .alerts import notify_owner
-        name = CLIENT_DISPLAY_NAMES.get(client_id, client_id)
+        name = client_data(self.memory, client_id).rules()["display_name"]
         alert = notify_owner(
             f"{name}: {reason.lower()}.\n"
             f"Cliente: {rec.get('name') or 'sin nombre'} (+{rec.get('phone') or key})\n"
@@ -1120,7 +1119,7 @@ class Zero:
                 instructions="Redacta el primer mensaje para cada lead calificado.",
                 data={"leads": [l.to_dict() for l in qualified],
                       "icp": _icp_para_outreach(icp), "vendor": persona,
-                      "knowledge": self.memory.get_client_knowledge(client_id)[:4000]},
+                      "knowledge": client_data(self.memory, client_id).knowledge()[:4000]},
                 constraints=Constraints(channels=channels),
             ))
             if out.status != "error":
@@ -1245,7 +1244,7 @@ class Zero:
             # un 20%") para un lead real recién contactado. Mismo campo que ya
             # recibe OUTREACH — ahora TRACKER tiene algo real de qué hablar.
             data={"sequences": payload_seqs, "vendor": persona,
-                  "knowledge": self.memory.get_client_knowledge(client_id)[:4000]},
+                  "knowledge": client_data(self.memory, client_id).knowledge()[:4000]},
             constraints=Constraints(channels=cfg["channels"]),
         ))
         if resp.status == "error":
@@ -1417,7 +1416,7 @@ class Zero:
         icp = {"sells": _icp_completo["sells"]} if _icp_completo.get("sells") else {}
         # La ficha de la empresa cargada desde el dashboard: acotada para que un
         # documento largo no reviente el presupuesto de contexto del modelo.
-        knowledge = self.memory.get_client_knowledge(client_id) if client_id else ""
+        knowledge = client_data(self.memory, client_id).knowledge() if client_id else ""
         local_whatsapp = (getattr(getattr(self, "agents", {}).get("CONCIERGE"), "prompt_file", "") ==
                           "concierge-whatsapp-local.md")
         # Historial del diálogo (turnos previos, NO incluye `message`): pasado
@@ -1564,7 +1563,7 @@ class Zero:
         if losetas_steps:
             in_review = paver_review_reply(message, order_history, _simple_greeting(message), status=review_status)
             if in_review:
-                if client_id in WHATSAPP_SILENT_REVIEW_CLIENTS:
+                if client_data(self.memory, client_id).rules()["silent_review"]:
                     return {"reply": "", "intent": "info", "wait": True,
                             **({} if review_thanks(message) else
                                {"attention": "Cliente retoma un pedido en revisión"})}
@@ -1707,7 +1706,7 @@ class Zero:
         # Presupuesto: si el mensaje pide precios de ítems del catálogo del cliente,
         # se calcula ACÁ (quotes.py, determinista) y se adjunta tras la respuesta del
         # agente — mismo patrón que project_funnel: el LLM redacta, nunca calcula.
-        pricing = client_pricing(client_id, self.memory.get_client_pricing(client_id)) \
+        pricing = client_data(self.memory, client_id).price() \
             if client_id else {"items": []}
 
         if losetas_steps:
@@ -1848,7 +1847,7 @@ class Zero:
             return {"reply": "Necesito confirmar el precio de ambos productos antes de darte el subtotal.",
                     "intent": "pricing"}
 
-        if client_id in QUOTE_REVIEW_REQUIRED_CLIENT_IDS and (
+        if client_data(self.memory, client_id).rules()["quote_review_required"] and (
                 _QUOTE_REQUEST_RE.search(message) or extract_request(message, pricing)):
             # El modelo no debe improvisar un total cuando todavía falta revisar
             # el despacho. Respuesta determinista hasta conectar el cotizador de
@@ -1859,12 +1858,12 @@ class Zero:
         quote_mode = profile.get("quote_mode") or "automatic"
         quote = (compute_quote(pricing, extract_request(message, pricing))
                  if pricing["items"] and quote_mode == "automatic"
-                 and client_id not in QUOTE_REVIEW_REQUIRED_CLIENT_IDS else None)
+                 and not client_data(self.memory, client_id).rules()["quote_review_required"] else None)
         instructions = "Responde el mensaje entrante del lead, en su idioma, breve y útil."
         if profile.get("instructions"):
             instructions += (" Instrucciones de atención para este negocio: " +
                              profile["instructions"][:1200])
-        if client_id in QUOTE_REVIEW_REQUIRED_CLIENT_IDS:
+        if client_data(self.memory, client_id).rules()["quote_review_required"]:
             instructions += (" Esta empresa requiere revisión humana del despacho antes de "
                              "emitir un presupuesto final. No calcules ni prometas un total; "
                              "pide los detalles del pedido y la dirección completa si faltan.")
@@ -2263,7 +2262,7 @@ class Zero:
                    # The owner reviews the photo; the customer knows it arrived.
                    "Gracias, recibí la foto. La revisamos y le respondemos por este chat."
                    if photo else "")
-            if client_id in WHATSAPP_SILENT_REVIEW_CLIENTS and channel == "whatsapp":
+            if client_data(self.memory, client_id).rules()["silent_review"] and channel == "whatsapp":
                 ack = ""
             if ack:
                 if live_messages is not None:
@@ -2509,7 +2508,7 @@ class Zero:
                 if signatures.get(key) == signature:
                     self.memory.log("internal_budget_already_sent", client=client_id, lead=key)
                     self.memory.save()
-                    if paver_order and client_id not in WHATSAPP_SILENT_REVIEW_CLIENTS:
+                    if paver_order and not client_data(self.memory, client_id).rules()["silent_review"]:
                         # Only businesses that opted into review notices receive an acknowledgment.
                         repeat_ack = "Gracias, lo anoté. " + paver_review_sentence(paver_order)
                         try:
@@ -2576,7 +2575,7 @@ class Zero:
                 self.memory.set_lead_note(client_id, key, "budget_review",
                                           {"text": sentence, "at": datetime.now(timezone.utc).isoformat(),
                                            "draft_id": delivery.get("id")})
-            if client_id not in WHATSAPP_SILENT_REVIEW_CLIENTS and (delivery["status"] == "accepted" or paver_order):
+            if not client_data(self.memory, client_id).rules()["silent_review"] and (delivery["status"] == "accepted" or paver_order):
                 tone = res.get("selected_tone")
                 if color_preference(text, prior_turns):
                     thanks = f"Gracias, anoté el color {tone}. "
@@ -2705,7 +2704,7 @@ class Zero:
         not_known = (not agent_led and client_id == "losetaschile" and channel == "whatsapp" and
                      intent != "handoff" and not res.get("flow_step") and
                      _admits_not_knowing(reply))
-        generic_notice = (client_id in WHATSAPP_SILENT_REVIEW_CLIENTS and channel == "whatsapp" and
+        generic_notice = (client_data(self.memory, client_id).rules()["silent_review"] and channel == "whatsapp" and
                           (reply.strip() in WHATSAPP_REVIEW_NOTICES or
                            re.search(LOSETASCHILE_REVIEW_NOTICE_PATTERN,
                                      _without_salutation(reply), re.IGNORECASE)))
@@ -2740,7 +2739,7 @@ class Zero:
             if self.crm:
                 self.crm.log(client_id, key, "awaiting_human", reason)
                 self.crm.save()
-            if client_id in WHATSAPP_SILENT_REVIEW_CLIENTS and channel == "whatsapp":
+            if client_data(self.memory, client_id).rules()["silent_review"] and channel == "whatsapp":
                 return {"matched": True, "manual_review": True, "intent": "handoff",
                         "delivery": {"status": "not_sent", "reason": "internal_review"},
                         "company": rec.get("company"), **out}
