@@ -30,6 +30,8 @@ from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
+from . import consumo
+from .alerts import notify_owner
 from .config import LOSETASCHILE_AGENT, LOSETASCHILE_PAVER_PRICE_IDS
 from .losetas_color import COLOR_CATALOG_IMAGE_PATH
 from .losetas_polls import FACTORY_ADDRESS, FACTORY_MAP_URL
@@ -407,20 +409,25 @@ def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
         raise RuntimeError("Falta ANTHROPIC_API_KEY para el agente")
     client = anthropic.Anthropic(api_key=key, base_url="https://api.anthropic.com",
                                  timeout=float(cfg["timeout_s"]), max_retries=1)
-    msg = client.messages.create(
-        model=cfg["model"], max_tokens=int(cfg["max_tokens"]),
-        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-        messages=[{"role": "user", "content": user}],
-        output_config={"effort": cfg["effort"],
-                       "format": {"type": "json_schema", "schema": ESQUEMA}},
-    )
+    try:
+        msg = client.messages.create(
+            model=cfg["model"], max_tokens=int(cfg["max_tokens"]),
+            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            messages=[{"role": "user", "content": user}],
+            output_config={"effort": cfg["effort"],
+                           "format": {"type": "json_schema", "schema": ESQUEMA}},
+        )
+    except Exception as exc:
+        if consumo.es_falta_de_saldo(exc):
+            notify_owner("⚠️ El agente de PoolEdge se quedó sin saldo en Anthropic: carga saldo en "
+                         "console.anthropic.com. Mientras tanto los mensajes quedan en Atención.",
+                         kind="sin_saldo_claude")
+        raise
     if getattr(msg, "stop_reason", None) in ("refusal", "max_tokens"):
         raise RuntimeError(f"Claude no terminó la respuesta ({msg.stop_reason})")
     usage = getattr(msg, "usage", None)
     if usage is not None:
-        logging.info("agente PoolEdge: entrada %s, caché %s, salida %s",
-                     getattr(usage, "input_tokens", 0), getattr(usage, "cache_read_input_tokens", 0),
-                     getattr(usage, "output_tokens", 0))
+        consumo.registrar("losetaschile", cfg["model"], usage)
     texto = "".join(block.text for block in msg.content if getattr(block, "type", None) == "text")
     return json.loads(texto)
 
@@ -449,8 +456,9 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
                                           pricing=pricing, nombres=nombres)
     except Exception as exc:  # el cliente no recibe nada; el equipo lo ve en Atención
         logging.warning("agente PoolEdge sin respuesta: %s", exc)
-        return {"reply": "", "intent": "handoff",
-                "review_reason": "El agente no pudo redactar una respuesta"}
+        motivo = ("Sin saldo en Anthropic" if consumo.es_falta_de_saldo(exc)
+                  else "El agente no pudo redactar una respuesta")
+        return {"reply": "", "intent": "handoff", "review_reason": motivo}
     if problemas:
         return {"reply": "", "intent": "handoff",
                 "review_reason": "Respuesta bloqueada: " + "; ".join(problemas)[:180]}

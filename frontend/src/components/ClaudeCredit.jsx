@@ -33,7 +33,9 @@ export default function ClaudeCredit() {
         </div>
         <p>{level} · {Math.round(percent)} % del cupo de {format.format(data.capacity)}</p>
         <small>{data.state === 'estimated' ? 'Estimado al ' + date(data.through) :
-          'Último saldo registrado el ' + date(data.at)}</small>
+          data.state === 'estimated_local'
+            ? 'Estimado con el consumo que registró el agente desde el ' + date(data.at) + ' (al ' + date(data.through) + ')'
+            : 'Último saldo registrado el ' + date(data.at)}</small>
         {data.state === 'billing' && <small>Saldo verificado automáticamente en Claude Billing.</small>}
         {stale && <small>Sin lectura reciente. Comprueba la ventana de Billing en Brave.</small>}
         {data.state === 'unavailable' && <small>Consulta de costos no disponible.</small>}

@@ -351,6 +351,16 @@ LOSETASCHILE_AGENT = {
     "timeout_s": 60.0,
     "turnos_historial": 80,
 }
+# Consumo del LLM de pago (zero/consumo.py): USD por millón de tokens, precios oficiales
+# de Anthropic. Un modelo que no está aquí se registra igual, sin costo (no se inventa).
+LLM_PRECIOS_USD_POR_MTOK = {
+    "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0},
+}
+CONSUMO_LLM_ARCHIVO = ".runtime/consumo-llm.jsonl"   # relativo a la raíz del repo
+LLM_SALDO_AVISO_USD = 5.0                            # saldo estimado bajo el cual revisar-salud avisa
+# Marcas de «sin saldo» cuando la API no trae 402 billing_error (minúsculas).
+LLM_SIN_SALDO_MARCAS_400 = ("credit balance",)
+LLM_SIN_SALDO_MARCAS_429 = ("spend cap", "spend limit")
 LOSETASCHILE_REVIEW_NOTICE_PATTERN = (
     r"^\s*gracias por escribir(?:nos)?(?:\s+a\s+PoolEdge)?[.!]?\s*$|"
     r"\brecib[ií]\s+(?:su|tu|el)\s+(?:mensaje|consulta)\b"
