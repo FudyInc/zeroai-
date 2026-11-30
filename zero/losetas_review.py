@@ -15,6 +15,7 @@ from datetime import date as Date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from .client_data import client_data
 from .attention import fixed_answer
 from . import config as _config
 from .config import (LOSETASCHILE_DEPOSIT_CLP, LOSETASCHILE_PAVER_REVIEW_STATE_HOURS, REVIEW_DATE_ROLLOVER_DAYS, REVIEW_DRAFTS_KEPT,
@@ -597,7 +598,7 @@ def handle_review_message(memory: Any, message: dict[str, str]) -> dict[str, Any
     try:
         issued = today()
         reading = read_owner_reply(message.get("text", ""), draft, issued)
-        plan = final_messages(draft, reading, memory.get_client_knowledge(client_id), issued)
+        plan = final_messages(draft, reading, client_data(memory, client_id).knowledge(), issued)
         if not plan["messages"] and is_approval(message.get("text", "")):
             plan = {"messages": [approval_hint(reading)], "budget": False, "payment": False}
         if not plan["messages"]:

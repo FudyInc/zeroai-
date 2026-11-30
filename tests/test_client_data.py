@@ -79,13 +79,12 @@ class ClientDataTest(unittest.TestCase):
 
 
 class LecturaDirectaGuardTest(unittest.TestCase):
-    """Parte A migró OUTREACH, TRACKER, CONCIERGE, price() y rules(). Quedan
-    8 lecturas directas en orchestrator.py, todas de la parte B:
-      - pricing crudo del flujo PoolEdge (4: normalize_pricing sin IVA fijo)
-      - losetas_agent.responder knowledge/pricing_raw (2)
-      - _unverified_shipping_claim (2)
-    La parte B baja este tope a 0."""
-    MAX_ORCHESTRATOR = 8
+    """Parte A migró OUTREACH, TRACKER, CONCIERGE, price() y rules(); la parte B
+    migró el resto de orchestrator.py y losetas_review.py (el pricing crudo del
+    flujo PoolEdge va por price_raw()). Tope 0 en ambos. attention.py conserva
+    sus lecturas a propósito: son el read-modify-write de enseñar a la ficha."""
+    MAX_ORCHESTRATOR = 0
+    MAX_LOSETAS_REVIEW = 0
 
     def test_orchestrator_no_vuelve_a_leer_directo(self):
         # Cuenta LLAMADAS reales (ast), no menciones en comentarios o docstrings. Es
@@ -98,6 +97,31 @@ class LecturaDirectaGuardTest(unittest.TestCase):
         self.assertEqual(found, self.MAX_ORCHESTRATOR,
                          "orchestrator.py lee ficha/precios por fuera de client_data() "
                          "(o se migró una lectura y falta bajar MAX_ORCHESTRATOR)")
+
+    def test_losetas_review_no_vuelve_a_leer_directo(self):
+        import ast
+        src = (Path(__file__).resolve().parent.parent / "zero" / "losetas_review.py").read_text(encoding="utf-8")
+        found = sum(1 for n in ast.walk(ast.parse(src))
+                    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                    and n.func.attr in ("get_client_knowledge", "get_client_pricing"))
+        self.assertEqual(found, self.MAX_LOSETAS_REVIEW)
+
+    def test_flujo_poolEdge_sigue_sin_iva_fijo(self):
+        # price_raw a propósito: el catálogo PoolEdge recibe el iva_rate guardado
+        # (normalize_pricing), no el fijo de config. Unificar con price() es otra decisión.
+        from unittest import mock
+        from zero.agents import build_agents
+        from zero.orchestrator import Zero
+        m = SessionMemory(None)
+        m.set_client_pricing(FIXED, {"currency": "CLP", "iva_rate": 0.19, "items": [
+            {"id": "borde-recto-nariz-50x50", "name": "Borde recto con nariz 50x50", "unit_price": 6000}]})
+        zero = Zero(build_agents(mock=True), memory=m)
+        with mock.patch.object(zero, "dispatch"):
+            res = zero.converse_result(FIXED, "Quisiera cotizar bordes de piscina, ¿tienes catálogo?",
+                                       lead={"key": "t"}, channel="whatsapp")
+        self.assertEqual(res["intent"], "catalog")
+        self.assertEqual(res["catalog_document"]["pricing"]["iva_rate"], 0.19)
+        self.assertNotEqual(config.CLIENT_FIXED_IVA_RATES[FIXED], 0.19)
 
     def test_rules_tolera_client_id_vacio(self):
         from zero.client_data import client_data
