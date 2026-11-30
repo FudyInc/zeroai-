@@ -1600,13 +1600,14 @@ class Zero:
             if visual_category:
                 title = ("Catálogo Bordes de Piscina" if visual_category == "bordes"
                          else "Catálogo Pastelones")
-                pricing = normalize_pricing(self.memory.get_client_pricing(client_id))
+                # price_raw a propósito: este flujo no aplica el IVA fijo; unificar con price() es una decisión aparte
+                pricing = normalize_pricing(client_data(self.memory, client_id).price_raw())
                 return {"reply": title, "intent": "catalog",
                         "catalog_document": {"category": visual_category, "pricing": pricing}}
             if catalog_requested(message):
                 return {"reply": LOSETASCHILE_WHATSAPP_CATALOG_MESSAGE, "intent": "catalog"}
             if not direct_product_category(message):
-                price_pricing = normalize_pricing(self.memory.get_client_pricing(client_id))
+                price_pricing = normalize_pricing(client_data(self.memory, client_id).price_raw())
                 price_reply = paver_price_reply(message, price_pricing)
                 if price_reply:
                     if selected_category_from_history(order_history) == "pastelones":
@@ -1758,7 +1759,7 @@ class Zero:
                 if any(turn.get("role") == "agent" and turn.get("text") == "Catálogo Pastelones"
                        for turn in order_history[-8:]):
                     return ask  # catalog already sent: ask again, never resend the PDF
-                pricing = normalize_pricing(self.memory.get_client_pricing(client_id))
+                pricing = normalize_pricing(client_data(self.memory, client_id).price_raw())
                 return {**ask, "reply_after_document": True,
                         "catalog_document": {"category": "pastelones", "pricing": pricing}}
         if (losetas_steps and
@@ -1800,7 +1801,7 @@ class Zero:
                         turn.get("text") == "Catálogo Bordes de Piscina"
                         for turn in order_history[-8:]):
                     # Measurements are in: now the catalog, asking which model.
-                    pricing = normalize_pricing(self.memory.get_client_pricing(client_id))
+                    pricing = normalize_pricing(client_data(self.memory, client_id).price_raw())
                     return {"reply": clarification, "intent": "qualification",
                             "customer_poll": "border_model",
                             "catalog_document": {"category": "bordes", "pricing": pricing},
@@ -2393,8 +2394,8 @@ class Zero:
         if agent_led:
             from .losetas_agent import responder as agent_reply
             res = agent_reply(
-                text, prior_turns, knowledge=self.memory.get_client_knowledge(client_id),
-                pricing_raw=self.memory.get_client_pricing(client_id),
+                text, prior_turns, knowledge=client_data(self.memory, client_id).knowledge(),
+                pricing_raw=client_data(self.memory, client_id).price_raw(),
                 nombres=[name_from_profile or "", rec.get("name") or "",
                          self.memory.clients.get(client_id, {}).get(
                              "whatsapp_display_names", {}).get(key) or ""])
@@ -2497,7 +2498,7 @@ class Zero:
                 format_paver_order_draft(paver_order, profile_name=review_name,
                                          phone=from_contact))
             self.memory.add_turn(client_id, key, "lead", text)
-            group_id = (os.environ.get("LOSETASCHILE_REVIEW_GROUP_ID") or "").strip()
+            group_id = (os.environ.get(client_data(self.memory, client_id).rules()["review_group_env"]) or "").strip()
             if not internal_budget or not group_id or not to_phone_id or not whatsapp_chat_id:
                 reason = "Falta número, presupuesto o grupo interno verificado"
                 delivery = {"status": "error", "error": reason}
@@ -2641,7 +2642,7 @@ class Zero:
         # heurísticas del flujo anterior lo silenciaban por palabras sueltas.
         unsafe_shipping = (not agent_led and client_id == "losetaschile" and
                            _unverified_shipping_claim(text, reply,
-                                                      self.memory.get_client_knowledge(client_id)))
+                                                      client_data(self.memory, client_id).knowledge()))
         unsupported_review = not agent_led and _unverified_quote_review_claim(reply)
         unsupported_count = (not agent_led and client_id == "losetaschile" and
                              unquoted_piece_count(reply, quote))
@@ -2662,7 +2663,7 @@ class Zero:
                 aside_menu = None
             repeated = repetition(reply)
             unsafe_shipping = _unverified_shipping_claim(
-                text, reply, self.memory.get_client_knowledge(client_id))
+                text, reply, client_data(self.memory, client_id).knowledge())
             unsupported_review = _unverified_quote_review_claim(reply)
             unsupported_count = (client_id == "losetaschile" and
                                  unquoted_piece_count(reply, quote))
