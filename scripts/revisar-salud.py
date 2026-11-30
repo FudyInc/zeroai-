@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from zero._env import load_env      # noqa: E402
 from zero.alerts import notify_owner  # noqa: E402
-from zero.config import SALUD_REPETIR_MISMO_AVISO_HORAS  # noqa: E402
+from zero.config import LLM_SALDO_AVISO_USD, SALUD_REPETIR_MISMO_AVISO_HORAS  # noqa: E402
 
 load_env()
 
@@ -295,6 +295,26 @@ def _estado_retenido() -> list:
             "correr scripts/reconciliar_estado.py"]
 
 
+def _saldo_claude() -> list:
+    """Avisa antes de quedarse sin saldo. Sin saldo anotado a mano no hay nada que decir:
+    no se inventa un saldo. Texto estable para que el antirrebote lo repita por ventana."""
+    try:
+        from zero.pooledge_credit import CLIENT, FIELD, credit_status
+        from zero.store import make_memory
+        registro = make_memory(os.environ.get("STATE_PATH", "state.json")).clients.get(CLIENT, {}).get(FIELD)
+        if not registro:
+            return []
+        estado = credit_status(registro)
+    except Exception as e:                       # noqa: BLE001
+        return [NO_URGENTE + f"no se pudo estimar el saldo de Anthropic del agente PoolEdge: {e}"]
+    if estado.get("state") in ("empty", "unavailable") or estado.get("available") is None:
+        return []
+    if estado["available"] < LLM_SALDO_AVISO_USD:
+        return [f"saldo estimado de Anthropic del agente PoolEdge bajo US$ {LLM_SALDO_AVISO_USD:g}: "
+                "cargar en console.anthropic.com y actualizar el saldo en el dashboard"]
+    return []
+
+
 def revisar() -> list:
     fallas = list(_estado_retenido())
     nube = _nube_principal()
@@ -336,6 +356,8 @@ def revisar() -> list:
         except Exception as e:
             fallas.append(f"no se pudo verificar el puente WhatsApp Web: {e}")
     fallas.extend(_corrio_en_mock())
+    if claude:
+        fallas.extend(_saldo_claude())
     if not claude:
         # probar-agente.py prueba el modelo local; con Claude como motor no aplica y,
         # con Ollama apagado, nunca completa: avisaría todos los días por nada.

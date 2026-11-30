@@ -1,0 +1,120 @@
+"""Consumo y costo del LLM de pago: un registro JSONL por llamada.
+
+Sirve para saber cuánto cuesta el agente (por día y por mes) y para descontar el gasto
+del saldo anotado a mano. Los precios viven en `config.LLM_PRECIOS_USD_POR_MTOK`.
+Registrar nunca levanta: un fallo aquí no puede tumbar la respuesta al cliente.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from .config import (CONSUMO_LLM_ARCHIVO, LLM_PRECIOS_USD_POR_MTOK,
+                     LLM_SIN_SALDO_MARCAS_400, LLM_SIN_SALDO_MARCAS_429)
+
+_RAIZ = Path(__file__).resolve().parents[1]
+_lock = threading.Lock()
+_CONTADORES = ("input_tokens", "cache_creation_input_tokens",
+               "cache_read_input_tokens", "output_tokens")
+
+
+def _ruta(ruta: Optional[Any] = None) -> Path:
+    return Path(ruta) if ruta else _RAIZ / CONSUMO_LLM_ARCHIVO
+
+
+def _contadores(usage: Any) -> Dict[str, int]:
+    return {k: int(getattr(usage, k, 0) or 0) for k in _CONTADORES}
+
+
+def costo_usd(model: str, usage: Any) -> Optional[float]:
+    """Costo en USD de una llamada, o None si el modelo no tiene precio en config."""
+    precios = LLM_PRECIOS_USD_POR_MTOK.get(model)
+    if not precios:
+        return None
+    c = _contadores(usage)
+    total = (c["input_tokens"] * precios["input"]
+             + c["cache_creation_input_tokens"] * precios["cache_write"]
+             + c["cache_read_input_tokens"] * precios["cache_read"]
+             + c["output_tokens"] * precios["output"]) / 1_000_000
+    return round(total, 8)
+
+
+def registrar(cliente: str, model: str, usage: Any, *, ruta: Optional[Any] = None,
+              ahora: Optional[datetime] = None) -> None:
+    """Agrega una línea al registro. Nunca levanta."""
+    try:
+        fila = {"ts": (ahora or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(),
+                "cliente": cliente, "model": model, **_contadores(usage),
+                "costo_usd": costo_usd(model, usage)}
+        if fila["costo_usd"] is None:
+            fila["aviso"] = "modelo sin precio en config.LLM_PRECIOS_USD_POR_MTOK"
+        destino = _ruta(ruta)
+        with _lock:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            with destino.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(fila, ensure_ascii=False) + "\n")
+    except Exception as exc:  # noqa: BLE001 — registrar no puede tumbar la respuesta
+        logging.warning("no se pudo registrar el consumo del LLM: %s", exc)
+
+
+def _filas(cliente: Optional[str], ruta: Optional[Any]):
+    try:
+        lineas = _ruta(ruta).read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return
+    for linea in lineas:
+        try:
+            fila = json.loads(linea)
+            fila["_ts"] = datetime.fromisoformat(fila["ts"])
+        except (ValueError, KeyError, TypeError):
+            continue  # una línea rota no invalida el resto
+        if cliente is None or fila.get("cliente") == cliente:
+            yield fila
+
+
+def hay_registro(ruta: Optional[Any] = None) -> bool:
+    return _ruta(ruta).exists()
+
+
+def gasto_desde(cliente: str, desde: datetime, *, ruta: Optional[Any] = None) -> float:
+    """USD gastados por `cliente` desde `desde` (las llamadas sin precio suman 0)."""
+    return sum(f.get("costo_usd") or 0.0 for f in _filas(cliente, ruta) if f["_ts"] >= desde)
+
+
+def resumen(cliente: Optional[str] = None, dias: int = 30, *, ruta: Optional[Any] = None,
+            ahora: Optional[datetime] = None) -> Dict[str, Any]:
+    """Costo, tokens y llamadas por día (últimos `dias`) y por mes (UTC)."""
+    ahora = ahora or datetime.now(timezone.utc)
+    corte = ahora - timedelta(days=dias)
+    por_dia: Dict[str, Dict[str, Any]] = {}
+    por_mes: Dict[str, Dict[str, Any]] = {}
+    for f in _filas(cliente, ruta):
+        dia = f["_ts"].astimezone(timezone.utc).strftime("%Y-%m-%d")
+        for tabla, clave, activo in ((por_dia, dia, f["_ts"] >= corte), (por_mes, dia[:7], True)):
+            if not activo:
+                continue
+            fila = tabla.setdefault(clave, {"llamadas": 0, "costo_usd": 0.0,
+                                            **{k: 0 for k in _CONTADORES}})
+            fila["llamadas"] += 1
+            fila["costo_usd"] += f.get("costo_usd") or 0.0
+            for k in _CONTADORES:
+                fila[k] += int(f.get(k) or 0)
+    return {"por_dia": dict(sorted(por_dia.items())), "por_mes": dict(sorted(por_mes.items()))}
+
+
+def es_falta_de_saldo(exc: BaseException) -> bool:
+    """True si la API rechazó por saldo agotado o tope de gasto (plata, no configuración)."""
+    status = getattr(exc, "status_code", None)
+    tipo = str(getattr(exc, "type", "") or "").lower()
+    mensaje = str(getattr(exc, "message", "") or exc).lower()
+    if status == 402 or tipo == "billing_error":
+        return True
+    if status == 400:
+        return any(m in mensaje for m in LLM_SIN_SALDO_MARCAS_400)
+    if status == 429:
+        return any(m in mensaje for m in LLM_SIN_SALDO_MARCAS_429)
+    return False

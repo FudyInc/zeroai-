@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from . import consumo
+
 CLIENT = "losetaschile"
 FIELD = "whatsapp_claude_credit"
 
@@ -85,6 +87,11 @@ def credit_status(record, now=None):
             state = "estimated"
         except (OSError, ValueError, KeyError, ArithmeticError, TypeError):
             state = "unavailable"
+    through = max(saved, end).isoformat() if state == "estimated" else None
+    if state in ("recorded", "unavailable") and consumo.hay_registro():
+        # Sin Admin API: se descuenta lo que el propio agente registró desde la anotación.
+        gastado = Decimal(str(consumo.gasto_desde(CLIENT, saved)))
+        available = max(Decimal(0), Decimal(str(record["available"])) - gastado)
+        state, through = "estimated_local", now.isoformat()
     return {"state": state, "available": float(available.quantize(Decimal(".01"))),
-            "capacity": float(capacity), "at": record["at"],
-            "through": max(saved, end).isoformat() if state == "estimated" else None}
+            "capacity": float(capacity), "at": record["at"], "through": through}

@@ -7,8 +7,9 @@ class CreditTest(unittest.TestCase):
     record = {"available": 15, "capacity": 20, "at": "2026-11-18T13:32:46+00:00"}
     now = datetime(2026, 11, 18, 15, 10, tzinfo=timezone.utc)
 
+    @patch("zero.pooledge_credit.consumo.hay_registro", return_value=False)
     @patch("zero.pooledge_credit.source", return_value=(None, None))
-    def test_missing_credentials_show_manual_balance(self, _):
+    def test_missing_credentials_show_manual_balance(self, _, __):
         self.assertEqual(credit_status(self.record, self.now)["state"], "recorded")
         self.assertEqual(credit_status(None)["state"], "empty")
 
@@ -48,3 +49,23 @@ class CreditTest(unittest.TestCase):
                     result = credit_status(self.record, self.now)
                     self.assertEqual(result["state"], state)
                     self.assertEqual(result["available"], 0)
+
+    @patch("zero.pooledge_credit.source", return_value=(None, None))
+    def test_without_admin_key_deducts_local_consumption(self, _):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from zero import consumo
+        usage = SimpleNamespace(input_tokens=1_000_000, output_tokens=0,
+                                cache_creation_input_tokens=0, cache_read_input_tokens=0)
+        with TemporaryDirectory() as folder:
+            ruta = Path(folder) / "consumo.jsonl"
+            consumo.registrar("losetaschile", "claude-opus-5-5", usage, ruta=ruta,
+                              ahora=datetime(2026, 11, 18, 14, 0, tzinfo=timezone.utc))  # US$ 4
+            consumo.registrar("losetaschile", "claude-opus-5-5", usage, ruta=ruta,
+                              ahora=datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc))  # antes de anotar
+            with patch("zero.consumo._ruta", lambda r=None: ruta):
+                result = credit_status(self.record, self.now)
+        self.assertEqual(result["state"], "estimated_local")
+        self.assertEqual(result["available"], 11)
+        self.assertEqual(result["through"], self.now.isoformat())

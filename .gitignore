@@ -67,3 +67,4 @@ whatsapp-web-events.sqlite3*
 
 # Marcador del modo "estado local retenido" (zero/estado_retenido.py): dato local.
 /.runtime/estado-local-retenido.json*
+/.runtime/consumo-llm.jsonl
