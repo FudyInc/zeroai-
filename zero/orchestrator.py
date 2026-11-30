@@ -14,11 +14,17 @@ import logging
 
 import os
 import re
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from .config import (LOSETASCHILE_AGENT, WHATSAPP_UNREADABLE_HANDOFF_HOURS,
+from .config import (LOSETASCHILE_AGENT, REVIEW_GROUP_NOTICE_ASK_CHARS,
+                     REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS, REVIEW_GROUP_NOTICE_NO_NAME,
+                     REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
+                     REVIEW_GROUP_NOTICE_RETRY_MINUTES, REVIEW_GROUP_NOTICE_TEMPLATE,
+                     REVIEW_GROUP_UNCONFIRMED_MARK,
+                     WHATSAPP_UNREADABLE_HANDOFF_HOURS,
     LOSETASCHILE_CHOICE_STYLE,
     LOSETASCHILE_PAVER_PRICE_IDS,
     LOSETASCHILE_FULGET_REPLY, LOSETASCHILE_GREETING_TAIL,
@@ -726,6 +732,58 @@ class Zero:
         return ""
 
     # --- sending (OUTREACH/TRACKER draft; the outbox delivers) ---------------
+    def _notify_review_group(self, client_id: str, key: str, rec: dict, text: str, reason: str,
+                             to_phone_id: Optional[str], from_contact: str,
+                             profile_name: Optional[str]) -> None:
+        """Avisa en el grupo de revisión del cliente que una consulta quedó para una persona.
+
+        Genérico: el cliente de PoolEdge usa sus propios formateadores y no pasa por aquí.
+        Sin grupo configurado no hace nada (el caso sigue en Atención). Un aviso por chat y
+        motivo dentro de la ventana de config; si el envío falla se registra y no se finge.
+        """
+        data = client_data(self.memory, client_id)
+        group_id = data.review_group_id()
+        if client_id == "losetaschile" or not group_id or not to_phone_id:
+            return
+        notices = self.memory.clients.setdefault(client_id, {}).setdefault("review_group_notices", {})
+        now = datetime.now(timezone.utc)
+        for old, until in list(notices.items()):
+            if not isinstance(until, str) or until <= now.isoformat():
+                notices.pop(old, None)
+        signature = hashlib.sha256(f"{key}\n{reason}".encode("utf-8")).hexdigest()[:24]
+        if signature in notices:
+            return
+        phone = re.sub(r"\D", "", rec.get("phone") or from_contact or "")
+        name = " ".join(str(
+            profile_name or rec.get("name") or self.memory.clients.get(client_id, {}).get(
+                "whatsapp_display_names", {}).get(key) or "").split())
+        notice = REVIEW_GROUP_NOTICE_TEMPLATE.format(
+            prefix=REVIEW_GROUP_NOTICE_PREFIX, empresa=data.rules()["display_name"],
+            cliente=name[:80] or REVIEW_GROUP_NOTICE_NO_NAME,
+            pidio=" ".join((text or "").split())[:REVIEW_GROUP_NOTICE_ASK_CHARS] or REVIEW_GROUP_NOTICE_NO_TEXT,
+            motivo=reason, chat=f"https://wa.me/{phone}" if phone else key)
+        # La firma se registra ANTES de enviar: un envío sin confirmar puede haber llegado y
+        # no debe duplicarse; solo un fallo claro la acorta (ventana de reintento de config).
+        notices[signature] = (now + timedelta(hours=REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS)).isoformat()
+
+        def send() -> None:
+            try:
+                from .whatsapp_web import send_group_text
+                send_group_text(client_id, to_phone_id, group_id, notice)
+            except Exception as exc:  # un aviso auxiliar nunca rompe la derivación
+                if REVIEW_GROUP_UNCONFIRMED_MARK not in str(exc):
+                    notices[signature] = (datetime.now(timezone.utc) + timedelta(
+                        minutes=REVIEW_GROUP_NOTICE_RETRY_MINUTES)).isoformat()
+                self.memory.log("review_group_notice_failed", client=client_id, lead=key,
+                                reason=reason[:200], error=str(exc)[:200])
+                return
+            self.memory.log("review_group_notice", client=client_id, lead=key, reason=reason[:200])
+
+        # Hilo corto: el puente puede tardar hasta ~95 s y el chat no debe esperar al grupo.
+        thread = threading.Thread(target=send, name="review-group-notice", daemon=True)
+        thread.start()
+        self._review_threads = [t for t in getattr(self, "_review_threads", []) if t.is_alive()] + [thread]
+
     def _alert_owner_handoff(self, client_id: str, key: str, rec: dict, text: str,
                              reason: str) -> None:
         """Avisa al dueño por WhatsApp que un cliente pide una persona o está molesto.
@@ -2306,6 +2364,9 @@ class Zero:
                 ttl_hours=None if (wants_person or photo) else WHATSAPP_UNREADABLE_HANDOFF_HOURS)
             self.memory.log("whatsapp_handoff", client=client_id, lead=key, reason=reason)
             self.memory.save()
+            self._notify_review_group(client_id, key, rec, text, reason, to_phone_id,
+                                      from_contact, name_from_profile)
+            self.memory.save()
             if self.crm:
                 self.crm.log(client_id, key, "awaiting_human", reason)
                 self.crm.save()
@@ -2765,6 +2826,9 @@ class Zero:
                              "auto_reply_accepted" if notice_delivery["status"] == "sent"
                              else "auto_reply_failed", notice[:140])
                 self.crm.save()
+            self._notify_review_group(client_id, key, rec, text, reason, to_phone_id,
+                                      from_contact, name_from_profile)
+            self.memory.save()
             return {"matched": True, "manual_review": True, "intent": "handoff",
                     "company": rec.get("company"),
                     "delivery": notice_delivery, **out}

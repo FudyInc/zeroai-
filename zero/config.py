@@ -88,6 +88,29 @@ WHATSAPP_REVIEW_NOTICES = (
     "Recibí su consulta y la voy a revisar para responderle bien; la respuesta le llega por este chat.",
 )
 
+# Grupo de revisión por cliente: el aviso GENÉRICO que ZERO publica en el grupo de WhatsApp
+# del dueño del negocio (<CLIENTE>_REVIEW_GROUP_ID) cuando una consulta queda para una persona.
+# El prefijo identifica la publicación como del propio ZERO: nunca se lee como respuesta del dueño.
+# PoolEdge conserva su formato propio (presupuestos y pedidos).
+REVIEW_GROUP_NOTICE_PREFIX = "*AVISO ZERO*"
+REVIEW_GROUP_NOTICE_TEMPLATE = (
+    "{prefix} · {empresa}\n"
+    "Cliente: {cliente}\n"
+    "Pidió: {pidio}\n"
+    "Motivo: {motivo}\n"
+    "Chat: {chat}"
+)
+REVIEW_GROUP_NOTICE_NO_NAME = "sin nombre"
+REVIEW_GROUP_NOTICE_NO_TEXT = "mensaje sin texto (audio, foto o adjunto)"
+REVIEW_GROUP_NOTICE_ASK_CHARS = 200
+# Un mismo chat con el mismo motivo avisa una sola vez dentro de esta ventana (horas).
+REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS = 6
+# Tras un fallo claro del envío (puente caído, grupo inválido) se reintenta recién pasado esto
+# (minutos), para no esperar al puente en cada mensaje que derive.
+REVIEW_GROUP_NOTICE_RETRY_MINUTES = 30
+# Un envío "sin confirmación" puede haber llegado: se cuenta como enviado, no se reintenta.
+REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
+
 # Texto que lee el cliente de LosetasChile cuando pide una persona o está molesto: el bot
 # queda pausado en ese chat y el pedido aparece en la bandeja de atención.
 # Un mensaje que el agente no puede leer (audio, sticker, adjunto, tecleo al azar)
