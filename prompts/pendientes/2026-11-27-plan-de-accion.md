@@ -85,3 +85,12 @@ análisis legal mínimo (Ley 19.628 / 21.719 y uso de WhatsApp), equipo y partic
 - Decisión pendiente: `GUARD_USA_LOCAL_RETENIDO` (hoy False = envío automático de eventos de WhatsApp bloqueado mientras el estado esté retenido, igual que con la nube caída).
 - Pendiente técnico: un test intermitente en la suite (falla ~1 de 4 corridas, distinto test/tipo); identificarlo.
 - ⏸️ 0.6 privacidad: espera el Gmail de contacto.
+
+## Estado — 2026-11-30
+- ✅ Fuera de plan, 29-11: Linear integrado al dashboard (PR #44: pedidos → issues ZER, "demanda real" = clientes distintos); persistencia sin hueco (PR #45: state.json desaparecía un instante al guardar, causa del test intermitente del pre-push); guard de WhatsApp con estado retenido usa el local (PR #46, decisión de Diego: el agente de PoolEdge volvió a responder).
+- ✅ 1.0 sync ventas→Excel en el repo (PR #47); la unidad de usuario corre desde /home/diego/zeroai; copia suelta movida a ~/respaldos/.
+- ✅ 1.0b costo real de Opus (PR #48): .runtime/consumo-llm.jsonl, scripts/costo_llm.py, tarjeta de saldo descuenta el consumo local, aviso preventivo (< US$ 5) y aviso inmediato ante 402 billing_error. Falta: Diego anota el saldo en la tarjeta.
+- ✅ 1.1 puerta única zero/client_data.py (PRs #49 y #50): el motor lee ficha/precios SOLO por la puerta (guardias ast en 0). El flujo PoolEdge usa price_raw() (sin IVA fijo) a propósito: unificar con price() es decisión aparte.
+- ⏸️ 1.1-b MCP: aparcado por decisión de Diego (30-11) hasta que un cliente real lo pida; la puerta ya deja el enchufe.
+- ⏳ 1.2 reglas por cliente: decisión de Diego (30-11) = defaults en config.py + sobrescritura por cliente; en curso (rama feat/reglas-por-cliente).
+- Siguen: 1.3 grupo de revisión por cliente · 1.4 ya hecha vía Linear/demanda real (PR #44) · 1.5 pantalla de onboarding · 1.6 ensayo cronometrado.
