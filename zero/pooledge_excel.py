@@ -1,0 +1,326 @@
+"""Importación de presupuestos vendidos a XLSX, sin regenerar el libro existente."""
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import re
+import tempfile
+import unicodedata
+from datetime import date, datetime
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+from .config import POOLEDGE_COMMISSION_RATE
+from .pooledge_excel_usability import improve_usability, serialize
+
+NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+Q = '{' + NS + '}'
+ET.register_namespace('', NS)
+
+
+def plain(text):
+    return ''.join(c for c in unicodedata.normalize('NFD', text) if unicodedata.category(c) != 'Mn').lower()
+
+
+class PieceCountMismatch(ValueError):
+    def __init__(self, pieces, total):
+        super().__init__('total de piezas distinto al detalle')
+        self.pieces = pieces
+        self.total = total
+
+
+def parse_sale(body: str, timestamp: int) -> dict | None:
+    """Solo presupuestos completos. Condiciones de abono no son pago recibido."""
+    text = re.sub(r'[*_~]', '', body)
+    ident = re.search(r'\bPE-\d{6}-\d+\b', text)
+    if not ident:
+        return None
+    def money(label, field):
+        found = re.findall(r'^\s*' + label + r'\s*:\s*\$\s*([\d.]+)\s*(?:\([^\n]*\))?\s*$', text, re.M | re.I)
+        values = {int(v.replace('.', '')) for v in found}
+        if len(values) != 1:
+            raise ValueError(f'{field}: monto ausente o ambiguo')
+        return values.pop()
+    if len(set(re.findall(r'\bPE-\d{6}-\d+\b', text))) != 1:
+        raise ValueError('varios numeros de pedido')
+    products = money(r'(?:Subtotal productos|Total productos|Productos)', 'Productos')
+    pickup = bool(re.search(r'^Retiro en fábrica:\s*sin costo\s*$', text, re.M | re.I))
+    shipping = 0 if pickup else money(r'Despacho(?: a [^:\n]+)?', 'Despacho')
+    if pickup and re.search(r'^Despacho(?: a [^:\n]+)?\s*:\s*\$', text, re.M | re.I):
+        raise ValueError('El presupuesto incluye retiro y despacho')
+    total = money('Total', 'Total')
+    if products <= 0 or shipping < 0 or products + shipping != total:
+        raise ValueError('total inconsistente')
+    customer = re.search(r'^Cliente\s*\n([^\n]+)\n([^\n]+)', text, re.M | re.I)
+    if not customer:
+        raise ValueError('cliente incompleto')
+    lines = [line.strip() for line in text.splitlines()]
+    items = []
+    for index, line in enumerate(lines):
+        if re.match(r'^\d+\s*[×x]', line):
+            match = re.fullmatch(r'(\d+)\s*[×x]\s*(.+?)\s*[·•]\s*\$([\d.]+)\s*c/u\s*=\s*\$([\d.]+)', line)
+            if not match:
+                raise ValueError('Detalle: línea sin cantidad, precio unitario o subtotal válido')
+            quantity, name, unit, subtotal = match.groups()
+        elif re.match(r'^\d+\s+un\.', line):
+            title = re.fullmatch(r'\d+\. (.+)', lines[index - 1]) if index else None
+            match = re.fullmatch(r'(\d+) un\. [×x] \$([\d.]+) = \$([\d.]+)', line)
+            if not title or not match:
+                raise ValueError('Detalle: línea numerada incompleta')
+            name, (quantity, unit, subtotal) = title[1], match.groups()
+        else:
+            continue
+        qty, price, amount = (int(v.replace('.', '')) for v in (quantity, unit, subtotal))
+        if qty <= 0 or qty * price != amount:
+            raise ValueError('lineas incompletas o inconsistentes')
+        items.append((qty, name, price, amount))
+    if not items or sum(amount for _, _, _, amount in items) != products:
+        raise ValueError('subtotal de productos inconsistente')
+    pieces = sum(qty for qty, _, _, _ in items)
+    stated = re.findall(r'^\s*Total piezas\s*:[ \t]*(.*)$', text, re.M | re.I)
+    if any(not n.strip().isdigit() or int(n) != pieces for n in stated):
+        raise PieceCountMismatch(pieces, total)
+    if re.search(r'^\s*Saldo contra entrega\s*:', text, re.M | re.I):
+        if money('Saldo contra entrega', 'Saldo') + money('Abono(?: para confirmar)?', 'Abono') != total:
+            raise ValueError('abono y saldo presupuestados no coinciden con el total')
+    phone = re.sub(r'\D', '', customer[2])
+    if not 8 <= len(phone) <= 15:
+        raise ValueError('telefono invalido')
+    delivery = re.search(r'^Entrega[ \t]*\n([^\n]+)', text, re.M | re.I)
+    delivery_text = delivery[1].strip() if delivery else ''
+    address = re.search(r'^(?:📍\s*|Dirección:\s*)([^\n]+)', text, re.M | re.I)
+    address_text = address[1].strip() if address else ''
+    if delivery_text.startswith(('📍', 'Dirección:', 'Ubicación:', 'https://')):
+        delivery_text = ''
+    elif delivery and not address:
+        # El formato del motor coloca la dirección sin etiqueta después de la fecha.
+        rest = text[delivery.end():].splitlines()
+        if len(rest) >= 2 and rest[1].strip() and not rest[1].startswith(('Ubicación:', 'https://')):
+            address_text = rest[1].strip()
+    if delivery_text and not delivery_text.casefold().startswith(('despacho:', 'entrega:')):
+        delivery_text = 'Entrega: ' + delivery_text
+    link = re.search(r'https://(?:maps\.|(?:www\.)?google\.[^/\s]+/maps)[^\s]+', text)
+    if link and link[0] not in address_text:
+        address_text = '\n'.join(filter(None, (address_text, link[0])))
+    color = re.search(r'^Color:\s*(.+)', text, re.M | re.I)
+    # Fecha de venta = publicación del grupo; fecha de despacho no se inventa a partir del ID.
+    from zoneinfo import ZoneInfo
+    sold = datetime.fromtimestamp(timestamp, ZoneInfo('America/Santiago')).date()
+    detail = [f'{qty} × {name} · {clp(price)} c/u = {clp(amount)}' for qty, name, price, amount in items]
+    return {'id': ident[0], 'name': customer[1].strip(), 'phone': phone,
+            'products': products, 'shipping': shipping, 'sold': sold,
+            'pieces': pieces, 'detail': '\n'.join(detail),
+            'notes': '\n'.join(v for v in (color[0] if color else '', delivery_text) if v),
+            'address': address_text, **({'pickup': True} if pickup else {})}
+
+
+def value(cell, strings):
+    if cell is None:
+        return ''
+    if cell.get('t') == 'inlineStr':
+        return ''.join(n.text or '' for n in cell.iter(Q+'t'))
+    v = cell.find(Q+'v')
+    if v is None or v.text is None:
+        return ''
+    return strings[int(v.text)] if cell.get('t') == 's' else v.text
+
+
+def clp(amount):
+    return f'${amount:,}'.replace(',', '.')
+
+
+def invoice_notes(sale, deposit, existing='', previous=None):
+    """Conserva notas operativas y sustituye las cifras del presupuesto anterior."""
+    lines = existing.splitlines()
+    if previous:
+        for line in previous['notes'].splitlines():
+            if line not in lines:
+                continue
+            label = line.split(':', 1)[0].casefold()
+            replaces_label = label in ('color', 'despacho', 'entrega') and any(
+                new.split(':', 1)[0].casefold() == label for new in sale['notes'].splitlines()
+            )
+            if replaces_label or line in sale['notes'].splitlines():
+                lines.remove(line)
+    notes = list(dict.fromkeys(sale['notes'].splitlines() + lines))
+    preserved = []
+    for line in notes:
+        if line == 'Abono y entrega: pendientes de confirmar':
+            continue
+        if re.fullmatch(r'(?:\d+ piezas · )?Total del pedido: \$[\d.]+ · Saldo contra entrega: \$[\d.]+', line):
+            continue
+        # Formato de los pedidos ya anotados a mano el 17 y el 20 de noviembre.
+        if line.startswith('Abono recibido:'):
+            line = re.sub(r' Saldo contra entrega: \$[\d.]+\. Total: \$[\d.]+\.$', '', line)
+        if re.fullmatch(r'Detalle: \d+ bordes \+ \d+ esquinas = \d+ piezas[.;].*Entrega pendiente\.', line):
+            line = 'Entrega pendiente.'
+        if line and line not in preserved:
+            preserved.append(line)
+    total = sale['products'] + sale['shipping']
+    pieces = f"{sale['pieces']} piezas · " if 'pieces' in sale else ''
+    preserved.append(f'{pieces}Total del pedido: {clp(total)} · Saldo contra entrega: {clp(total - deposit)}')
+    return '\n'.join(preserved)
+
+
+def update_book(path: Path, sales: list[dict], apply=False, *, previous=None) -> dict:
+    """Preserva todas las pestañas y fórmulas; deduplica por ID. No modifica pagos."""
+    if path.with_name('~$'+path.name).exists():
+        return {'state': 'excel_open', 'added': 0}
+    before = path.read_bytes()
+    with ZipFile(io.BytesIO(before)) as z:
+        entries = [(i, z.read(i.filename)) for i in z.infolist()]
+    content = {i.filename: data for i, data in entries}
+    wb = ET.fromstring(content['xl/workbook.xml'])
+    relationships = ET.fromstring(content['xl/_rels/workbook.xml.rels'])
+    targets = {r.get('Id'): r.get('Target') for r in relationships}
+    paths = {}
+    for s in wb.find(Q+'sheets'):
+        target = targets[s.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id')]
+        paths[s.get('name')] = target.lstrip('/') if target.startswith('/') else 'xl/'+target
+    strings = []
+    if 'xl/sharedStrings.xml' in content:
+        strings = [''.join(n.text or '' for n in si.iter(Q+'t')) for si in ET.fromstring(content['xl/sharedStrings.xml'])]
+    info_path, cash_path = (paths[t] for t in ('INFO PEDIDOS POOLEDGE','PLATAS 2026'))
+    info, cash = (ET.fromstring(content[p]) for p in (info_path,cash_path))
+    def rows(root):
+        return {int(r.get('r')): r for r in root.find(Q+'sheetData')}
+    ir, cr = rows(info), rows(cash)
+    def cell(row, col):
+        return row.find(f"{Q}c[@r='{col}{row.get('r')}']")
+
+    def get(row, col):
+        return value(cell(row, col), strings)
+    expected_info = {'A':'NOMBRE','B':'TELEFONO','C':'FECHA DESPACHO','D':'RETIRO','E':'DIRECCIÓN DESPACHO','F':'DETALLES CLIENTES','G':'ENTREGADO','H':'PRECIO DESPACHO','I':'ABONO CLIENTE','J':'ID PEDIDO'}
+    expected_cash = {'A':'ID PEDIDO','B':'FECHA','C':'CLIENTE','D':'DETALLE','E':'VENTA NETA','F':'COMISIÓN'}
+    for table, expected in ((ir,expected_info),(cr,expected_cash)):
+        if any(get(table.get(1),col)!=label for col,label in expected.items()):
+            raise ValueError('encabezados cambiados; requiere revision')
+    def index_rows(table, column):
+        index = {}
+        for number, row in table.items():
+            key = get(row, column)
+            if number > 1 and key:
+                index.setdefault(key, []).append(row)
+        return index
+    info_rows = index_rows(ir, 'J')
+    cash_rows = index_rows(cr, 'A')
+    def free(table, cols):
+        for n in range(2,502):
+            if n in table and not any(get(table[n], c) for c in cols): return n
+        raise ValueError('capacidad agotada o estructura no compatible')
+    def put(row, col, data, formula=False):
+        ref = col+row.get('r')
+        c = next((c for c in row if c.get('r')==ref), None)
+        if c is None:
+            raise ValueError('estructura no compatible')
+        for child in list(c): c.remove(child)
+        c.attrib.pop('t', None)
+        if formula:
+            ET.SubElement(c,Q+'f').text = data
+            ET.SubElement(c,Q+'v')
+        elif isinstance(data,(int,float)):
+            ET.SubElement(c,Q+'v').text = str(data)
+        else:
+            c.set('t','inlineStr')
+            ET.SubElement(ET.SubElement(c,Q+'is'),Q+'t').text = str(data)
+    count = duplicates = updated = 0
+    issues = {}
+    previous = previous or {}
+    for sale in sales:
+        sid = sale['id']
+        if sid in info_rows or sid in cash_rows:
+            if len(info_rows.get(sid, [])) != 1 or len(cash_rows.get(sid, [])) != 1:
+                issues[sid] = 'El número de pedido debe aparecer una vez en INFO y una vez en PLATAS'
+                continue
+            info_row, cash_row = info_rows[sid][0], cash_rows[sid][0]
+            if get(info_row, 'B') != sale['phone'] or plain(get(info_row, 'A')).strip() != plain(sale['name']).strip():
+                issues[sid] = 'El cliente del presupuesto difiere del registrado en Excel'
+                continue
+            prior = previous.get(sid)
+            if prior and bool(prior.get('pickup')) != bool(sale.get('pickup')):
+                if get(info_row, 'D') != ('Sí' if sale.get('pickup') else 'No'):
+                    issues[sid] = 'El presupuesto cambia entre retiro y despacho. Revisar el campo RETIRO en INFO.'
+                    continue
+            fields = [(cash_row, 'D', 'detail'), (cash_row, 'E', 'products'), (info_row, 'H', 'shipping')]
+            # Dirección vacía en un presupuesto corregido conserva los datos de entrega.
+            if sale['address']:
+                fields.append((info_row, 'E', 'address'))
+            edits = [(row, col, key) for row, col, key in fields if get(row, col) != str(sale[key])]
+            notes_changed = prior and prior['notes'] != sale['notes']
+            if not edits and not notes_changed:
+                duplicates += 1
+                continue
+            if not prior or any(get(row, col) != str(prior[key]) or cell(row, col).find(Q+'f') is not None
+                                for row, col, key in edits):
+                issues[sid] = 'Revisar los datos editados en Excel antes de aplicar la corrección'
+                continue
+            try:
+                deposit = int(get(info_row, 'I') or 0)
+            except ValueError:
+                deposit = -1
+            if deposit < 0 or deposit > sale['products'] + sale['shipping']:
+                issues[sid] = 'Revisar el abono registrado frente al nuevo total'
+                continue
+            notes = invoice_notes(sale, deposit, get(info_row, 'F'), prior)
+            if not edits and get(info_row, 'F') == notes:
+                duplicates += 1
+                continue
+            for row, col, key in edits:
+                put(row, col, sale[key])
+                if key == 'address':
+                    links = info.find(Q+'hyperlinks')
+                    ref = col + row.get('r')
+                    if links is not None:
+                        for link in list(links):
+                            if link.get('ref') == ref:
+                                links.remove(link)
+            put(info_row, 'F', notes)
+            updated += 1
+            continue
+        if sid in previous:
+            issues[sid] = 'El pedido previamente registrado ya no figura en Excel'
+            continue
+        i, c = free(ir,'ABCDEFHIJ'), free(cr,'ABDE')
+        for col, data in {'A':sale['name'],'B':sale['phone'],'D':'Sí' if sale.get('pickup') else 'No','E':sale['address'],
+                          'F':invoice_notes(sale, 0),'G':'No','H':sale['shipping'],'J':sid}.items(): put(ir[i],col,data)
+        # I ABONO y C FECHA DESPACHO quedan vacíos: el presupuesto no confirma pago ni fecha exacta.
+        serial = (sale['sold']-date(1899,12,30)).days
+        for col,data in {'A':sid,'B':serial,'D':sale['detail'],'E':sale['products']}.items(): put(cr[c],col,data)
+        if cell(cr[c], 'F').find(Q+'f') is None:
+            put(cr[c],'F',f'IF(A{c}="","",ROUND(E{c}*{POOLEDGE_COMMISSION_RATE},0))',True)
+        info_rows[sid], cash_rows[sid] = [ir[i]], [cr[c]]
+        count += 1
+    result = {'state': 'preview' if not apply else 'unchanged', 'added': count, 'updated': updated,
+              'duplicates': duplicates, 'conflicts': len(issues), 'issues': issues}
+    if not apply or not (count or updated):
+        return result
+    content[info_path] = serialize(info,content[info_path])
+    content[cash_path] = serialize(cash,content[cash_path])
+    calc = wb.find(Q+'calcPr')
+    if calc is None: calc=ET.SubElement(wb,Q+'calcPr')
+    calc.set('fullCalcOnLoad','1'); calc.set('forceFullCalc','1'); calc.set('calcMode','auto')
+    content['xl/workbook.xml'] = serialize(wb,content['xl/workbook.xml'])
+    content = improve_usability(content)
+    backup = path.parent/'.pooledge-respaldos'
+    backup.mkdir(mode=0o700,exist_ok=True)
+    target = backup/('pedidos-'+hashlib.sha256(before).hexdigest()[:16]+'.xlsx')
+    if not target.exists():
+        with target.open('xb') as out: out.write(before)
+        target.chmod(0o600)
+    fd,tmp = tempfile.mkstemp(prefix='.pooledge-',suffix='.xlsx',dir=path.parent)
+    os.close(fd)
+    try:
+        with ZipFile(tmp,'w') as z:
+            for entry,_ in entries: z.writestr(entry,content[entry.filename])
+            original_names = {entry.filename for entry, _ in entries}
+            for name, data in content.items():
+                if name not in original_names: z.writestr(name, data)
+        if path.with_name('~$'+path.name).exists() or path.read_bytes()!=before:
+            raise RuntimeError('libro abierto o modificado durante la importacion')
+        os.replace(tmp,path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+    result['state']='updated'
+    return result
