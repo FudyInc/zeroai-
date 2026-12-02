@@ -5,6 +5,7 @@ __pycache__/
 google-sheets-key.json
 state.json
 crm.json
+crm-retenido.json
 inbox.json
 finance.json
 users.json

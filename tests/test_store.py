@@ -85,7 +85,7 @@ class TestMakeCrmSupabaseCaido(unittest.TestCase):
              tempfile.TemporaryDirectory() as d, \
              contextlib.redirect_stderr(io.StringIO()) as err:
             crm = store.make_crm(os.path.join(d, "crm.json"))
-            self.assertIsInstance(crm, store.CRMRespaldoSoloLectura)
+            self.assertIsInstance(crm, store.CRMRespaldoRetenido)
             self.assertNotIsInstance(crm, SupabaseCRM)
             self.assertIn("CRM en la nube no disponible", err.getvalue())
 
@@ -94,7 +94,7 @@ class TestMakeCrmSupabaseCaido(unittest.TestCase):
             store._breaker.update(up=True, until=0.0)
             with tempfile.TemporaryDirectory() as d:
                 _, crm = self._crm_en_respaldo(d, sonda=exc)
-                self.assertIsInstance(crm, store.CRMRespaldoSoloLectura, exc)
+                self.assertIsInstance(crm, store.CRMRespaldoRetenido, exc)
 
     def test_supabase_sano_sigue_usando_la_nube(self):
         with mock.patch.dict(os.environ, _SB_ENV, clear=False), \
@@ -133,8 +133,9 @@ class TestMakeCrmSupabaseCaido(unittest.TestCase):
             store.make_crm(path)
             self.assertEqual(sb.call_count, 2)
 
-    def test_escritura_en_respaldo_da_503_y_no_toca_crm_json(self):
-        import api
+    def test_escritura_en_respaldo_va_al_retenido_y_no_toca_crm_json(self):
+        """Caída de nov-dic 2026: con el CRM en solo lectura, cada contacto nuevo de
+        WhatsApp fallaba y el cliente quedaba sin respuesta."""
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "crm.json")
             semilla = CRM(path)
@@ -142,14 +143,18 @@ class TestMakeCrmSupabaseCaido(unittest.TestCase):
             semilla.save()
             antes = (pathlib.Path(path).read_text(), os.stat(path).st_mtime_ns, os.path.exists(path + ".bak"))
             _, crm = self._crm_en_respaldo(d)
-            self.assertEqual(len(crm.list("acme")), 1)   # lectura sí
-            for escribir in (lambda: crm.upsert("acme", {"company": "N"}), crm.save,
-                             lambda: crm.clear("acme"), lambda: crm.log("acme", "k", "e")):
-                with self.assertRaises(api.SupabaseError) as cm:
-                    escribir()
-                self.assertEqual(cm.exception.code, 503)
+            self.assertEqual(len(crm.list("acme")), 1)   # parte de crm.json
+            rec = crm.upsert("acme", {"company": "Nueva SA", "phone": "56900000001"})
+            crm.log("acme", rec["key"], "nota", "x")
+            crm.save()
             despues = (pathlib.Path(path).read_text(), os.stat(path).st_mtime_ns, os.path.exists(path + ".bak"))
             self.assertEqual(antes, despues)
+            retenido = os.path.join(d, "crm-retenido.json")
+            self.assertTrue(os.path.exists(retenido))
+            store._breaker.update(up=True, until=0.0)
+            _, otra = self._crm_en_respaldo(d)       # el siguiente mensaje ve lo escrito
+            self.assertEqual(len(otra.list("acme")), 2)
+            self.assertIsNotNone(otra.find_by_contact(phone="56900000001", client_id="acme"))
 
     def test_health_refleja_el_modo(self):
         import api
@@ -162,7 +167,8 @@ class TestMakeCrmSupabaseCaido(unittest.TestCase):
                 with mock.patch("urllib.request.urlopen", side_effect=_http_402), \
                      contextlib.redirect_stderr(io.StringIO()):
                     h = api.health()
-                self.assertEqual(h["crm"], "respaldo_local_solo_lectura")
+                self.assertEqual(h["crm"], "respaldo_local_retenido")
+                self.assertFalse(h["crm_retenido_pendiente"])
                 self.assertTrue(h["crm_json_modificado"])
                 store._breaker.update(up=True, until=0.0)
                 with mock.patch("zero.store.sb_request", return_value=[]):
