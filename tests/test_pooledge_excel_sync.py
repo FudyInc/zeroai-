@@ -3,9 +3,12 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts.generar_pedidos_pooledge_excel import build
+from scripts import sync_pooledge_excel
 from scripts.sync_pooledge_excel import record, setup, synchronize
+from zero.pooledge_excel import parse_sale
 from tests.test_pooledge_excel import SAMPLE
 
 
@@ -93,3 +96,82 @@ class ExcelSyncTest(unittest.TestCase):
         self.assertIn('piezas', order['history'][0]['reason'])
         self.assertTrue(order['current']['at'])
         self.assertNotIn('phone', json.dumps(order))
+
+    def old_parser(self):
+        def parse(body, stamp):
+            sale = parse_sale(body, stamp)
+            return dict(sale, notes='Color: Gris\nDespacho: entre 25 y 30 de noviembre')
+        return mock.patch.object(sync_pooledge_excel, 'parse_sale', parse)
+
+    def info_notes(self):
+        from zipfile import ZipFile
+        from xml.etree import ElementTree as ET
+        with ZipFile(self.book) as z:
+            root = ET.fromstring(z.read('xl/worksheets/sheet2.xml'))
+        cell = root.find('.//{*}c[@r="F2"]')
+        return ''.join(t.text or '' for t in cell.findall('.//{*}t'))
+
+    def test_reparsed_same_message_is_one_version_updated_once(self):
+        with self.old_parser():
+            self.add(SAMPLE, 100)
+            self.assertEqual(self.sync()[0]['added'], 1)
+        self.assertNotIn('Abono solicitado', self.info_notes())
+        self.add(SAMPLE, 100)
+        result, issues = self.sync()
+        self.assertEqual((result['updated'], issues), (1, {}))
+        self.assertIn('Abono solicitado: $10.000', self.info_notes())
+        self.assertEqual(self.db.execute('select count(*) from revisions').fetchone()[0], 1)
+        before = self.book.read_bytes()
+        self.add(SAMPLE, 100)
+        result, issues = self.sync()
+        self.assertEqual((result['updated'], result['added'], issues), (0, 0, {}))
+        self.assertEqual(self.book.read_bytes(), before)
+
+    def test_old_row_without_raw_hash_is_adopted(self):
+        with self.old_parser():
+            self.add(SAMPLE, 100)
+        self.db.execute('update revisions set raw_hash=NULL')
+        self.add(SAMPLE, 100)
+        self.assertEqual(self.db.execute('select count(*), count(raw_hash) from revisions').fetchone(), (1, 1))
+        self.assertEqual(self.sync()[1], {})
+
+    def test_distinct_messages_same_second_still_warn_after_hashing(self):
+        self.add(SAMPLE, 100)
+        self.add(self.new, 100)
+        self.add(SAMPLE, 100)
+        self.assertEqual(self.db.execute('select count(*) from revisions').fetchone()[0], 2)
+        self.assertIn('misma hora', self.sync()[1]['PE-131126-0001'])
+
+    def test_old_unhashed_row_of_different_quote_is_not_adopted(self):
+        self.add(SAMPLE, 100)
+        self.db.execute('update revisions set raw_hash=NULL')
+        self.add(self.new, 100)
+        self.assertEqual(self.db.execute('select count(*) from revisions').fetchone()[0], 2)
+        self.assertIn('misma hora', self.sync()[1]['PE-131126-0001'])
+
+    def test_resent_body_later_keeps_row_stable(self):
+        day = 3 * 86400
+        self.add(SAMPLE, 1794860000)
+        first = self.db.execute('select * from revisions').fetchall()
+        for _ in range(3):
+            self.add(SAMPLE, 1794860000 + day)
+            self.assertEqual(self.db.execute('select * from revisions').fetchall(), first)
+        before = self.db.total_changes
+        self.add(SAMPLE, 1794860000 + day)
+        self.assertEqual(self.db.total_changes, before)
+
+    def test_applied_stamp_survives_reparse_and_blocks_older_version(self):
+        self.add(SAMPLE, 100)
+        self.sync()
+        self.add(self.new, 200)
+        self.sync()
+        self.assertEqual(self.db.execute('select stamp from applied_versions').fetchone()[0], 200)
+        with self.old_parser():
+            self.add(self.new + '\nTotal piezas: 50', 300)
+            self.add(self.new, 200)
+        self.add(self.new, 200)
+        self.sync()
+        body, = self.db.execute('select body from orders').fetchone()
+        self.assertEqual(json.loads(body)['products'], 306000)
+        self.assertEqual(self.db.execute('select stamp from applied_versions').fetchone()[0], 200)
+
