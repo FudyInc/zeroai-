@@ -198,3 +198,51 @@ class ExcelImportTest(unittest.TestCase):
         self.assertEqual(pickup['shipping'], 0)
         update_book(self.book, [pickup], apply=True)
         self.assertEqual(self.read(2).find('.//{*}c[@r="D2"]/{*}is/{*}t').text, 'Sí')
+
+    def test_notes_keep_detail_labels_requested_deposit_and_dispatch_destination(self):
+        from datetime import date
+        from zero.losetas_budget import format_customer_budget
+        quote = {'currency': 'CLP', 'total': 252000, 'lines': [
+            {'name': 'Borde recto con nariz 50x50', 'qty': 42, 'unit_price': 6000, 'subtotal': 252000}]}
+        data = dict(number='PE-131126-0001', customer='Cliente prueba', phone='56911112222',
+                    issued=date(2026,11,13), address='Dirección de prueba', color='crema', pool='7 x 3 m rectangular',
+                    shipping=100000, shipping_label='Despacho a destino', delivery=[], deposit=10000,
+                    map_url=None)
+        sale = parse_sale(format_customer_budget(quote, **data), 1794860000)
+        lines = sale['notes'].splitlines()
+        self.assertEqual(lines[:2], ['Color: Crema', 'Piscina: 7 x 3 m rectangular'])
+        self.assertIn('Abono solicitado: $10.000', lines)
+        self.assertFalse(any(l.startswith(('Despacho a', 'Total piezas')) for l in lines))
+        old = parse_sale(SAMPLE, 1794860000)
+        self.assertEqual(old['notes'].splitlines(), [
+            'Color: Gris', 'Despacho: entre 25 y 30 de noviembre', 'Abono solicitado: $10.000'])
+        self.assertEqual(old['address'], 'Destino')
+
+    def test_dispatch_destination_only_without_address(self):
+        no_address = SAMPLE.replace('📍 Destino\n', '').replace('Entrega\nDespacho: entre 25 y 30 de noviembre\n', '')
+        sale = parse_sale(no_address, 1794860000)
+        self.assertEqual(sale['address'], '')
+        self.assertIn('Despacho a: Destino', sale['notes'].splitlines())
+        named = parse_sale(no_address.replace('Despacho: $100.000 (Destino)', 'Despacho a San Bernardo: $100.000'), 1794860000)
+        self.assertIn('Despacho a: San Bernardo', named['notes'].splitlines())
+        self.assertNotIn('Despacho a:', self.sale['notes'])
+
+    def test_invoice_notes_replace_previous_parse_lines_and_keep_manual_ones(self):
+        from zero.pooledge_excel import invoice_notes
+        previous = dict(self.sale, notes='Color: Gris\nPiscina: 5 x 2 m\nAbono solicitado: $10.000')
+        new = dict(self.sale, notes='Color: Azul\nAbono solicitado: $20.000')
+        existing = 'Color: Gris\nPiscina: 5 x 2 m\nLlamar antes de llegar\nAbono solicitado: $10.000'
+        notes = invoice_notes(new, 0, existing, previous).splitlines()
+        self.assertEqual(notes[:3], ['Color: Azul', 'Abono solicitado: $20.000', 'Llamar antes de llegar'])
+        self.assertNotIn('Piscina: 5 x 2 m', notes)
+        self.assertNotIn('Color: Gris', notes)
+
+    def test_dispatch_destination_rejects_conditions_that_are_not_places(self):
+        no_address = SAMPLE.replace('📍 Destino\n', '').replace('Entrega\nDespacho: entre 25 y 30 de noviembre\n', '')
+        for text in ('incluye IVA', 'por pagar', 'gratis', 'aprox 3 días', 'contra entrega', 'a convenir',
+                     'por coordinar', 'por confirmar'):
+            sale = parse_sale(no_address.replace('(Destino)', f'({text})'), 1794860000)
+            self.assertNotIn('Despacho a:', sale['notes'])
+        sale = parse_sale(no_address.replace('Despacho: $100.000 (Destino)', 'Despacho a incluye IVA: $100.000'), 1794860000)
+        self.assertNotIn('Despacho a:', sale['notes'])
+

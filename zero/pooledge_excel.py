@@ -31,6 +31,15 @@ class PieceCountMismatch(ValueError):
         self.total = total
 
 
+def place(text):
+    """Destino de despacho solo si parece un lugar; ante la duda, vacío."""
+    text = text.strip()
+    if (not text or len(text) > 40 or re.search(r'[\d$]', text) or not re.search(r'[^\W\d_]', text)
+            or re.search(r'\b(?:iva|incluy\w*|incluid\w*|pagar|pagad\w*|gratis|costo\w*|aprox\w*|impuesto\w*|contra|entrega|convenir|coordinar|confirmar|pendiente\w*)\b', plain(text))):
+        return ''
+    return text
+
+
 def parse_sale(body: str, timestamp: int) -> dict | None:
     """Solo presupuestos completos. Condiciones de abono no son pago recibido."""
     text = re.sub(r'[*_~]', '', body)
@@ -105,6 +114,26 @@ def parse_sale(body: str, timestamp: int) -> dict | None:
     if link and link[0] not in address_text:
         address_text = '\n'.join(filter(None, (address_text, link[0])))
     color = re.search(r'^Color:\s*(.+)', text, re.M | re.I)
+    # Etiquetas del bloque Detalle (color, piscina, ...) hasta el primer ítem.
+    labelled = []
+    in_detail = False
+    for line in lines:
+        if re.fullmatch(r'Detalle', line, re.I):
+            in_detail = True
+        elif in_detail:
+            if re.match(r'^\d+(?:\.\s|\s*[×x]|\s+un\.)', line):
+                break
+            if re.match(r'^[^\W\d][^:\n]{0,40}:\s*\S', line):
+                labelled.append(line)
+    if color and color[0].strip() not in labelled:
+        labelled.insert(0, color[0])
+    requested = {int(v.replace('.', '')) for v in re.findall(
+        r'^\s*Abono(?: para confirmar)?\s*:\s*\$\s*([\d.]+)\s*$', text, re.M | re.I)}
+    destination = ''
+    if not address_text and not pickup:
+        found = (re.search(r'^\s*Despacho\s*:\s*\$\s*[\d.]+\s*\(([^)\n]+)\)\s*$', text, re.M | re.I)
+                 or re.search(r'^\s*Despacho a ([^:\n]+):\s*\$', text, re.M | re.I))
+        destination = place(found[1]) if found else ''
     # Fecha de venta = publicación del grupo; fecha de despacho no se inventa a partir del ID.
     from zoneinfo import ZoneInfo
     sold = datetime.fromtimestamp(timestamp, ZoneInfo('America/Santiago')).date()
@@ -112,7 +141,10 @@ def parse_sale(body: str, timestamp: int) -> dict | None:
     return {'id': ident[0], 'name': customer[1].strip(), 'phone': phone,
             'products': products, 'shipping': shipping, 'sold': sold,
             'pieces': pieces, 'detail': '\n'.join(detail),
-            'notes': '\n'.join(v for v in (color[0] if color else '', delivery_text) if v),
+            'notes': '\n'.join(v for v in (
+                *labelled, delivery_text,
+                f'Abono solicitado: {clp(next(iter(requested)))}' if len(requested) == 1 else '',
+                f'Despacho a: {destination}' if destination else '') if v),
             'address': address_text, **({'pickup': True} if pickup else {})}
 
 
@@ -138,12 +170,8 @@ def invoice_notes(sale, deposit, existing='', previous=None):
         for line in previous['notes'].splitlines():
             if line not in lines:
                 continue
-            label = line.split(':', 1)[0].casefold()
-            replaces_label = label in ('color', 'despacho', 'entrega') and any(
-                new.split(':', 1)[0].casefold() == label for new in sale['notes'].splitlines()
-            )
-            if replaces_label or line in sale['notes'].splitlines():
-                lines.remove(line)
+            # Toda línea que vino del presupuesto anterior se sustituye; las manuales se conservan.
+            lines.remove(line)
     notes = list(dict.fromkeys(sale['notes'].splitlines() + lines))
     preserved = []
     for line in notes:

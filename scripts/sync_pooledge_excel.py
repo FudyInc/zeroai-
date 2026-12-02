@@ -61,6 +61,13 @@ def setup(conn, now):
     conn.execute('CREATE TABLE IF NOT EXISTS applied_versions (pe TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)')
     if 'applied_at' not in {row[1] for row in conn.execute('PRAGMA table_info(applied_versions)')}:
         conn.execute('ALTER TABLE applied_versions ADD COLUMN applied_at TEXT')
+    if 'stamp' not in {row[1] for row in conn.execute('PRAGMA table_info(applied_versions)')}:
+        conn.execute('ALTER TABLE applied_versions ADD COLUMN stamp INTEGER')
+    if 'raw_hash' not in {row[1] for row in conn.execute('PRAGMA table_info(revisions)')}:
+        conn.execute('ALTER TABLE revisions ADD COLUMN raw_hash TEXT')
+    conn.execute('''UPDATE applied_versions SET stamp=COALESCE((SELECT r.stamp FROM revisions r
+                    WHERE r.pe=applied_versions.pe AND r.fingerprint=applied_versions.fingerprint),0)
+                    WHERE stamp IS NULL''')
     conn.execute('''CREATE TABLE IF NOT EXISTS rejected_amounts (
         pe TEXT NOT NULL, fingerprint TEXT NOT NULL, pieces INTEGER NOT NULL, total INTEGER NOT NULL,
         PRIMARY KEY(pe,fingerprint))''')
@@ -78,6 +85,14 @@ def record(conn, message):
     if stamp <= 0:
         raise ValueError('Mensaje sin fecha')
     amounts = None
+    raw_hash = hashlib.sha256(body.encode()).hexdigest()
+    columns = 'fingerprint,stamp,body,reason,raw_hash'
+    known = conn.execute(f'SELECT {columns} FROM revisions WHERE pe=? AND raw_hash=?',
+                         (match[0], raw_hash)).fetchone()
+    if known:
+        # Reenviado después: conserva hora y payload del mensaje original; si llega uno más antiguo, lo sustituye.
+        stamp = min(stamp, known[1])
+    sale = None
     try:
         sale = parse_sale(body, stamp)
         if not sale:
@@ -92,10 +107,29 @@ def record(conn, message):
         if isinstance(exc, PieceCountMismatch):
             amounts = exc.pieces, exc.total
     fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
-    conn.execute('''INSERT INTO revisions VALUES (?,?,?,?,?)
+    # El mismo mensaje re-parseado con otro parser cambia de huella pero no de hora.
+    if not known:
+        # Filas anteriores a raw_hash: misma hora y mismo presupuesto = mismo mensaje.
+        def same_quote(row):
+            if row[0] == fingerprint:
+                return True
+            if not (row[2] and sale):
+                return False
+            saved = json.loads(row[2])
+            return all(saved.get(k) == sale.get(k) for k in ('id', 'products', 'shipping', 'detail', 'phone'))
+        old = [row for row in conn.execute(
+            f'SELECT {columns} FROM revisions WHERE pe=? AND stamp=? AND raw_hash IS NULL',
+            (match[0], stamp)) if same_quote(row)]
+        known = next((row for row in old if row[0] == fingerprint), old[0] if len(old) == 1 else None)
+    if known:
+        if known == (fingerprint, stamp, payload, reason, raw_hash):
+            return
+        conn.execute('DELETE FROM revisions WHERE pe=? AND fingerprint=?', (match[0], known[0]))
+        conn.execute('DELETE FROM rejected_amounts WHERE pe=? AND fingerprint=?', (match[0], known[0]))
+    conn.execute('''INSERT INTO revisions (pe,fingerprint,stamp,body,reason,raw_hash) VALUES (?,?,?,?,?,?)
                     ON CONFLICT(pe,fingerprint) DO UPDATE SET stamp=excluded.stamp, body=excluded.body
                     WHERE excluded.stamp < revisions.stamp''',
-                 (match[0], fingerprint, stamp, payload, reason))
+                 (match[0], fingerprint, stamp, payload, reason, raw_hash))
     if amounts:
         conn.execute('INSERT OR IGNORE INTO rejected_amounts VALUES (?,?,?,?)',
                      (match[0], fingerprint, *amounts))
@@ -111,14 +145,15 @@ def synchronize(conn, book, apply):
     applied = {pe: unpack(body) for pe, body in conn.execute('SELECT id,body FROM orders')}
     legacy = dict(conn.execute('SELECT pe,cutoff FROM legacy'))
     versions = dict(conn.execute('SELECT pe,fingerprint FROM applied_versions'))
+    applied_stamps = dict(conn.execute('SELECT pe,stamp FROM applied_versions'))
     applied_at = dict(conn.execute('SELECT pe,applied_at FROM applied_versions'))
     received_at = {}
-    issues, desired, selected = {}, {}, {}
+    issues, desired, selected, selected_stamp = {}, {}, {}, {}
     for pe, in conn.execute('SELECT DISTINCT pe FROM revisions'):
         history = conn.execute(
             'SELECT stamp,body,reason,fingerprint FROM revisions WHERE pe=? ORDER BY stamp', (pe,)
         ).fetchall()
-        applied_stamp = next((row[0] for row in history if row[3] == versions.get(pe)), 0)
+        applied_stamp = applied_stamps.get(pe) or 0
         newest = history[-1][0]
         if len(history) > 1 and history[-2][0] == newest:
             issues[pe] = 'Dos versiones distintas tienen la misma hora. Revisar cuál está vigente.'
@@ -153,6 +188,7 @@ def synchronize(conn, book, apply):
         sale['sold'] = applied[pe]['sold'] if pe in applied else unpack(valid[0][1])['sold']
         desired[pe] = sale
         selected[pe] = fingerprint
+        selected_stamp[pe] = stamp
         received_at[pe] = datetime.fromtimestamp(stamp, timezone.utc).isoformat()
     result = update_book(book, list(desired.values()), apply=apply, previous=applied)
     conflicts = result.get('issues', {})
@@ -161,7 +197,8 @@ def synchronize(conn, book, apply):
         now = datetime.now(timezone.utc).isoformat()
         for pe, sale in desired.items():
             if pe not in conflicts:
-                conn.execute('INSERT OR REPLACE INTO applied_versions VALUES (?,?,?)', (pe, selected[pe], now))
+                conn.execute('INSERT OR REPLACE INTO applied_versions VALUES (?,?,?,?)',
+                             (pe, selected[pe], now, selected_stamp[pe]))
                 applied[pe], applied_at[pe] = sale, now
                 conn.execute('INSERT OR REPLACE INTO orders VALUES (?,?)',
                              (pe, json.dumps(dict(sale, sold=sale['sold'].isoformat()), ensure_ascii=False)))
