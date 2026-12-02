@@ -10,11 +10,13 @@ import os
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 from ._env import load_env
 from ._supabase import SupabaseError, sb_request
 from . import estado_retenido
-from .config import CRM_BREAKER_DOWN_S, CRM_BREAKER_OK_S, CRM_PROBE_TIMEOUT_S
+from .config import (CRM_BREAKER_DOWN_S, CRM_BREAKER_OK_S, CRM_PROBE_TIMEOUT_S,
+                     CRM_RETENIDO_SUFIJO)
 from .crm import CRM
 from .memory import SessionMemory
 
@@ -25,18 +27,31 @@ def _supabase_on() -> bool:
     return bool(os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_KEY"))
 
 
-class CRMRespaldoSoloLectura(CRM):
-    """CRM local servido mientras Supabase está caído: SOLO LECTURA. `crm.json` quedó
-    congelado en el último respaldo; escribirle mostraría un pipeline viejo como real,
-    se perdería en silencio al volver la nube y rotaría el `.bak` bueno. Toda escritura
-    falla con SupabaseError, que api.py ya convierte en 503 con el motivo."""
+def ruta_retenido(file_path: str) -> str:
+    """Dónde vive el CRM retenido: al lado de `crm.json` (`crm-retenido.json`)."""
+    p = Path(file_path)
+    return str(p.with_name(f"{p.stem}{CRM_RETENIDO_SUFIJO}{p.suffix or '.json'}"))
 
-    def _rechazar(self, *args, **kwargs):
-        raise SupabaseError(
-            "CRM en respaldo local de solo lectura: Supabase no responde, "
-            "no se aceptan escrituras", code=503)
 
-    upsert = advance = set_stage = log = set_outreach = block = clear = save = _rechazar
+class CRMRespaldoRetenido(CRM):
+    """CRM local mientras Supabase está caído. Lee y escribe `crm-retenido.json`, que
+    nace como copia de `crm.json` en la primera caída.
+
+    Antes era de solo lectura: cada mensaje de WhatsApp de un contacto nuevo fallaba
+    al registrar el lead y el cliente se quedaba sin respuesta (caída de nov-dic 2026,
+    días sin atender). Ahora lo que se escribe durante la caída queda en un archivo
+    aparte, así `crm.json` y su `.bak` no se tocan, y al volver la nube ese archivo
+    sigue ahí para fusionarlo (`/api/health` lo avisa con `crm_retenido_pendiente`)."""
+
+    def __init__(self, file_path: str):
+        retenido = ruta_retenido(file_path)
+        if not os.path.exists(retenido):
+            semilla = CRM(file_path)          # un crm.json corrupto falla acá, sin tocarlo
+            super().__init__(None)
+            self.leads = semilla.leads
+            self.path = Path(retenido)
+            return
+        super().__init__(retenido)
 
 
 # Breaker en memoria (por proceso): evita sondear Supabase en cada request.
@@ -53,7 +68,7 @@ def _supabase_up() -> bool:
                    timeout=CRM_PROBE_TIMEOUT_S)
         up = True
     except (SupabaseError, OSError, ValueError) as e:   # 402 / red / timeout / JSON roto
-        print(f"[zero] CRM en la nube no disponible ({e}); respaldo local de solo lectura",
+        print(f"[zero] CRM en la nube no disponible ({e}); uso el CRM local retenido",
               file=sys.stderr)
         up = False
     _breaker["up"] = up
@@ -62,30 +77,33 @@ def _supabase_up() -> bool:
 
 
 def make_crm(file_path: str = "crm.json"):
-    """CRM en la nube si Supabase está configurado Y responde; si no, el archivo local
-    en solo lectura. `SupabaseCRM` carga perezoso (el fallo real llegaría en la primera
+    """CRM en la nube si Supabase está configurado Y responde; si no, el CRM local
+    retenido (`CRMRespaldoRetenido`). `SupabaseCRM` carga perezoso (el fallo real llegaría en la primera
     operación, ya dentro del endpoint), así que se sondea acá, con un breaker para no
     sondear en cada request. Lo local no se sincroniza con la nube."""
     if _supabase_on():
         if _supabase_up():
             from .crm_supabase import SupabaseCRM
             return SupabaseCRM()
-        return CRMRespaldoSoloLectura(file_path)
+        return CRMRespaldoRetenido(file_path)
     return CRM(file_path)
 
 
 def crm_status(file_path: str = "crm.json") -> dict:
-    """Estado del CRM para /api/health: "local", "nube" o "respaldo_local_solo_lectura"
-    (este último con la fecha de modificación de `file_path`, para avisar que es viejo)."""
+    """Estado del CRM para /api/health: "local", "nube" o "respaldo_local_retenido"
+    (este último con la fecha de `crm.json`, para avisar que la base es vieja). Con la
+    nube de vuelta, `crm_retenido_pendiente` avisa que hay un retenido sin fusionar."""
     if not _supabase_on():
         return {"crm": "local"}
+    pendiente = os.path.exists(ruta_retenido(file_path))
     if _supabase_up():
-        return {"crm": "nube"}
+        return {"crm": "nube", "crm_retenido_pendiente": pendiente}
     try:
         mtime = datetime.fromtimestamp(os.path.getmtime(file_path), timezone.utc).isoformat()
     except OSError:
         mtime = None
-    return {"crm": "respaldo_local_solo_lectura", "crm_json_modificado": mtime}
+    return {"crm": "respaldo_local_retenido", "crm_json_modificado": mtime,
+            "crm_retenido_pendiente": pendiente}
 
 
 def make_memory(file_path: str = "state.json", fresh: bool = False) -> SessionMemory:

@@ -1074,6 +1074,8 @@ LOGIN_MAX_USERNAME_LEN = 64   # más largo = credencial inválida, sin registrar
 CRM_BREAKER_DOWN_S = 60.0
 CRM_BREAKER_OK_S = 30.0
 CRM_PROBE_TIMEOUT_S = 4.0
+# Con Supabase caído el CRM lee y escribe `crm<SUFIJO>.json`, al lado de crm.json.
+CRM_RETENIDO_SUFIJO = "-retenido"
 
 # --- Respaldo diario fuera del PC (scripts/respaldo_diario.py) -----------------
 # Qué se respalda (rutas relativas a la raíz del repo de producción). La sqlite se
@@ -1081,7 +1083,7 @@ CRM_PROBE_TIMEOUT_S = 4.0
 # Destino y clave NO viven aquí: son de la máquina (RESPALDO_DESTINO y
 # RESPALDO_CLAVE_ARCHIVO en el .env); rutas extra fuera del repo en RESPALDO_EXTRA
 # (separadas por ':'). El archivo va cifrado (AES-256, openssl, PBKDF2).
-RESPALDO_ARCHIVOS = (".env", "state.json", "crm.json", "users.json",
+RESPALDO_ARCHIVOS = (".env", "state.json", "crm.json", "crm-retenido.json", "users.json",
                      "agent_activity.json")
 RESPALDO_DIRECTORIOS = (".runtime",)
 RESPALDO_SQLITE = ("whatsapp-web-events.sqlite3",)
