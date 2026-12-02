@@ -1,0 +1,10 @@
+[Unit]
+Description=PoolEdge ventas WhatsApp a Excel
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/diego/.local/lib/pooledge-excel
+ExecStart=/usr/bin/python3 scripts/sync_pooledge_excel.py --env /home/diego/zeroai/.env --book "/mnt/c/Users/WinterOS/Desktop/PEDIDOS POOLEDGE Y VENTAS.xlsx" --apply
+TimeoutStartSec=90
+UMask=0077

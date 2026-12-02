@@ -1,0 +1,11 @@
+[Unit]
+Description=Revisar ventas PoolEdge cada minuto
+
+[Timer]
+OnBootSec=90
+OnUnitInactiveSec=60
+Persistent=true
+Unit=pooledge-excel-sync.service
+
+[Install]
+WantedBy=timers.target
