@@ -303,6 +303,8 @@ LOSETASCHILE_PAVER_PIECE_SIZES = {
 # Catálogos PDF de diseño (frontend/public/catalog/losetaschile/) con los precios
 # impresos en cada uno. Se envía el PDF solo si TODOS coinciden con la lista vigente;
 # si alguno difiere o falta, se envía el catálogo generado con los precios de la lista.
+# Versión del 2026-11-21 (bordes 11 págs., pastelones 16 págs.). Si cambias el PDF,
+# vuelve a leer sus precios y actualiza esta tabla.
 LOSETASCHILE_CATALOG_PDF_PRICES = {
     "bordes": {
         "borde-ballena-50x40": 5500,
@@ -313,7 +315,8 @@ LOSETASCHILE_CATALOG_PDF_PRICES = {
     "pastelones": {
         LOSETASCHILE_PAVER_PRICE_ID: 1600,
         LOSETASCHILE_PRICE_ID_PASTELON_50: 2600,
-        "deck-madera-50x50": 3600,
+        "pastelon-liso-50x50": 2600,
+        "deck-madera-50x50": 3800,
         "extension-borde-piscina": 3800,
     },
 }

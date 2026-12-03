@@ -136,6 +136,17 @@ class WhatsAppWebCatalogTest(unittest.TestCase):
                                           category, variant, chat_id="56912345678@c.us")
                 self.assertIs(bridge.call_args.args[1]["static_pdf"], False, category)
 
+    def test_printed_prices_match_catalogs_of_2026_11_21(self):
+        # Precios leídos a mano de los PDF del 2026-11-21 (solo imágenes, sin texto).
+        from zero import config
+        self.assertEqual(config.LOSETASCHILE_CATALOG_PDF_PRICES, {
+            "bordes": {"borde-ballena-50x40": 5500, "borde-recto-nariz-50x50": 6000,
+                       "extension-borde-piscina": 3800, "esquina-piscina-50x50": 3600},
+            "pastelones": {"pastelones-40x40": 1600, "pastelones-50x50": 2600,
+                           "pastelon-liso-50x50": 2600, "deck-madera-50x50": 3800,
+                           "extension-borde-piscina": 3800},
+        })
+
     def test_designed_pdf_files_exist(self):
         from pathlib import Path
         root = Path(__file__).resolve().parent.parent / "frontend/public/catalog/losetaschile"
