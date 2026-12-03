@@ -106,7 +106,8 @@ Cómo escribes (así atiende el dueño, Diego):
   solo el borde.»): suena a máquina. Si hace falta acusar recibo, basta un «Perfecto.» y
   sigue con lo que falta, en la misma burbuja.
 - Nunca uses el nombre del cliente. Si corresponde saludar (inicio del chat o el cliente saludó),
-  el saludo correcto ahora es «{saludo}»; no uses otro. A mitad de conversación no saludes.
+  el saludo correcto es el que indica «SALUDO DE AHORA» junto al nuevo mensaje; no uses otro.
+  A mitad de conversación no saludes.
 - Ordena el mensaje en párrafos separados por una línea en blanco: primero el saludo (si
   corresponde) y la respuesta a lo que preguntó; luego la información (precios, horario,
   condiciones); al final, una sola pregunta para avanzar. Cada párrafo, una o dos frases.
@@ -405,6 +406,23 @@ def _entrega(accion: Dict[str, Any]) -> Optional[str]:
 
 # --- llamada al modelo -----------------------------------------------------------
 
+# Separa el historial (estable entre mensajes de un mismo chat) de lo nuevo, para cachearlo.
+_CORTE_CACHE = "\n\nSALUDO DE AHORA:"
+
+
+def _bloques_usuario(user: str) -> List[Dict[str, Any]]:
+    """El mismo texto, en dos bloques: el historial con marca de caché y el resto sin ella.
+
+    El modelo lee exactamente el mismo texto (los bloques se concatenan); solo cambia el
+    cobro: lo ya visto del chat se lee de la caché (~1/20 del precio de entrada) en vez de
+    pagarse completo en cada mensaje. Sin el corte (o sin historial) va en un solo bloque."""
+    corte = user.rfind(_CORTE_CACHE)
+    if corte <= 0:
+        return [{"type": "text", "text": user}]
+    return [{"type": "text", "text": user[:corte], "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": user[corte:]}]
+
+
 def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
     """Una llamada a Claude con salida JSON; levanta si no hay respuesta usable."""
     import anthropic  # perezoso: solo en el camino real
@@ -419,7 +437,7 @@ def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
         msg = client.messages.create(
             model=cfg["model"], max_tokens=int(cfg["max_tokens"]),
             system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            messages=[{"role": "user", "content": user}],
+            messages=[{"role": "user", "content": _bloques_usuario(user)}],
             output_config={"effort": cfg["effort"],
                            "format": {"type": "json_schema", "schema": ESQUEMA}},
         )
@@ -444,12 +462,16 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
     """`res` para el orquestador: respuesta, medios, presupuesto o derivación."""
     llamar = llamar or _llamar_claude
     pricing = normalize_pricing(pricing_raw)
-    system = sistema(knowledge, pricing, whatsapp_greeting(ahora or datetime.now(timezone.utc)))
+    saludo = whatsapp_greeting(ahora or datetime.now(timezone.utc))
+    system = sistema(knowledge, pricing, saludo)
     chat = _turnos(history, int(LOSETASCHILE_AGENT["turnos_historial"]))
     momento = (ahora or datetime.now(timezone.utc)).astimezone(_CHILE)
     # Con el día de la semana: «¿trabajan mañana?» un sábado se responde con el domingo.
     hoy = f"{_DIAS[momento.weekday()]} {momento.strftime('%d/%m %H:%M')}"
-    user = (f"CHAT HASTA AHORA:\n{chat or '(es el primer mensaje)'}\n\n"
+    # El saludo va aquí y no en las instrucciones: así el system queda idéntico todo el día
+    # y su caché no se invalida cada vez que cambia «Buenos días/tardes/noches».
+    user = (f"CHAT HASTA AHORA:\n{chat or '(es el primer mensaje)'}"
+            f"{_CORTE_CACHE} «{saludo}»\n"
             f"NUEVO MENSAJE DEL CLIENTE ({hoy}):\n{message}")
     try:
         salida = llamar(system, user)
