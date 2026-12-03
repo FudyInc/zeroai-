@@ -54,7 +54,18 @@ def parse_sale(body: str, timestamp: int) -> dict | None:
         return values.pop()
     if len(set(re.findall(r'\bPE-\d{6}-\d+\b', text))) != 1:
         raise ValueError('varios numeros de pedido')
-    products = money(r'(?:Subtotal productos|Total productos|Productos)', 'Productos')
+    gross_products = money(r'(?:Subtotal productos|Total productos|Productos)', 'Productos')
+    # La revisión comercial calcula el descuento sobre las líneas elegibles. Aquí
+    # se concilia el importe confirmado, sin aplicarlo otra vez a todos los productos.
+    discount_lines = re.findall(r'^\s*(Descuento\b[^\n]*)$', text, re.M | re.I)
+    discount = 0
+    if discount_lines:
+        line = re.fullmatch(r'Descuento\s+\d+(?:[.,]\d+)?\s*%\s*:\s*-\$\s*(\d+(?:\.\d{3})*)\s*',
+                            discount_lines[0], re.I)
+        if len(discount_lines) != 1 or not line:
+            raise ValueError('descuento ausente o ambiguo')
+        discount = int(line[1].replace('.', ''))
+    products = gross_products - discount
     pickup = bool(re.search(r'^Retiro en fábrica:\s*sin costo\s*$', text, re.M | re.I))
     shipping = 0 if pickup else money(r'Despacho(?: a [^:\n]+)?', 'Despacho')
     if pickup and re.search(r'^Despacho(?: a [^:\n]+)?\s*:\s*\$', text, re.M | re.I):
@@ -85,7 +96,7 @@ def parse_sale(body: str, timestamp: int) -> dict | None:
         if qty <= 0 or qty * price != amount:
             raise ValueError('lineas incompletas o inconsistentes')
         items.append((qty, name, price, amount))
-    if not items or sum(amount for _, _, _, amount in items) != products:
+    if not items or sum(amount for _, _, _, amount in items) != gross_products:
         raise ValueError('subtotal de productos inconsistente')
     pieces = sum(qty for qty, _, _, _ in items)
     stated = re.findall(r'^\s*Total piezas\s*:[ \t]*(.*)$', text, re.M | re.I)
@@ -138,6 +149,8 @@ def parse_sale(body: str, timestamp: int) -> dict | None:
     from zoneinfo import ZoneInfo
     sold = datetime.fromtimestamp(timestamp, ZoneInfo('America/Santiago')).date()
     detail = [f'{qty} × {name} · {clp(price)} c/u = {clp(amount)}' for qty, name, price, amount in items]
+    if discount:
+        detail.append(discount_lines[0].strip())
     return {'id': ident[0], 'name': customer[1].strip(), 'phone': phone,
             'products': products, 'shipping': shipping, 'sold': sold,
             'pieces': pieces, 'detail': '\n'.join(detail),
