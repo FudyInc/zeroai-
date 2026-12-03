@@ -319,6 +319,18 @@ class SessionMemory:
         handoffs = self.clients.get(client_id, {}).get("whatsapp_handoffs") or {}
         item = handoffs.get(str(lead_key).lower())
         expires = (item or {}).get("expires")
+        if item and not expires:
+            # La pausa por mensaje del equipo vence contada desde su último mensaje
+            # (`at` se renueva en cada uno). Cubre también las pausas guardadas antes,
+            # que no traían vencimiento.
+            from .config import (WHATSAPP_OWNER_PHONE_HANDOFF_HOURS as horas,
+                                 WHATSAPP_OWNER_PHONE_HANDOFF_REASON as motivo)
+            if horas and item.get("reason") == motivo and item.get("at"):
+                try:
+                    expires = (datetime.fromisoformat(item["at"])
+                               + timedelta(hours=float(horas))).isoformat()
+                except (TypeError, ValueError):
+                    expires = None    # fecha ilegible: se mantiene la pausa
         if expires:
             try:
                 if datetime.fromisoformat(expires) <= datetime.now(timezone.utc):
