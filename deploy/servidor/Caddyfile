@@ -1,0 +1,24 @@
+# Caddy delante de ZERO. El dominio viene de ZERO_DOMINIO (install.sh lo escribe en
+# /etc/caddy/zero.env). Mientras no haya dominio: <ip-publica>.sslip.io (Caddy saca el
+# certificado solo, hace falta que 80 y 443 esten abiertos).
+{$ZERO_DOMINIO} {
+	encode gzip
+
+	# Del puente al backend: solo por loopback (firmado con HMAC). Nunca desde fuera.
+	@interno path /api/webhooks/whatsapp-web /api/webhooks/whatsapp-web/*
+	respond @interno 404
+
+	# API del dashboard (con login) y webhooks publicos: /api/webhooks/whatsapp (Meta),
+	# /api/public/plans y /api/public/waitlist (landing). Instagram no usa webhook:
+	# lo trae zero-instagram.timer por polling.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8800
+	}
+
+	# Dashboard compilado (npm run build, copiado por install.sh).
+	handle {
+		root * /var/www/zero
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=ZeroAI - importa los leads de Instagram (Lead Ads) al CRM (oneshot, disparado por zero-instagram.timer)
+After=network-online.target
+ConditionPathExists=/srv/zero/zeroai/.env
+
+[Service]
+Type=oneshot
+User=zero
+WorkingDirectory=/srv/zero/zeroai
+EnvironmentFile=/srv/zero/zeroai/.env
+ExecStart=/srv/zero/venv/bin/python scripts/importar-instagram.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/zero

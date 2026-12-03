@@ -36,7 +36,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from zero._env import load_env      # noqa: E402
 from zero.alerts import notify_owner  # noqa: E402
-from zero.config import LLM_SALDO_AVISO_USD, SALUD_REPETIR_MISMO_AVISO_HORAS  # noqa: E402
+from zero.config import (LLM_SALDO_AVISO_USD, SALUD_DASHBOARD_USUARIO,  # noqa: E402
+                         SALUD_REPETIR_MISMO_AVISO_HORAS, SALUD_SERVICIOS_SISTEMA)
 
 load_env()
 
@@ -322,10 +323,13 @@ def revisar() -> list:
     fallas = list(_estado_retenido())
     nube = _nube_principal()
     claude = _anthropic_principal()
-    for s in ("zero-backend", "zero-tunnel") + (() if nube or claude else ("ollama",)):
+    lista = os.environ.get("ZERO_SALUD_SERVICIOS")
+    servicios = tuple(x.strip() for x in lista.split(",") if x.strip()) if lista else SALUD_SERVICIOS_SISTEMA
+    for s in servicios + (() if nube or claude else ("ollama",)):
         if not _servicio(s):
             fallas.append(f"el servicio {s} está caído")
-    if not _servicio("zero-dashboard", usuario=True):
+    dashboard_usuario = os.environ.get("ZERO_SALUD_DASHBOARD_USUARIO", "1" if SALUD_DASHBOARD_USUARIO else "0") != "0"
+    if dashboard_usuario and not _servicio("zero-dashboard", usuario=True):
         fallas.append("el dashboard está caído")
     # 401 = vivo y pidiendo login. Solo un fallo de conexión es problema.
     if not _http("http://localhost:8800/api/config", (200, 401)):

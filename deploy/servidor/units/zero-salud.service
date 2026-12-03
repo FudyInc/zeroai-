@@ -1,0 +1,21 @@
+[Unit]
+Description=ZeroAI - revisa que todo este vivo y avisa si no
+After=network-online.target
+ConditionPathExists=/srv/zero/zeroai/.env
+
+[Service]
+Type=oneshot
+User=zero
+WorkingDirectory=/srv/zero/zeroai
+EnvironmentFile=/srv/zero/zeroai/.env
+# En el servidor no hay tunel ni dashboard de usuario: Caddy sirve el dashboard.
+# WHATSAPP_WEBHOOK_URL (en .env) debe apuntar a https://<dominio>/api/webhooks/whatsapp.
+Environment=ZERO_SALUD_SERVICIOS=zero-backend,caddy
+Environment=ZERO_SALUD_DASHBOARD_USUARIO=0
+ExecStart=/srv/zero/venv/bin/python /srv/zero/zeroai/scripts/revisar-salud.py
+# Devuelve 1 cuando hay fallas: eso es informacion, no un error del timer.
+SuccessExitStatus=0 1
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/zero
