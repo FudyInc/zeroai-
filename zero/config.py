@@ -444,6 +444,13 @@ WHATSAPP_SILENT_REVIEW_CLIENTS = frozenset({"losetaschile"})
 # antes de que el modelo leyera el mensaje. «modo» = "flujo" vuelve al flujo anterior.
 # Opus 5.5 por decisión de Diego; esfuerzo bajo y la ficha en caché acotan el gasto
 # del crédito de Anthropic, que es solo para este agente.
+# Saludo fijo de los anuncios de Meta («¡Hola! Quiero más información»): 39 de 62
+# primeros contactos (auditoría 2026-12-02). Sin historial se contesta sin llamar al
+# modelo, igual que Diego: saludo, catálogo de bordes y la pregunta por las medidas. No
+# gasta saldo y funciona aunque Anthropic no responda. Con historial decide el modelo.
+LOSETASCHILE_SALUDO_ANUNCIO = r"^\W*hola\W+quiero\s+m[aá]s\s+informaci[oó]n\W*$"
+LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA = "¿Cuáles son las medidas de su piscina?"
+
 LOSETASCHILE_AGENT = {
     "modo": "conduce",
     "model": "claude-opus-5-5",
