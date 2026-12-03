@@ -1,0 +1,18 @@
+[Unit]
+Description=PoolEdge ventas WhatsApp a Excel
+After=network-online.target
+ConditionPathExists=/srv/zero/zeroai/.env
+
+[Service]
+Type=oneshot
+User=zero
+WorkingDirectory=/srv/zero/zeroai
+# POOLEDGE_EXCEL_BOOK (ruta del libro .xlsx en el servidor) se define en el .env.
+EnvironmentFile=/srv/zero/zeroai/.env
+ExecStart=/srv/zero/venv/bin/python scripts/sync_pooledge_excel.py --env /srv/zero/zeroai/.env --book ${POOLEDGE_EXCEL_BOOK} --apply
+TimeoutStartSec=90
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/zero

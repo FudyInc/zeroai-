@@ -1,0 +1,15 @@
+[Unit]
+Description=ZeroAI - sync a Google Sheets (oneshot, disparado por zero-sheets-sync.timer)
+After=network-online.target
+ConditionPathExists=/srv/zero/zeroai/.env
+
+[Service]
+Type=oneshot
+User=zero
+WorkingDirectory=/srv/zero/zeroai
+EnvironmentFile=/srv/zero/zeroai/.env
+ExecStart=/srv/zero/venv/bin/python scripts/sync_sheets.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/zero

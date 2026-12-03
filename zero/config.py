@@ -694,6 +694,12 @@ ALERT_THROTTLE_MINUTES = 30
 # El MISMO problema urgente se vuelve a avisar solo pasado este plazo; uno nuevo,
 # al tiro.
 SALUD_REPETIR_MISMO_AVISO_HORAS = 6
+# Servicios de sistema que revisar-salud exige activos, y si el dashboard es un servicio
+# de usuario (PC con `vite dev`). En el servidor el dashboard es estático tras Caddy:
+# la unidad lo cambia con ZERO_SALUD_SERVICIOS (lista separada por comas) y
+# ZERO_SALUD_DASHBOARD_USUARIO=0 (ver deploy/servidor/units/zero-salud.service).
+SALUD_SERVICIOS_SISTEMA = ("zero-backend", "zero-tunnel")
+SALUD_DASHBOARD_USUARIO = True
 
 # --- Mercado activo (2026-07-19) -----------------------------------------------
 # ZeroAI prospecta SOLO en Chile por ahora — decisión explícita de Diego mientras
