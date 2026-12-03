@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -23,7 +24,10 @@ _CONTADORES = ("input_tokens", "cache_creation_input_tokens",
 
 
 def _ruta(ruta: Optional[Any] = None) -> Path:
-    return Path(ruta) if ruta else _RAIZ / CONSUMO_LLM_ARCHIVO
+    if ruta:
+        return Path(ruta)
+    # La suite apunta aquí a un temporal (tests/__init__.py): no escribe en producción.
+    return Path(os.environ.get("ZERO_CONSUMO_LLM_PATH") or _RAIZ / CONSUMO_LLM_ARCHIVO)
 
 
 def _contadores(usage: Any) -> Dict[str, int]:

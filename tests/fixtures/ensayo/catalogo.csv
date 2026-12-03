@@ -1,0 +1,42 @@
+sku,nombre,categoria,precio,unidad,descripcion,stock
+MAR-001,Martillo de carpintero 16 oz,Herramientas manuales,8990,unidad,Mango de fibra de vidrio.,25
+MAR-002,Martillo de goma 16 oz,Herramientas manuales,6490,unidad,Cabeza de goma negra.,12
+DES-001,Destornillador plano 6 mm,Herramientas manuales,2490,unidad,Punta imantada.,40
+DES-002,Destornillador cruz PH2,Herramientas manuales,2490,unidad,Punta imantada.,35
+ALI-001,Alicate universal 8 pulgadas,Herramientas manuales,5990,unidad,Acero al carbono.,18
+LLA-001,Llave inglesa 10 pulgadas,Herramientas manuales,9490,unidad,Apertura hasta 30 mm.,9
+SER-001,Serrucho 20 pulgadas,Herramientas manuales,7490,unidad,Dientes templados.,0
+CIN-001,Cinta métrica 5 m,Herramientas manuales,3490,unidad,Con freno.,60
+NIV-001,Nivel de burbuja 40 cm,Herramientas manuales,4990,unidad,Tres burbujas.,14
+TAL-001,Taladro percutor 650 W,Herramientas eléctricas,39990,unidad,"Mandril de 13 mm, incluye maletín.",6
+ESM-001,Esmeril angular 4.5 pulgadas 850 W,Herramientas eléctricas,34990,unidad,Incluye disco de corte.,4
+ATO-001,Atornillador inalámbrico 12 V,Herramientas eléctricas,44990,unidad,Dos baterías y cargador.,3
+BRO-001,Set de brocas para metal 13 piezas,Accesorios,8990,set,Acero rápido HSS.,22
+DIS-001,Disco de corte metal 4.5 pulgadas,Accesorios,890,unidad,Espesor 1 mm.,200
+CLA-001,Clavos 2 pulgadas 1 kg,Fijaciones,2990,kg,Acero pulido.,80
+CLA-002,Clavos 3 pulgadas 1 kg,Fijaciones,2990,kg,Acero pulido.,65
+TOR-001,Tornillos autoperforantes 8x1 caja 100,Fijaciones,3990,caja,Cabeza pan cruz.,50
+TOR-002,Tornillos para madera 6x2 caja 100,Fijaciones,3490,caja,Cabeza plana.,45
+TAC-001,Tarugos plásticos 8 mm bolsa 50,Fijaciones,1990,bolsa,Con tornillo.,70
+PER-001,Pernos hexagonales 1/2 x 3 pulgadas,Fijaciones,690,unidad,Con tuerca y golilla.,300
+PIN-001,Pintura látex blanco 1 galón,Pinturas,15990,galón,"Interior, rinde 40 m2.",30
+PIN-002,Pintura látex blanco 4 galones,Pinturas,54990,balde,"Interior, rinde 160 m2.",10
+PIN-003,Esmalte al agua negro mate 1 galón,Pinturas,18990,galón,Madera y metal.,8
+BRO-002,Brocha 3 pulgadas,Pinturas,2990,unidad,Cerda sintética.,40
+ROD-001,Rodillo de lana 23 cm con bandeja,Pinturas,4990,set,Incluye bandeja.,25
+CIN-002,Cinta de enmascarar 48 mm,Pinturas,1490,unidad,50 metros.,90
+CAB-001,Cable eléctrico 2.5 mm rollo 100 m,Electricidad,42990,rollo,Aislación PVC.,7
+ENC-001,Enchufe macho 10 A,Electricidad,990,unidad,Color blanco.,120
+AMP-001,Ampolleta LED 9 W luz cálida,Electricidad,1990,unidad,Rosca E27.,150
+ALA-001,Alargador 5 m 3 enchufes,Electricidad,6990,unidad,Con protección térmica.,20
+CIN-003,Cinta aisladora negra,Electricidad,890,unidad,20 metros.,110
+TUB-001,Tubo PVC sanitario 110 mm 3 m,Gasfitería,7990,unidad,Para desagüe.,16
+COD-001,Codo PVC 110 mm,Gasfitería,1290,unidad,Ángulo de 90 grados.,60
+TEF-001,Cinta teflón,Gasfitería,390,unidad,Rollo de 12 mm.,250
+LLV-001,Llave de paso 1/2 pulgada,Gasfitería,3990,unidad,Bronce.,30
+CAN-001,Candado de bronce 40 mm,Seguridad,4490,unidad,Dos llaves.,28
+GUA-001,Guantes de seguridad talla L,Seguridad,1990,par,Palma de cuero.,75
+LEN-001,Lentes de seguridad transparentes,Seguridad,1490,unidad,Antiempañante.,55
+CAS-001,Casco de seguridad amarillo,Seguridad,3990,unidad,Con ajuste de matraca.,0
+ESC-001,Escalera de aluminio 6 peldaños,Escaleras,54990,unidad,Resiste hasta 120 kg.,5
+SIL-001,Silicona transparente 280 ml,Adhesivos,3290,unidad,Uso sanitario.,44

@@ -16,6 +16,9 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional
 
+from . import consumo
+from .config import CONSUMO_CLIENTE_DEFAULT
+
 
 class AnthropicBackend:
     """Thin wrapper over the Anthropic Messages API.
@@ -38,7 +41,8 @@ class AnthropicBackend:
                  base_url: Optional[str] = None, timeout: Optional[float] = None,
                  max_retries: Optional[int] = None, max_tokens_cap: Optional[int] = None,
                  thinking: Optional[Dict[str, Any]] = None, cache_system: bool = False,
-                 require_text: bool = False):
+                 require_text: bool = False, consumo_ruta: Optional[Any] = None,
+                 consumo_cliente: str = CONSUMO_CLIENTE_DEFAULT):
         import anthropic  # lazy: only needed on the live path
 
         kwargs: Dict[str, Any] = {}
@@ -57,6 +61,9 @@ class AnthropicBackend:
         self.cache_system = cache_system
         self.require_text = require_text
         self.last_usage: Dict[str, int] = {}
+        # Dónde se anota el consumo (None = el registro de producción) y a nombre de quién.
+        self.consumo_ruta = consumo_ruta
+        self.consumo_cliente = consumo_cliente
 
     def complete(self, system: str, user: str, model: str, max_tokens: int = 4096) -> str:
         if self.max_tokens_cap:
@@ -81,6 +88,9 @@ class AnthropicBackend:
             for k in ("input_tokens", "output_tokens",
                       "cache_creation_input_tokens", "cache_read_input_tokens")
         } if usage is not None else {}
+        if usage is not None:
+            consumo.registrar(self.consumo_cliente, self.model or model, usage,
+                              ruta=self.consumo_ruta)
         text = "".join(
             block.text for block in msg.content if getattr(block, "type", None) == "text"
         )
