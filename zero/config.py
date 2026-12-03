@@ -175,6 +175,42 @@ LOSETASCHILE_LEGACY_TU_TEXTS = (
 LOSETASCHILE_PRICE_ID_PASTELON_50 = "pastelones-50x50"
 LOSETASCHILE_PRICE_ID_DURMIENTE = "durmiente-16x40"
 
+# Cálculo de bordes (zero/losetas_calculo.py), portado del cotizador del dueño
+# (cotizador-losetas.pages.dev, lista «diego» del 02-12-2026). Los precios viven en la
+# lista del almacén: aquí solo ids, medidas y reglas. Un id sin precio en la lista hace
+# que el presupuesto no se genere y el chat se derive.
+LOSETASCHILE_PRICE_ID_EXTENSION = "extension-borde-piscina"   # = Terraza 50x50 del cotizador
+LOSETASCHILE_PRICE_ID_CURVA = "borde-ballena-curvo-23x40"
+LOSETASCHILE_PRICE_ID_CONTRAESQUINA = "contraesquina-borde-ballena"
+LOSETASCHILE_TILE_M = "0.5"           # loseta de extensión 50x50
+LOSETASCHILE_CURVE_PIECE_M = "0.23"   # largo útil de la curva ballena 23x40
+# Por modelo: id del borde, id de la esquina, largo útil, ancho hacia afuera y si sigue
+# curvas (solo el ballena 50x40 lleva curvas y contraesquinas; los de 50x50 se cotizan
+# como el recto).
+LOSETASCHILE_BORDER_MODELS = {
+    "Borde recto con nariz 50x50": {
+        "nombre": "Recto", "borde": "borde-recto-nariz-50x50",
+        "esquina": "esquina-piscina-50x50", "largo_util_m": "0.5", "ancho_m": "0.5",
+        "sigue_curvas": False},
+    "Borde ballena 50x40": {
+        "nombre": "Ballena 50x40", "borde": "borde-ballena-50x40",
+        "esquina": "esquina-borde-ballena-50x40", "largo_util_m": "0.5", "ancho_m": "0.4",
+        "sigue_curvas": True},
+    "Borde ballena nariz 50x50": {
+        "nombre": "Ballena 50x50", "borde": "borde-ballena-nariz-50x50",
+        "esquina": "esquina-ballena-nariz-50x50", "largo_util_m": "0.5", "ancho_m": "0.5",
+        "sigue_curvas": False},
+}
+# Romana (regla comercial del dueño): ballena lleva 2 contraesquinas; recto y ballena
+# 50x50, 2 bordes extra y 4 terrazas en las esquinas. Riñón: 4 bordes extra.
+LOSETASCHILE_ROMAN_CONTRAESQUINAS = 2
+LOSETASCHILE_ROMAN_EXTRA_BORDERS = 2
+LOSETASCHILE_ROMAN_CORNER_TERRACES = 4
+LOSETASCHILE_KIDNEY_EXTRA_BORDERS = 4
+# Aprovechamiento de cortes de la extensión: (ancho máximo de la franja en cm, franjas
+# por loseta). Franjas más anchas que el último límite no se juntan.
+LOSETASCHILE_CUT_REUSE_RULES = ((10, 3), (25, 2))
+
 # PoolEdge (id `losetaschile`; "pooledge" nunca fue un cliente real) requiere dirección completa y despacho revisado por una persona antes
 # de emitir un total final (ficha confirmada el 2026-09-29). El cotizador genérico
 # solo suma productos e IVA; no debe enviar ese subtotal como presupuesto final.
