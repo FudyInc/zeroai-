@@ -275,11 +275,13 @@ class AjustesConversacionTest(unittest.TestCase):
 
 
 class ExtensionYPesoTest(unittest.TestCase):
-    def test_extension_como_la_cotizo_diego(self):
-        from decimal import Decimal
-        from zero.losetas_agent import piezas_extension
-        self.assertEqual(piezas_extension(Decimal("8.5"), Decimal("3"), Decimal("0.4"), 1), 57)
-        self.assertEqual(piezas_extension(Decimal("8.5"), Decimal("3"), Decimal("0.4"), 0), 0)
+    def test_extension_como_el_cotizador(self):
+        # El cotizador del dueño corta 2 piezas de 40 cm por esquina con ballena 50x40:
+        # 58, no las 57 del anillo simple que se usaba antes (2026-12-02).
+        from fractions import Fraction
+        from zero.losetas_calculo import extension_rectangular
+        self.assertEqual(extension_rectangular(Fraction(17, 2), Fraction(3), Fraction(2, 5), 1)["comprar"], 58)
+        self.assertEqual(extension_rectangular(Fraction(17, 2), Fraction(3), Fraction(2, 5), 0)["comprar"], 0)
 
     def test_presupuesto_ballena_con_extension_y_peso(self):
         pricing = {**PRICING, "items": PRICING["items"] + [
@@ -292,9 +294,9 @@ class ExtensionYPesoTest(unittest.TestCase):
                             "corridas_extension": 1}]}))
         lineas = {l["id"]: l["qty"] for l in res["quote"]["lines"]}
         self.assertEqual(lineas, {"borde-ballena-50x40": 46, "esquina-borde-ballena-50x40": 4,
-                                  "extension-borde-piscina": 57})
-        self.assertEqual(res["quote"]["total"], 46 * 5500 + 4 * 5500 + 57 * 3800)
-        self.assertIn("Peso estimado: 1.387 kg.", " ".join(res["quote"]["review_notes"]))
+                                  "extension-borde-piscina": 58})
+        self.assertEqual(res["quote"]["total"], 46 * 5500 + 4 * 5500 + 58 * 3800)
+        self.assertIn("Peso estimado: 1.400 kg.", " ".join(res["quote"]["review_notes"]))
 
 
 class BurbujasTest(unittest.TestCase):

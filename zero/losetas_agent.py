@@ -26,13 +26,16 @@ import logging
 import os
 import re
 from datetime import datetime, timezone
-from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 from . import consumo
 from .alerts import notify_owner
-from .config import LOSETASCHILE_AGENT, LOSETASCHILE_PAVER_PRICE_IDS
+from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_BORDER_MODELS, LOSETASCHILE_PAVER_PRICE_IDS,
+                     LOSETASCHILE_PRICE_ID_CONTRAESQUINA, LOSETASCHILE_PRICE_ID_CURVA,
+                     LOSETASCHILE_PRICE_ID_EXTENSION)
+from .losetas_calculo import calcular_bordes
 from .losetas_color import COLOR_CATALOG_IMAGE_PATH
 from .losetas_polls import FACTORY_ADDRESS, FACTORY_MAP_URL
 from .quotes import compute_quote, normalize_pricing
@@ -40,24 +43,16 @@ from .whatsapp_greeting import whatsapp_greeting
 
 UBICACION = f"Nuestra fábrica está en {FACTORY_ADDRESS}.\nUbicación en Maps: {FACTORY_MAP_URL}"
 
-BORDES = {
-    "Borde recto con nariz 50x50": "borde-recto-nariz-50x50",
-    "Borde ballena 50x40": "borde-ballena-50x40",
-    "Borde ballena nariz 50x50": "borde-ballena-nariz-50x50",
-}
-ESQUINA = "esquina-piscina-50x50"
-# El ballena 50x40 lleva su propia esquina (así cotiza Diego); los de 50x50, la de piscina.
-ESQUINA_DE = {"borde-ballena-50x40": "esquina-borde-ballena-50x40",
-              "borde-ballena-nariz-50x50": "esquina-ballena-nariz-50x50"}
-# Ancho que ocupa el borde hacia afuera de la piscina, para ubicar la extensión.
-ANCHO_BORDE = {"borde-recto-nariz-50x50": Decimal("0.5"), "borde-ballena-50x40": Decimal("0.4"),
-               "borde-ballena-nariz-50x50": Decimal("0.5")}
-EXTENSION = "extension-borde-piscina"
-# Kg por pieza de la hoja PRECIOS PRODUCTOS del Excel de Diego (2026-11-22). Sin peso de
-# alguna pieza del pedido, no se informa el total.
+# Modelos de borde que el agente puede cotizar (nombre visible → datos en config).
+BORDES = {nombre: datos["borde"] for nombre, datos in LOSETASCHILE_BORDER_MODELS.items()}
+EXTENSION = LOSETASCHILE_PRICE_ID_EXTENSION
+# Kg por pieza de la hoja PRECIOS PRODUCTOS del Excel de Diego (2026-11-22) y de la lista
+# del cotizador (02-12-2026). Sin peso de alguna pieza del pedido, no se informa el total.
 PESO_KG = {"borde-recto-nariz-50x50": 15, "borde-ballena-50x40": 13,
            "borde-ballena-nariz-50x50": 15, "esquina-piscina-50x50": 13,
-           "esquina-borde-ballena-50x40": 12, EXTENSION: 13}
+           "esquina-borde-ballena-50x40": 12, "esquina-ballena-nariz-50x50": 15,
+           LOSETASCHILE_PRICE_ID_CURVA: 6, LOSETASCHILE_PRICE_ID_CONTRAESQUINA: 12,
+           EXTENSION: 13}
 PASTELONES = sorted(LOSETASCHILE_PAVER_PRICE_IDS)
 
 ESQUEMA = {
@@ -80,7 +75,9 @@ ESQUEMA = {
                     "modelo": {"type": "string"},
                     "largo_m": {"type": "number"},
                     "ancho_m": {"type": "number"},
-                    "forma": {"type": "string", "enum": ["rectangular", "otra"]},
+                    "forma": {"type": "string", "enum": ["rectangular", "romana", "riñon", "otra"]},
+                    "recorrido_curva_m": {"type": "number",
+                                          "description": "Romana: metros de la escala curva si el cliente los dio"},
                     "m2": {"type": "number"},
                     "corridas_extension": {"type": "integer",
                                            "description": "Corridas de extensión alrededor del borde; 0 si solo borde"},
@@ -170,13 +167,18 @@ Qué haces según lo que pide (son ejemplos, no un guion):
   piscina completa con bordes ya lo supera: no lo menciones.
 - Si el chat ya muestra «POOLEDGE: Catálogo …» de ese producto, no lo mandes de nuevo salvo que
   el cliente lo pida.
-- Ya hay producto, modelo y medidas de una piscina rectangular (bordes), o modelo y m²
+- Ya hay producto, modelo, forma y medidas de la piscina (bordes), o modelo y m²
   (pastelones), más el color y si retira o necesita despacho: acción presupuesto_bordes o
   presupuesto_pastelones con los datos. Úsala solo cuando el NUEVO MENSAJE entrega o cambia uno
   de esos datos, nunca para repetir un presupuesto que ya se hizo. El sistema calcula las piezas y el total y el equipo
   envía el presupuesto; tú no escribas cantidades ni totales. En «mensaje», una frase breve
   para que sepa qué sigue, por ejemplo «Perfecto, con esto le preparamos el presupuesto.».
-- Si la piscina no es rectangular (romana, curva, en L): pide una foto y deriva.
+- Forma de la piscina: rectangular, romana (con escala romana en un extremo) o riñón. Con
+  cualquiera de esas tres, medidas (largo y ancho) y modelo, usa presupuesto_bordes con esa
+  «forma»; el sistema aplica la regla de cada una (curvas, contraesquinas, esquinas). En
+  romana, si el cliente dio cuánto mide la escala curva, ponlo en «recorrido_curva_m».
+  La extensión se calcula solo en rectangular: en romana o riñón con extensión, deriva.
+- Si la piscina tiene otra forma (en L, ovalada, irregular): pide una foto y deriva.
 - Si falta algo para el presupuesto, pídelo de forma natural.
 - Si corrige cantidades de un presupuesto emitido, distingue cantidades finales de unidades
   adicionales. Si es ambiguo, pregunta «¿Cuántas unidades quiere en total?». Con la aclaración,
@@ -315,28 +317,25 @@ def _medida(valor: Any) -> Optional[Decimal]:
 
 
 def presupuesto_bordes(accion: Dict[str, Any], pricing: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Plan y presupuesto de productos con la misma regla del flujo anterior; None si falta algo."""
-    border_id = BORDES.get(str(accion.get("modelo") or ""))
-    largo, ancho = _medida(accion.get("largo_m")), _medida(accion.get("ancho_m"))
-    if not border_id or not largo or not ancho or accion.get("forma") != "rectangular":
+    """Plan y presupuesto de productos; None si falta algo o el caso no se calcula solo.
+
+    Las cantidades salen de `losetas_calculo` (reglas del cotizador del dueño); los
+    precios, de la lista. Un producto sin precio en la lista deja el presupuesto en None.
+    """
+    calculo = calcular_bordes(modelo=str(accion.get("modelo") or ""),
+                              forma=str(accion.get("forma") or ""),
+                              largo_m=accion.get("largo_m"), ancho_m=accion.get("ancho_m"),
+                              corridas_extension=accion.get("corridas_extension") or 0,
+                              recorrido_curva_m=accion.get("recorrido_curva_m"))
+    if calculo is None:
         return None
-    notas = []
-    redondeo = tuple((lado * 2).to_integral_value(rounding=ROUND_CEILING) / 2 for lado in (largo, ancho))
-    if redondeo != (largo, ancho):
-        notas.append(f"Medidas {largo} × {ancho} m redondeadas a {redondeo[0]} × {redondeo[1]} m "
-                     "para el cálculo: revisar cortes.")
-    rectas = int(2 * (redondeo[0] + redondeo[1]) * 2)
-    corridas = accion.get("corridas_extension") or 0
-    if not isinstance(corridas, int) or not 0 <= corridas <= 3:
-        return None
-    extensiones = piezas_extension(redondeo[0], redondeo[1], ANCHO_BORDE[border_id], corridas)
-    plan = {"width": redondeo[1], "length": redondeo[0], "straight": rectas, "corners": 4,
-            "border_id": border_id, "extension": extensiones, "review_notes": notas}
-    lineas = [{"id": border_id, "qty": rectas}, {"id": ESQUINA_DE.get(border_id, ESQUINA), "qty": 4}]
-    if extensiones:
-        lineas.append({"id": EXTENSION, "qty": extensiones})
-        notas.append(f"Extensión: {corridas} corrida(s) alrededor del borde, {extensiones} piezas "
-                     "(perímetro exterior ÷ 0,5 + 4 esquinas por corrida): revisar.")
+    lineas, notas = calculo["lineas"], list(calculo["notas"])
+    borde = LOSETASCHILE_BORDER_MODELS[calculo["modelo"]]["borde"]
+    plan = {"width": calculo["ancho"], "length": calculo["largo"], "shape": calculo["forma"],
+            "straight": next(l["qty"] for l in lineas if l["id"] == borde),
+            "corners": sum(l["qty"] for l in lineas if l["id"].startswith("esquina-")),
+            "border_id": borde, "extension": calculo["extension"]["comprar"],
+            "review_notes": notas}
     peso = peso_total(lineas)
     if peso:
         notas.append(f"Peso estimado: {peso:,} kg.".replace(",", "."))
@@ -349,17 +348,24 @@ def presupuesto_bordes(accion: Dict[str, Any], pricing: Dict[str, Any]) -> Optio
     return {"plan": plan, "quote": quote}
 
 
-def piezas_extension(largo: Decimal, ancho: Decimal, borde: Decimal, corridas: int) -> int:
-    """Piezas 50x50 para `corridas` anillos alrededor del borde.
-
-    Cada corrida rodea el rectángulo exterior de la anterior: perímetro ÷ 0,5 m más
-    4 esquinas. Coincide con el pedido de 8,5 × 3 m en ballena que cotizó Diego (57).
-    """
-    total = 0
-    for k in range(corridas):
-        exterior = 2 * (largo + ancho) + 8 * (borde + Decimal("0.5") * k)
-        total += int((exterior / Decimal("0.5")).to_integral_value(rounding=ROUND_CEILING)) + 4
-    return total
+def motivo_sin_presupuesto(accion: Dict[str, Any], pricing: Dict[str, Any]) -> str:
+    """Por qué no salió el presupuesto de bordes, para que el equipo lo vea en Atención."""
+    calculo = calcular_bordes(modelo=str(accion.get("modelo") or ""),
+                              forma=str(accion.get("forma") or ""),
+                              largo_m=accion.get("largo_m"), ancho_m=accion.get("ancho_m"),
+                              corridas_extension=accion.get("corridas_extension") or 0,
+                              recorrido_curva_m=accion.get("recorrido_curva_m"))
+    if calculo is None:
+        if accion.get("forma") in ("romana", "riñon") and accion.get("corridas_extension"):
+            return f"Piscina {accion['forma']} con extensión: calcular a mano"
+        if accion.get("forma") == "riñon":
+            return "Riñón: va con borde de 50x50; el ballena 50x40 no corresponde"
+        return "Datos de presupuesto de bordes incompletos o forma no calculable"
+    precios = {item.get("id") for item in pricing.get("items") or [] if item.get("unit_price")}
+    faltan = sorted({l["id"] for l in calculo["lineas"]} - precios)
+    if faltan:
+        return "Sin precio en la lista para: " + ", ".join(faltan)
+    return "Presupuesto de bordes no cuadró"
 
 
 def peso_total(lineas: List[Dict[str, Any]]) -> Optional[int]:
@@ -490,7 +496,7 @@ def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
         if accion.get("tipo") == "presupuesto_bordes":
             calculo = presupuesto_bordes(accion, pricing)
             if calculo is None:
-                derivar = derivar or {"motivo": "Datos de presupuesto de bordes incompletos o no rectangular"}
+                derivar = derivar or {"motivo": motivo_sin_presupuesto(accion, pricing)}
                 continue
             res.update(intent="pricing", quote=calculo["quote"],
                        selected_tone=(accion.get("color") or None))
