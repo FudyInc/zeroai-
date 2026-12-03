@@ -73,6 +73,37 @@ class AccionesTest(unittest.TestCase):
         self.assertTrue(res["reply_after_document"])
         self.assertIn("medidas", res["reply"])
 
+    def test_saludo_de_anuncio_sin_historial_no_llama_al_modelo(self):
+        """Auditoría 2026-12-02: 39 de 62 primeros contactos son este texto. Sin saldo
+        en Anthropic el cliente de un anuncio quedaba sin respuesta."""
+        from datetime import datetime, timezone
+
+        def sin_saldo(system, user):
+            raise AssertionError("no debe llamar al modelo")
+        for texto in ("¡Hola! Quiero más información", "Hola quiero mas informacion",
+                      "hola, quiero más información."):
+            with self.subTest(texto=texto):
+                res = responder(texto, [], knowledge=FICHA, pricing_raw=PRICING, nombres=[],
+                                llamar=sin_saldo,
+                                ahora=datetime(2026, 12, 2, 16, 33, tzinfo=timezone.utc))
+                self.assertEqual(res["catalog_document"]["category"], "bordes")
+                self.assertTrue(res["reply_after_document"])
+                self.assertEqual(res["reply"], "Buenas tardes. ¿Cuáles son las medidas de su piscina?")
+
+    def test_saludo_de_anuncio_con_historial_lo_decide_el_modelo(self):
+        llamar = modelo({"mensaje": "Buenas tardes. ¿Le ayudo con el presupuesto anterior?",
+                         "acciones": []})
+        historial = [{"role": "user", "text": "Mi piscina es de 8 x 4", "at": "2026-11-20T15:00:00+00:00"}]
+        responder("¡Hola! Quiero más información", historial, knowledge=FICHA,
+                  pricing_raw=PRICING, nombres=[], llamar=llamar)
+        self.assertEqual(len(llamar.llamadas), 1)
+
+    def test_otro_texto_lo_decide_el_modelo(self):
+        llamar = modelo({"mensaje": "Buenas tardes. ¿Qué medidas tiene?", "acciones": []})
+        responder("Hola, quiero más información de los pastelones", [], knowledge=FICHA,
+                  pricing_raw=PRICING, nombres=[], llamar=llamar)
+        self.assertEqual(len(llamar.llamadas), 1)
+
     def test_la_direccion_la_pone_el_codigo(self):
         res = res_de({"mensaje": "Estamos en La Pintana.", "acciones": [{"tipo": "ubicacion"}]})
         self.assertIn(UBICACION, res["reply"])
