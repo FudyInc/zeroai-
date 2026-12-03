@@ -211,10 +211,14 @@ class OrquestadorTest(unittest.TestCase):
         self.assertEqual(len(llamar.llamadas), 1)
 
     def test_catalogo_y_pregunta(self):
-        bodies, doc, _, _ = self.chat(
-            [{"mensaje": "Buenas noches. ¿Cuáles son las medidas de su piscina?",
-              "acciones": [{"tipo": "catalogo_bordes"}]}],
-            ["¡Hola! Quiero más información"])
+        # Hora fija: el saludo del anuncio se arma con la hora real y el test fallaba
+        # según la hora a la que corría la suite (de mañana decía «Buenos días»).
+        with mock.patch("zero.losetas_agent.whatsapp_greeting", return_value="Buenas noches"), \
+             mock.patch("zero.orchestrator.whatsapp_greeting", return_value="Buenas noches"):
+            bodies, doc, _, _ = self.chat(
+                [{"mensaje": "Buenas noches. ¿Cuáles son las medidas de su piscina?",
+                  "acciones": [{"tipo": "catalogo_bordes"}]}],
+                ["¡Hola! Quiero más información"])
         self.assertEqual(doc.call_count, 1)
         self.assertEqual(bodies, ["Buenas noches. ¿Cuáles son las medidas de su piscina?"])
 
