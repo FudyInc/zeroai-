@@ -9,6 +9,7 @@ memory and the bridge.
 from __future__ import annotations
 
 import hashlib
+from decimal import Decimal
 import re
 import unicodedata
 from datetime import date as Date, datetime, timedelta, timezone
@@ -17,12 +18,16 @@ from zoneinfo import ZoneInfo
 
 from .client_data import client_data, regla_de
 from .attention import fixed_answer
-from .config import REVIEW_DATE_ROLLOVER_DAYS, REVIEW_DRAFTS_KEPT, REVIEW_MIN_SHIPPING_CLP, WHATSAPP_TIME_ZONE
+from .config import (LOSETASCHILE_BORDER_MODELS, LOSETASCHILE_DISCOUNT_MAX_PCT,
+                     LOSETASCHILE_PRICE_ID_CONTRAESQUINA, LOSETASCHILE_PRICE_ID_CURVA,
+                     LOSETASCHILE_PRICE_ID_EXTENSION, REVIEW_DATE_ROLLOVER_DAYS,
+                     REVIEW_DRAFTS_KEPT, REVIEW_MIN_SHIPPING_CLP, WHATSAPP_TIME_ZONE)
 from .losetas_budget import format_customer_budget
 from .losetas_color import COLOR_NAMES
 from .losetas_polls import FACTORY_ADDRESS, PRODUCT_POLL_QUESTION, selected_category_from_history
 from .losetas_text import plain
 from .pool_border import POOL_PHOTO_REQUEST
+from .quotes import compute_dispatch_cost
 
 _WEEKDAYS = ("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo")
 _MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
@@ -270,7 +275,19 @@ def _place_from_address(address: str) -> str | None:
 
 
 _BLANK = {"shipping": None, "place": None, "address": None, "map_url": None,
-          "pool": None, "delivery": [], "pickup_line": False, "shipping_line": False}
+          "pool": None, "delivery": [], "pickup_line": False, "shipping_line": False,
+          "discount_pct": None}
+# «despacho 25 km», «despacho 60 km fuera peajes 15000»: km de ruta que da Diego.
+_KM = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:km|kms|kil[oó]metros?)\b", re.I)
+_OUTSIDE = re.compile(r"\bfuera(?:\s+de\s+(?:la\s+)?zona)?\b", re.I)
+_TOLLS = re.compile(r"\bpeajes?\s*:?\s*\$?\s*(\d[\d.]*)", re.I)
+_DISCOUNT = re.compile(r"^\s*(?:descuento|dcto|dscto)\.?\s*:?\s*(\d+(?:[.,]\d+)?)\s*%\s*$", re.I)
+# Productos a los que se aplica el descuento manual (como el cotizador): bordes, esquinas,
+# contraesquinas, curvas y extensiones; los pastelones quedan fuera.
+DISCOUNT_IDS = frozenset(
+    [d["borde"] for d in LOSETASCHILE_BORDER_MODELS.values()] +
+    [d["esquina"] for d in LOSETASCHILE_BORDER_MODELS.values()] +
+    [LOSETASCHILE_PRICE_ID_CURVA, LOSETASCHILE_PRICE_ID_CONTRAESQUINA, LOSETASCHILE_PRICE_ID_EXTENSION])
 
 
 def _shipping_amount(rest: str) -> tuple[int | None, str | None, str]:
@@ -342,6 +359,7 @@ def read_owner_reply(text: str, draft: dict[str, Any],
     Data from an earlier reply (draft["partial"]) is combined; what is new wins."""
     issued = issued or Date.fromisoformat(draft["issued"])
     new = dict(_BLANK, delivery=[])
+    dispatch_km = None
     problems: list[str] = []
     recognized = False
     detail = str(draft.get("quote", {}).get("delivery_detail") or "")
@@ -355,11 +373,27 @@ def read_owner_reply(text: str, draft: dict[str, Any],
         line = _URL.sub(" ", raw).strip()
         plain = _plain(line)
         label = re.match(r"\s*(despacho|flete|direccion|dir)\b\.?\s*:?\s*(.*)$", plain)
+        discount = _DISCOUNT.match(plain)
+        if discount:
+            recognized = True
+            pct = float(discount.group(1).replace(",", "."))
+            if 0 < pct <= LOSETASCHILE_DISCOUNT_MAX_PCT:
+                new["discount_pct"] = pct
+            else:
+                problems.append(f"descuento entre 0 y {LOSETASCHILE_DISCOUNT_MAX_PCT} %")
+            continue
         if re.match(r"retiro\b", plain):
             new["pickup_line"] = recognized = True
         elif label and label.group(1) in ("despacho", "flete"):
             recognized = new["shipping_line"] = True
             rest = line[len(line) - len(label.group(2)):] if label.group(2) else ""
+            km = _KM.search(rest)
+            if km:
+                tolls = _TOLLS.search(rest)
+                dispatch_km = {"km": km.group(1).replace(",", "."),
+                               "outside": bool(_OUTSIDE.search(rest)),
+                               "tolls": int(tolls.group(1).replace(".", "")) if tolls else None}
+                rest = _OUTSIDE.sub(" ", _TOLLS.sub(" ", _KM.sub(" ", rest)))
             amount, problem, rest = _shipping_amount(rest)
             if problem:
                 problems.append(problem)
@@ -420,8 +454,11 @@ def read_owner_reply(text: str, draft: dict[str, Any],
             missing.append("dirección")
     if not fields["delivery"]:
         missing.append("fecha")
+    if dispatch_km is not None:
+        # El monto por km se muestra a Diego; no cuenta como despacho hasta que lo confirme.
+        missing = [m for m in missing if m != "despacho"]
     return {"fields": fields, "missing": missing, "problems": problems,
-            "recognized": recognized, "partial": partial}
+            "recognized": recognized, "partial": partial, "dispatch_km": dispatch_km}
 
 
 # --- composing the two messages ----------------------------------------------
@@ -441,6 +478,40 @@ def _money(amount: float) -> str:
     return "$" + f"{round(amount):,}".replace(",", ".")
 
 
+def discounted_quote(quote: dict[str, Any], pct: float | None) -> dict[str, Any] | None:
+    """El presupuesto con el descuento manual de Diego; None si no hay a qué aplicarlo."""
+    if not pct:
+        return quote
+    base = sum(line["subtotal"] for line in quote.get("lines") or [] if line.get("id") in DISCOUNT_IDS)
+    if base <= 0:
+        return None
+    return dict(quote, discount=round(base * pct / 100), discount_pct=pct)
+
+
+def grand_total(draft: dict[str, Any], reading: dict[str, Any]) -> int:
+    """Total que lee el cliente: productos − descuento + despacho."""
+    quote = discounted_quote(draft["quote"], reading["fields"].get("discount_pct")) or draft["quote"]
+    return quote["total"] - (quote.get("discount") or 0) + (reading["fields"]["shipping"] or 0)
+
+
+def dispatch_preview(dispatch_km: dict[str, Any]) -> str | None:
+    """Desglose del despacho por km para que Diego lo confirme antes de enviarlo."""
+    cost = compute_dispatch_cost(dispatch_km["km"], outside=dispatch_km["outside"],
+                                 tolls=dispatch_km["tolls"])
+    if cost is None:
+        return None
+    number = lambda value: format(value.normalize(), "f").replace(".", ",")
+    litres = format(cost["litros"].quantize(Decimal("0.1")), "f").replace(".", ",")
+    from .config import LOSETASCHILE_DISPATCH as D
+    zone = "fuera de la zona" if dispatch_km["outside"] else "dentro de la zona"
+    return (f"Despacho calculado ({number(cost['km'])} km, ida y vuelta {number(cost['ida_vuelta_km'])} km):\n"
+            f"• Diésel: {litres} l × {_money(D['diesel_clp_litro'])} = {_money(cost['diesel'])}\n"
+            f"• Chofer ({zone}): {_money(cost['chofer'])}\n"
+            f"• Peajes: {_money(cost['peajes'])}\n"
+            f"*Total despacho: {_money(cost['total'])}*\n"
+            f"Si está bien, responde citando el borrador: Despacho {_money(cost['total'])}")
+
+
 def final_messages(draft: dict[str, Any], reading: dict[str, Any], knowledge: str,
                    issued: Date | None = None, data: Any = None) -> dict[str, Any]:
     """What to post in the group. `budget`/`payment` say which of the messages are
@@ -451,12 +522,20 @@ def final_messages(draft: dict[str, Any], reading: dict[str, Any], knowledge: st
     if not reading["recognized"]:
         return only()
     fields, missing, problems = reading["fields"], reading["missing"], reading["problems"]
+    if reading.get("dispatch_km"):
+        # Diego pidió calcular el despacho: primero ve el desglose; nada sale al cliente.
+        preview = dispatch_preview(reading["dispatch_km"])
+        if preview is None:
+            return only("No cuadra: km de despacho")
+        return only(preview + (f"\nFalta además: {', '.join(missing)}" if missing else ""))
     if missing or problems:
         parts = ([f"Falta: {', '.join(missing)}"] if missing else []) + \
                 ([f"No cuadra: {'; '.join(problems)}"] if problems else [])
         return only(" · ".join(parts))
     issued = issued or Date.fromisoformat(draft["issued"])
-    quote = draft["quote"]
+    quote = discounted_quote(draft["quote"], fields.get("discount_pct"))
+    if quote is None:
+        return only("No cuadra: el descuento no tiene bordes, esquinas ni extensiones a los que aplicarse")
     phone = re.sub(r"\D", "", draft.get("phone") or "")
     name = draft.get("name") or ""
     label = f"Despacho a {fields['place']}" if fields["place"] else "Despacho"
@@ -471,7 +550,7 @@ def final_messages(draft: dict[str, Any], reading: dict[str, Any], knowledge: st
         early = any(day < issued for day in fields["delivery"])
         return only("No cuadra: " + ("fecha anterior a la emisión" if early else
                                      "cifras o datos del presupuesto no son consistentes"))
-    total = quote["total"] + (fields["shipping"] or 0)
+    total = grand_total(draft, reading)
     if draft.get("deposit_reported"):
         amount = draft.get("confirmed_deposit")
         if amount is not None:
@@ -507,7 +586,9 @@ def approval_hint(reading: dict[str, Any]) -> str:
                "Fecha: 20/11"] if "despacho" in missing else ["Fecha: 20/11"]
     return (f"Para armar el presupuesto final falta: {', '.join(missing)}.\n"
             "Responde citando el borrador, por ejemplo:\n" + "\n".join(example) +
-            ("\n(o «Retiro» si lo retira en fábrica)" if "despacho" in missing else ""))
+            ("\n(o «Retiro» si lo retira en fábrica; o «Despacho 25 km» para calcularlo "
+             "por ruta, con «fuera» o «peajes 15000» si aplica)" if "despacho" in missing else "") +
+            "\nOpcional: «Descuento 5%» sobre bordes, esquinas y extensiones.")
 
 
 # --- the one entry point that touches memory and the bridge ------------------
@@ -610,7 +691,7 @@ def handle_review_message(memory: Any, message: dict[str, str]) -> dict[str, Any
             # Diego respondió con los datos: esa es la revisión. Sale al cliente, y en el
             # grupo queda el aviso; si algo falla, los mensajes quedan aquí para él.
             delivered = _send_to_customer(memory, client_id, draft, plan["messages"])
-            total = draft["quote"]["total"] + (reading["fields"]["shipping"] or 0)
+            total = grand_total(draft, reading)
             if delivered == len(plan["messages"]):
                 notice = (f"✅ Enviado al cliente +{draft.get('phone')}: presupuesto final por "
                           f"{_money(total)}" + (" y datos de abono." if plan["payment"] else "."))
@@ -645,11 +726,11 @@ def handle_review_message(memory: Any, message: dict[str, str]) -> dict[str, Any
         payment_out = (plan["payment"] and sent == len(plan["messages"])) or \
             plan.get("delivered_payment", False)
         if budget_out:
-            draft["reviewed_total"] = draft["quote"]["total"] + (reading["fields"]["shipping"] or 0)
+            draft["reviewed_total"] = grand_total(draft, reading)
         if payment_out:
             draft["status"] = "final_published"
             memory.log("final_budget_ready", client=client_id, lead=draft.get("lead"),
-                       total=draft["quote"]["total"] + (reading["fields"]["shipping"] or 0))
+                       total=grand_total(draft, reading))
         else:
             draft["status"] = "budget_sent" if budget_out else "needs_data"
         draft["last_reply_id"] = message.get("id")

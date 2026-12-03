@@ -32,7 +32,8 @@ from zoneinfo import ZoneInfo
 
 from . import consumo
 from .alerts import notify_owner
-from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_BORDER_MODELS, LOSETASCHILE_PAVER_PRICE_IDS,
+from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_SALUDO_ANUNCIO,
+                     LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA, LOSETASCHILE_BORDER_MODELS, LOSETASCHILE_PAVER_PRICE_IDS,
                      LOSETASCHILE_PRICE_ID_CONTRAESQUINA, LOSETASCHILE_PRICE_ID_CURVA,
                      LOSETASCHILE_PRICE_ID_EXTENSION)
 from .losetas_calculo import calcular_bordes
@@ -456,6 +457,13 @@ def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
     return json.loads(texto)
 
 
+
+def es_saludo_de_anuncio(message: str, history: List[Dict[str, Any]]) -> bool:
+    """Primer mensaje del chat y es el texto fijo del anuncio: se contesta sin el modelo."""
+    if any(str(t.get("text") or "").strip() for t in history or []):
+        return False
+    return bool(re.match(LOSETASCHILE_SALUDO_ANUNCIO, (message or "").strip(), re.IGNORECASE))
+
 def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pricing_raw: Any,
               nombres: List[str], llamar: Optional[Callable[[str, str], Dict[str, Any]]] = None,
               ahora: Optional[datetime] = None) -> Dict[str, Any]:
@@ -463,6 +471,9 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
     llamar = llamar or _llamar_claude
     pricing = normalize_pricing(pricing_raw)
     saludo = whatsapp_greeting(ahora or datetime.now(timezone.utc))
+    if es_saludo_de_anuncio(message, history):
+        return _a_res({"mensaje": f"{saludo}. {LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA}",
+                       "acciones": [{"tipo": "catalogo_bordes"}]}, pricing, history, message)
     system = sistema(knowledge, pricing, saludo)
     chat = _turnos(history, int(LOSETASCHILE_AGENT["turnos_historial"]))
     momento = (ahora or datetime.now(timezone.utc)).astimezone(_CHILE)

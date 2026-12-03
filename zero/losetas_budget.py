@@ -177,6 +177,10 @@ _MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agos
            "septiembre", "octubre", "noviembre", "diciembre")
 
 
+def _pct(value: float) -> str:
+    return format(value, "g").replace(".", ",")
+
+
 def _money(amount: float) -> str:
     return "$" + f"{round(amount):,}".replace(",", ".")
 
@@ -213,9 +217,12 @@ def _coherent(quote: dict[str, Any], shipping: float | None, deposit: float | No
             return False
     if quote.get("total") != sum(item["subtotal"] for item in quote["lines"]):
         return False
+    discount = quote.get("discount") or 0
+    if not (isinstance(discount, int) and 0 <= discount < quote["total"]):
+        return False
     if shipping is not None and shipping < 0:
         return False
-    total = quote["total"] + (shipping or 0)
+    total = quote["total"] - discount + (shipping or 0)
     if deposit is not None and not 0 < deposit < total:
         return False
     return delivery == sorted(delivery) and all(day >= issued for day in delivery)
@@ -241,7 +248,8 @@ def format_customer_budget(quote: dict[str, Any], *, number: str, issued: Date,
         return None
     pretty_phone = (f"+{digits[:2]} {digits[2]} {digits[3:7]} {digits[7:]}"
                     if len(digits) == 11 else f"+{digits}")
-    total = quote["total"] + (shipping or 0)
+    discount = quote.get("discount") or 0
+    total = quote["total"] - discount + (shipping or 0)
     pieces = sum(item["qty"] for item in quote["lines"])
     lines = ["*POOLEDGE*", "Bordes de piscina y pastelones", FACTORY_ADDRESS, _RULE,
              f"*PRESUPUESTO N° {number}*",
@@ -256,6 +264,7 @@ def format_customer_budget(quote: dict[str, Any], *, number: str, issued: Date,
                       f"{item['qty']} un. × {_money(item['unit_price'])} = *{_money(item['subtotal'])}*"])
     lines.extend(["", f"Total piezas: {pieces}", _RULE,
                   f"Subtotal productos: {_money(quote['total'])}",
+                  *([f"Descuento {_pct(quote['discount_pct'])} %: -{_money(discount)}"] if discount else []),
                   "Retiro en fábrica: sin costo" if pickup else
                   f"{shipping_label}: {_money(shipping)}" if shipping is not None
                   else f"{shipping_label}: por cotizar",
