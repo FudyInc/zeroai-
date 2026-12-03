@@ -16,7 +16,8 @@ Qué cubre:
   más 4.
 - Extensión (terraza) alrededor de una piscina rectangular, en corridas de 50 cm:
   distribución de losetas alineada al borde exterior, igual que el cotizador, con
-  aprovechamiento de cortes (franjas de hasta 10 cm, 3 por loseta; hasta 25 cm, 2).
+  todas las losetas del croquis; el ahorro posible juntando franjas cortadas (hasta 10 cm,
+  3 por loseta; hasta 25 cm, 2) va como nota, igual que el cotizador desde el 2026-12-03.
 
 Qué no cubre (devuelve None y el agente deriva): extensión en romana o riñón, otras
 formas, medidas fuera de rango. Los precios no viven aquí: se leen de la lista.
@@ -35,7 +36,7 @@ from .config import (LOSETASCHILE_BORDER_MODELS, LOSETASCHILE_CUT_REUSE_RULES,
                      LOSETASCHILE_ROMAN_CORNER_TERRACES, LOSETASCHILE_KIDNEY_EXTRA_BORDERS,
                      LOSETASCHILE_TILE_M)
 
-FORMAS = ("rectangular", "romana", "riñon")
+FORMAS = ("rectangular", "romana", "romana simple", "riñon")
 TILE = Fraction(LOSETASCHILE_TILE_M)
 _CERO = Fraction(0)
 
@@ -91,6 +92,26 @@ def _bordes(forma: str, modelo: Dict[str, Any], largo: Fraction, ancho: Fraction
         notas.append(f"Romana {modelo['nombre']}: 4 lados más {LOSETASCHILE_ROMAN_EXTRA_BORDERS} "
                      f"bordes para contraesquinas y {LOSETASCHILE_ROMAN_CORNER_TERRACES} "
                      "terrazas/extensiones para las esquinas.")
+        return lineas, notas
+    if forma == "romana simple":
+        # Un extremo redondeado (radio = medio ancho), sin escala: regla «simple» del cotizador.
+        curva_ml = ancho + Fraction(1, 2)
+        notas.append("Romana simple (un extremo redondeado, sin escala): compra por proyección "
+                     "(regla del cotizador). Confirmar la forma con foto.")
+        if modelo["sigue_curvas"]:
+            if largo < 1:
+                return None
+            curva = Fraction(LOSETASCHILE_CURVE_PIECE_M)
+            lineas = [{"id": borde, "qty": _piezas(2 * (largo - 1) + ancho, pieza)},
+                      {"id": esquina, "qty": 2},
+                      {"id": LOSETASCHILE_PRICE_ID_CURVA, "qty": _piezas(curva_ml, curva)}]
+            notas.append(f"2 esquinas y curvas por {_m(curva_ml)} m (ancho + 0,5); se descuenta "
+                         "1 m por lado del tramo recto.")
+            return lineas, notas
+        lineas = [{"id": borde, "qty": _piezas(2 * largo + ancho + curva_ml, pieza)},
+                  {"id": LOSETASCHILE_PRICE_ID_EXTENSION, "qty": 2}]
+        notas.append(f"{modelo['nombre']}: bordes por 2 largos, el ancho y {_m(curva_ml)} m de "
+                     "curva; 2 terrazas/extensiones para los encuentros.")
         return lineas, notas
     if forma == "riñon":
         if modelo["sigue_curvas"]:
@@ -181,7 +202,7 @@ def extension_rectangular(largo: Fraction, ancho: Fraction, borde_m: Fraction,
     lados, a la orilla de la piscina en su largo y al borde exterior en su ancho.
     """
     if corridas <= 0:
-        return {"piezas": 0, "cortadas": 0, "comprar": 0, "ahorradas": 0}
+        return {"piezas": 0, "cortadas": 0, "comprar": 0, "ahorro_posible": 0}
     franja = corridas * TILE
     base: Rect = (-borde_m, -borde_m, largo + borde_m, ancho + borde_m)
     X0, Y0 = -borde_m - franja, -borde_m - franja
@@ -195,9 +216,11 @@ def extension_rectangular(largo: Fraction, ancho: Fraction, borde_m: Fraction,
                 continue
             zona = _menos((xs[xi], ys[yi], xs[xi + 1], ys[yi + 1]), base)
             piezas.extend(_celdas(zona, origen_x[xi], origen_y[yi]))
-    comprar, ahorradas = _aprovechar(piezas)
+    # Desde el 2026-12-03 el cotizador solo junta franjas si el vendedor lo marca: se compran
+    # todas las losetas del croquis y el ahorro posible queda como nota para el equipo.
+    _, posibles = _aprovechar(piezas)
     return {"piezas": len(piezas), "cortadas": sum(p["cortada"] for p in piezas),
-            "comprar": comprar, "ahorradas": ahorradas}
+            "comprar": len(piezas), "ahorro_posible": posibles}
 
 
 # --- entrada pública ------------------------------------------------------------------
@@ -218,7 +241,7 @@ def calcular_bordes(*, modelo: str, forma: str, largo_m: Any, ancho_m: Any,
         return None
     if not (Fraction(1, 2) <= largo <= 40 and Fraction(1, 2) <= ancho <= 40):
         return None
-    if forma == "romana" and largo < ancho:
+    if forma in ("romana", "romana simple") and largo < ancho:
         largo, ancho = ancho, largo  # la escala va en el ancho
     corridas = corridas_extension or 0
     if isinstance(corridas, bool) or not isinstance(corridas, int) or not 0 <= corridas <= 3:
@@ -239,8 +262,9 @@ def calcular_bordes(*, modelo: str, forma: str, largo_m: Any, ancho_m: Any,
         lineas.append({"id": LOSETASCHILE_PRICE_ID_EXTENSION, "qty": extension["comprar"]})
         nota = (f"Extensión: {corridas} corrida(s), {extension['piezas']} losetas en el "
                 f"croquis ({extension['cortadas']} cortadas)")
-        if extension["ahorradas"]:
-            nota += f"; se compran {extension['comprar']} juntando franjas cortadas"
+        if extension["ahorro_posible"]:
+            nota += (f"; juntando franjas cortadas se podrían comprar "
+                     f"{extension['comprar'] - extension['ahorro_posible']} (a criterio del equipo)")
         notas.append(nota + ". Distribución alineada al borde exterior, como el cotizador.")
     return {"forma": forma, "modelo": modelo, "largo": largo, "ancho": ancho,
             "lineas": lineas, "notas": notas, "extension": extension}
