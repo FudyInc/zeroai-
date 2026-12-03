@@ -469,7 +469,13 @@ LOSETASCHILE_AGENT = {
 # de Anthropic. Un modelo que no está aquí se registra igual, sin costo (no se inventa).
 LLM_PRECIOS_USD_POR_MTOK = {
     "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0},
+    # Sonnet 5.5, el motor del agente general de WhatsApp. Derivado de lo medido el
+    # 2026-11-11 (~3 200 entrada + ~100 salida = 0,0074 USD sin caché) y de la
+    # proporción 1:2 frente a Opus; confirmar contra el precio oficial.
+    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.10, "cache_write": 2.5},
 }
+# A nombre de quién se anota el consumo de AnthropicBackend cuando nadie dice otra cosa.
+CONSUMO_CLIENTE_DEFAULT = "whatsapp-general"
 CONSUMO_LLM_ARCHIVO = ".runtime/consumo-llm.jsonl"   # relativo a la raíz del repo
 LLM_SALDO_AVISO_USD = 5.0                            # saldo estimado bajo el cual revisar-salud avisa
 # Marcas de «sin saldo» cuando la API no trae 402 billing_error (minúsculas).
@@ -1179,3 +1185,11 @@ ESTADO_CONFIRMACION = "SI"                            # lo que hay que escribir 
 # se respeta. Lo acota el propio guard: relee el chat real y se detiene si alguien
 # escribió después del cliente, y los eventos viejos se descartan por antigüedad.
 GUARD_USA_LOCAL_RETENIDO = True
+
+# --- Ensayo de onboarding (scripts/ensayo_onboarding.py) -----------------------
+# Mide cuánto toma dar de alta un negocio nuevo y si el agente general le responde
+# bien, con el motor real. El tope es duro: el ensayo se corta al alcanzar cualquiera
+# de los dos (aprobado por Diego, 2026-12-03).
+ENSAYO_MAX_LLAMADAS = 40
+ENSAYO_TOPE_USD = 2.0
+ENSAYO_CLIENTE = "ferreteria-el-roble"   # negocio ficticio de tests/fixtures/ensayo/

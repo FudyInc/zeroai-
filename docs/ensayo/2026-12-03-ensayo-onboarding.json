@@ -1,0 +1,112 @@
+{
+ "alta": {
+  "pasos": [
+   {
+    "paso": "ficha: set_client_knowledge",
+    "ms": 0.02
+   },
+   {
+    "paso": "catalogo: read_table",
+    "ms": 0.19
+   },
+   {
+    "paso": "catalogo: validate",
+    "ms": 0.38
+   },
+   {
+    "paso": "catalogo: preview",
+    "ms": 0.39
+   },
+   {
+    "paso": "catalogo: apply_rows",
+    "ms": 0.11
+   },
+   {
+    "paso": "faq: read_table",
+    "ms": 0.02
+   },
+   {
+    "paso": "faq: validate",
+    "ms": 0.06
+   },
+   {
+    "paso": "faq: preview",
+    "ms": 0.12
+   },
+   {
+    "paso": "faq: apply_rows",
+    "ms": 0.02
+   },
+   {
+    "paso": "checklist",
+    "ms": 0.13
+   }
+  ],
+  "checklist": {
+   "client": "ferreteria-el-roble",
+   "listo": false,
+   "items": [
+    {
+     "clave": "ficha",
+     "ok": true,
+     "detalle": "865 caracteres escritos a mano",
+     "accion": "",
+     "obligatorio": true
+    },
+    {
+     "clave": "catalogo",
+     "ok": true,
+     "detalle": "41 productos con precio",
+     "accion": "",
+     "obligatorio": true
+    },
+    {
+     "clave": "faq",
+     "ok": true,
+     "detalle": "12 preguntas frecuentes",
+     "accion": "",
+     "obligatorio": true
+    },
+    {
+     "clave": "whatsapp_conectado",
+     "ok": false,
+     "detalle": "sin credenciales de WhatsApp para esta empresa",
+     "accion": "carga el token y el phone ID de WhatsApp en Configuración",
+     "obligatorio": true
+    },
+    {
+     "clave": "grupo_revision",
+     "ok": false,
+     "detalle": "Define FERRETERIA-EL-ROBLE_REVIEW_GROUP_ID en .env y en WHATSAPP_WEB_REVIEW_GROUP_IDS",
+     "accion": "define FERRETERIA-EL-ROBLE_REVIEW_GROUP_ID con el id del grupo y agrégalo a WHATSAPP_WEB_REVIEW_GROUP_IDS",
+     "obligatorio": false
+    },
+    {
+     "clave": "huecos_abiertos",
+     "ok": true,
+     "detalle": "0 preguntas que el agente no supo responder",
+     "accion": "",
+     "obligatorio": false
+    }
+   ]
+  },
+  "tiempo_humano_min": null
+ },
+ "resultados": [],
+ "abortado": "Anthropic respondió «credit balance too low»: el motor real no contesta; lo que se vería sería el respaldo, no Sonnet",
+ "llamadas": 2,
+ "costo_total_usd": 0,
+ "modelo": null,
+ "avisos_al_dueno_bloqueados": [
+  "ZERO: se acabó el saldo de Anthropic. WhatsApp sigue contestando con Groq (gratis), con menos calidad. Para volver a Claude, carga saldo en console.anthropic.com/settings/billing.",
+  "ZERO: el modelo principal de WhatsApp en la nube no respondió (local backend unreachable at https://api.groq.com/openai/v1: <urlopen error arnés: salida de red bloqueada>). Contesta el respaldo.",
+  "ZERO: se acabó el saldo de Anthropic. WhatsApp sigue contestando con Groq (gratis), con menos calidad. Para volver a Claude, carga saldo en console.anthropic.com/settings/billing.",
+  "ZERO: el modelo principal de WhatsApp en la nube no respondió (local backend unreachable at https://api.groq.com/openai/v1: <urlopen error arnés: salida de red bloqueada>). Contesta el respaldo."
+ ],
+ "red_bloqueada": [
+  "https://api.groq.com/openai/v1/chat/completions",
+  "https://api.groq.com/openai/v1/chat/completions",
+  "https://api.groq.com/openai/v1/chat/completions",
+  "https://api.groq.com/openai/v1/chat/completions"
+ ]
+}

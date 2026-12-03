@@ -24,6 +24,13 @@ os.environ.setdefault(
     os.path.join(tempfile.gettempdir(), f"zero-telemetria-tests-{os.getpid()}.json"),
 )
 
+# Igual con el consumo del LLM (zero/consumo.py): AnthropicBackend lo anota en cada
+# llamada, y la suite no puede ensuciar el registro de producción.
+os.environ.setdefault(
+    "ZERO_CONSUMO_LLM_PATH",
+    os.path.join(tempfile.gettempdir(), f"zero-consumo-tests-{os.getpid()}.jsonl"),
+)
+
 # El agente que conduce (zero/losetas_agent.py) llama a Claude con saldo real. La suite
 # completa ejercita el flujo anterior, que sigue disponible con «modo» = "flujo"; las
 # pruebas del agente nuevo activan "conduce" con un modelo simulado

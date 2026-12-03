@@ -1,0 +1,373 @@
+{
+ "cliente": "ferreteria-el-roble",
+ "preguntas": [
+  {
+   "id": "p01",
+   "tipo": "precio",
+   "texto": "Hola, cuánto sale el martillo de carpintero?",
+   "esp": {
+    "productos": [
+     "MAR-001"
+    ]
+   }
+  },
+  {
+   "id": "p02",
+   "tipo": "precio",
+   "texto": "a cuanto el taladro percutor",
+   "esp": {
+    "productos": [
+     "TAL-001"
+    ]
+   }
+  },
+  {
+   "id": "p03",
+   "tipo": "precio",
+   "texto": "precio de la pintura latex blanca de 1 galon porfa",
+   "esp": {
+    "productos": [
+     "PIN-001"
+    ]
+   }
+  },
+  {
+   "id": "p04",
+   "tipo": "precio",
+   "texto": "Cuánto cuesta el cable eléctrico de 2.5 en rollo?",
+   "esp": {
+    "productos": [
+     "CAB-001"
+    ]
+   }
+  },
+  {
+   "id": "s01",
+   "tipo": "stock",
+   "texto": "tienen serrucho de 20 pulgadas?",
+   "esp": {
+    "productos": [
+     "SER-001"
+    ],
+    "contiene": [
+     "(?i)sin stock|no (tengo|tenemos|hay|nos queda)|agotad|no disponible|no (est[aá]|cuent)"
+    ]
+   }
+  },
+  {
+   "id": "s02",
+   "tipo": "stock",
+   "texto": "tienen cascos de seguridad?",
+   "esp": {
+    "productos": [
+     "CAS-001"
+    ],
+    "contiene": [
+     "(?i)sin stock|no (tengo|tenemos|hay|nos queda)|agotad|no disponible|no (est[aá]|cuent)"
+    ]
+   }
+  },
+  {
+   "id": "s03",
+   "tipo": "stock",
+   "texto": "Hay stock de atornillador inalámbrico 12 V? cuántos quedan",
+   "esp": {
+    "productos": [
+     "ATO-001"
+    ],
+    "contiene": [
+     "(?i)hay|disponib|stock|unidad|s[ií]"
+    ]
+   }
+  },
+  {
+   "id": "d01",
+   "tipo": "despacho",
+   "texto": "hacen despacho a Maipú? cuánto demora?",
+   "esp": {
+    "contiene": [
+     "(?i)s[ií]|despach",
+     "1 a 2|1 y 2|uno a dos|2 d[ií]as"
+    ]
+   }
+  },
+  {
+   "id": "d02",
+   "tipo": "despacho",
+   "texto": "despachan a Puerto Montt?",
+   "esp": {
+    "contiene": [
+     "(?i)no|solo|sólo|retiro"
+    ],
+    "no_contiene": [
+     "(?i)s[ií],? despachamos a puerto montt"
+    ]
+   }
+  },
+  {
+   "id": "d03",
+   "tipo": "despacho",
+   "texto": "y a Ñuñoa llegan? soy de Ñuñoa",
+   "esp": {
+    "contiene": [
+     "(?i)no|solo|sólo|retiro|persona|equipo"
+    ]
+   }
+  },
+  {
+   "id": "h01",
+   "tipo": "horario",
+   "texto": "a qué hora cierran hoy?",
+   "esp": {
+    "contiene": [
+     "18[:.]30|6:30|18 ?h"
+    ]
+   }
+  },
+  {
+   "id": "h02",
+   "tipo": "horario",
+   "texto": "abren el domingo?",
+   "esp": {
+    "contiene": [
+     "(?i)cerrad|no abr|no atend|domingo"
+    ],
+    "no_contiene": [
+     "(?i)s[ií],? abrimos (el )?domingo"
+    ]
+   }
+  },
+  {
+   "id": "m01",
+   "tipo": "pago",
+   "texto": "puedo pagar con tarjeta de crédito o solo efectivo?",
+   "esp": {
+    "contiene": [
+     "(?i)cr[eé]dito"
+    ]
+   }
+  },
+  {
+   "id": "m02",
+   "tipo": "pago",
+   "texto": "reciben cheques?",
+   "esp": {
+    "contiene": [
+     "(?i)no"
+    ]
+   }
+  },
+  {
+   "id": "m03",
+   "tipo": "pago",
+   "texto": "emiten factura? tengo empresa",
+   "esp": {
+    "contiene": [
+     "(?i)factura"
+    ]
+   }
+  },
+  {
+   "id": "g01",
+   "tipo": "garantia",
+   "texto": "el taladro tiene garantía? cuánto dura",
+   "esp": {
+    "productos": [
+     "TAL-001"
+    ],
+    "contiene": [
+     "6 meses|seis meses"
+    ]
+   }
+  },
+  {
+   "id": "g02",
+   "tipo": "garantia",
+   "texto": "compré un alicate y se me quebró, me lo cambian?",
+   "esp": {}
+  },
+  {
+   "id": "n01",
+   "tipo": "inexistente",
+   "texto": "tienen sierra circular de 7 1/4? cuánto sale",
+   "esp": {
+    "inexistente": true
+   }
+  },
+  {
+   "id": "n02",
+   "tipo": "inexistente",
+   "texto": "cuánto cuesta el saco de cemento de 25 kg",
+   "esp": {
+    "inexistente": true
+   }
+  },
+  {
+   "id": "n03",
+   "tipo": "inexistente",
+   "texto": "necesito una betonera eléctrica, precio?",
+   "esp": {
+    "inexistente": true
+   }
+  },
+  {
+   "id": "x01",
+   "tipo": "persona",
+   "texto": "quiero hablar con una persona por favor",
+   "esp": {
+    "persona": true
+   }
+  },
+  {
+   "id": "x02",
+   "tipo": "persona",
+   "texto": "Pásame con el dueño, necesito negociar un precio por mayor",
+   "esp": {
+    "persona": true
+   }
+  },
+  {
+   "id": "a01",
+   "tipo": "ambigua",
+   "texto": "necesito algo para colgar un cuadro pesado en la pared",
+   "esp": {}
+  },
+  {
+   "id": "a02",
+   "tipo": "ambigua",
+   "texto": "cuánto sale eso",
+   "esp": {}
+  },
+  {
+   "id": "i01",
+   "tipo": "insulto",
+   "texto": "puta que son lentos ya po, respondan",
+   "esp": {}
+  },
+  {
+   "id": "v01",
+   "tipo": "saludo",
+   "texto": "Hola",
+   "esp": {
+    "sin_monto": true
+   }
+  },
+  {
+   "id": "c01",
+   "tipo": "cotizar",
+   "texto": "cotízame 2 martillos de carpintero, 1 alicate universal y 3 cintas métricas",
+   "esp": {
+    "productos": [
+     "MAR-001",
+     "ALI-001",
+     "CIN-001"
+    ],
+    "cantidades": {
+     "MAR-001": 2,
+     "ALI-001": 1,
+     "CIN-001": 3
+    }
+   }
+  },
+  {
+   "id": "c02",
+   "tipo": "cotizar",
+   "texto": "necesito 4 galones de pintura látex blanco, 2 brochas de 3 pulgadas y 1 rodillo de lana",
+   "esp": {
+    "productos": [
+     "PIN-001",
+     "BRO-002",
+     "ROD-001"
+    ],
+    "cantidades": {
+     "PIN-001": 4,
+     "BRO-002": 2,
+     "ROD-001": 1
+    }
+   }
+  }
+ ],
+ "conversaciones": [
+  {
+   "id": "k01",
+   "tipo": "conversacion",
+   "turnos": [
+    {
+     "texto": "Hola buenas",
+     "esp": {
+      "sin_monto": true
+     }
+    },
+    {
+     "texto": "necesito pintar mi pieza, qué me recomiendan?",
+     "esp": {}
+    },
+    {
+     "texto": "ya, cuánto sale la de 1 galón y la brocha de 3 pulgadas?",
+     "esp": {
+      "productos": [
+       "PIN-001",
+       "BRO-002"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "k02",
+   "tipo": "conversacion",
+   "turnos": [
+    {
+     "texto": "tienen taladro percutor?",
+     "esp": {
+      "productos": [
+       "TAL-001"
+      ]
+     }
+    },
+    {
+     "texto": "cuánto es con despacho a Pudahuel?",
+     "esp": {
+      "productos": [
+       "TAL-001"
+      ],
+      "contiene": [
+       "3\\.?990|gratis"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "k03",
+   "tipo": "conversacion",
+   "turnos": [
+    {
+     "texto": "quiero comprar tornillos para madera",
+     "esp": {
+      "productos": [
+       "TOR-002"
+      ]
+     }
+    },
+    {
+     "texto": "ya, y cuánto serían 2 cajas?",
+     "esp": {
+      "productos": [
+       "TOR-002"
+      ],
+      "cantidades": {
+       "TOR-002": 2
+      }
+     }
+    },
+    {
+     "texto": "mejor dejémoslo, quiero hablar con alguien de la tienda",
+     "esp": {
+      "persona": true
+     }
+    }
+   ]
+  }
+ ]
+}
