@@ -210,6 +210,15 @@ LOSETASCHILE_KIDNEY_EXTRA_BORDERS = 4
 # Aprovechamiento de cortes de la extensión: (ancho máximo de la franja en cm, franjas
 # por loseta). Franjas más anchas que el último límite no se juntan.
 LOSETASCHILE_CUT_REUSE_RULES = ((10, 3), (25, 2))
+# Despacho calculado por km (fórmula del cotizador del dueño): ida y vuelta, diésel según
+# rendimiento, chofer según zona y peajes. Los km los escribe Diego en el grupo de revisión
+# («despacho 25 km», «despacho 60 km fuera peajes 15000»); el código muestra el desglose
+# y no envía nada hasta que él confirme el monto.
+LOSETASCHILE_DISPATCH = {"km_por_litro": 7, "diesel_clp_litro": 1510, "peajes_clp": 10000,
+                         "chofer_dentro_clp": 20000, "chofer_fuera_clp": 40000}
+# Descuento manual: solo si Diego lo escribe en el grupo («descuento 5%»). Se aplica a
+# bordes, esquinas, contraesquinas, curvas y extensiones, como el cotizador; nunca solo.
+LOSETASCHILE_DISCOUNT_MAX_PCT = 30
 
 # PoolEdge (id `losetaschile`; "pooledge" nunca fue un cliente real) requiere dirección completa y despacho revisado por una persona antes
 # de emitir un total final (ficha confirmada el 2026-09-29). El cotizador genérico

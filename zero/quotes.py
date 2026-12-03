@@ -32,6 +32,27 @@ def compute_losetas_shipping_cost(route_km: Any, data: Any = None) -> int | None
     return int((km * Decimal(str(regla_de(data, "flete_clp_por_km")))).quantize(
         Decimal("1"), rounding=ROUND_HALF_UP))
 
+def compute_dispatch_cost(route_km: Any, *, outside: bool = False,
+                          tolls: Any = None) -> Dict[str, int] | None:
+    """Despacho como el cotizador del dueño, desde km de ruta que dio una persona.
+
+    Ida y vuelta: litros = 2 × km ÷ rendimiento; total = diésel + chofer + peajes."""
+    from .config import LOSETASCHILE_DISPATCH as D
+    try:
+        km = Decimal(str(route_km))
+        peajes = Decimal(str(D["peajes_clp"] if tolls is None else tolls))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not km.is_finite() or not 0 < km <= 2000 or not peajes.is_finite() or peajes < 0:
+        return None
+    litros = km * 2 / Decimal(str(D["km_por_litro"]))
+    diesel = int((litros * Decimal(str(D["diesel_clp_litro"]))).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    chofer = int(D["chofer_fuera_clp" if outside else "chofer_dentro_clp"])
+    peajes_clp = int(peajes.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return {"km": km, "ida_vuelta_km": km * 2, "litros": litros, "diesel": diesel,
+            "chofer": chofer, "peajes": peajes_clp, "total": diesel + chofer + peajes_clp}
+
+
 # La lista de precios de un cliente (la carga el dashboard, vive en memory):
 # {"currency": "CLP", "iva_rate": 0.19, "items": [
 #     {"id": "sitio-web", "name": "Sitio web", "unit_price": 450000, "unit": "sitio"}]}
