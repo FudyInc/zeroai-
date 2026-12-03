@@ -147,6 +147,20 @@ class WhatsAppWebCatalogTest(unittest.TestCase):
                            "extension-borde-piscina": 3800},
         })
 
+    def test_accepted_diffs_do_not_block_designed_pdf(self):
+        # Lista vigente al 2026-12-03: esquina $3.800 y liso $2.800; los PDF dicen $3.600 y $2.600.
+        from zero import config
+        from zero.whatsapp_web import catalog_pdf_matches_prices
+        self.assertEqual(config.LOSETASCHILE_CATALOG_PDF_ACCEPTED_DIFFS,
+                         {"esquina-piscina-50x50", "pastelon-liso-50x50"})
+        for category, printed in config.LOSETASCHILE_CATALOG_PDF_PRICES.items():
+            live = dict(printed, **{"esquina-piscina-50x50": 3800, "pastelon-liso-50x50": 2800})
+            self.assertTrue(catalog_pdf_matches_prices(category, live), category)
+            # Cualquier otro precio distinto sigue bloqueando el PDF de diseño.
+            other = next(k for k in printed if k not in config.LOSETASCHILE_CATALOG_PDF_ACCEPTED_DIFFS)
+            self.assertFalse(catalog_pdf_matches_prices(category, dict(live, **{other: printed[other] + 100})),
+                             category)
+
     def test_designed_pdf_files_exist(self):
         from pathlib import Path
         root = Path(__file__).resolve().parent.parent / "frontend/public/catalog/losetaschile"

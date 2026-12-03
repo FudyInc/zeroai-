@@ -320,6 +320,13 @@ LOSETASCHILE_CATALOG_PDF_PRICES = {
         "extension-borde-piscina": 3800,
     },
 }
+# Diferencias aceptadas por Diego (2026-12-03): el PDF imprime estos precios, la lista
+# cobra otros y el PDF de diseño se envía igual. Solo se omiten estos ids del resguardo;
+# cualquier otro precio impreso que no coincida sigue enviando el catálogo generado.
+LOSETASCHILE_CATALOG_PDF_ACCEPTED_DIFFS = frozenset({
+    "esquina-piscina-50x50",   # PDF $3.600, lista $3.800
+    "pastelon-liso-50x50",     # PDF $2.600, lista $2.800
+})
 # Cuánto dura el estado «pedido de pastelones en revisión» desde el turno que lo informó:
 # pasado ese plazo el chat vuelve al flujo normal.
 LOSETASCHILE_PAVER_REVIEW_STATE_HOURS = 72
