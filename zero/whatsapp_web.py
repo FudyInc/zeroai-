@@ -657,6 +657,8 @@ def catalog_pdf_matches_prices(category: str, prices: Dict[str, Any]) -> bool:
     if not printed:
         return False
     for price_id, amount in printed.items():
+        if price_id in config.LOSETASCHILE_CATALOG_PDF_ACCEPTED_DIFFS:
+            continue
         live = prices.get(price_id)
         if isinstance(live, bool) or not isinstance(live, (int, float)) or live != amount:
             return False
