@@ -120,9 +120,15 @@ REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 # el cliente, por enojo, por foto de piscina o por el equipo no vencen.
 WHATSAPP_UNREADABLE_HANDOFF_HOURS = 2
 # Empresas donde un mensaje escrito por el dueño desde el teléfono pausa el agente en
-# ese chat, sin vencimiento, y entra al historial (el agente retoma con contexto).
+# ese chat y entra al historial (el agente retoma con contexto).
 WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS = frozenset({"losetaschile"})
 WHATSAPP_OWNER_PHONE_HANDOFF_REASON = "El equipo respondió desde el teléfono"
+# Esa pausa vence tantas horas después del ÚLTIMO mensaje del equipo (cada mensaje nuevo
+# del equipo la renueva). Antes no vencía y el agente quedaba fuera de cada chat donde
+# alguien escribió alguna vez: el 02-12 había 31 de 31 chats de PoolEdge pausados.
+# 0 o None = sin vencimiento (comportamiento anterior). Solo aplica a este motivo: las
+# pausas pedidas por el cliente, por enojo o tomadas desde el dashboard no cambian.
+WHATSAPP_OWNER_PHONE_HANDOFF_HOURS = 12
 # Al pasar el agente de manual a automático, cada chat con actividad desde que quedó en
 # manual (y al menos en los últimos N días) queda pausado sin vencimiento: su historial no
 # trae lo que el equipo respondió desde el teléfono. Se libera uno por uno desde Atención.
