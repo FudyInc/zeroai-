@@ -76,7 +76,7 @@ ESQUEMA = {
                     "modelo": {"type": "string"},
                     "largo_m": {"type": "number"},
                     "ancho_m": {"type": "number"},
-                    "forma": {"type": "string", "enum": ["rectangular", "romana", "riñon", "otra"]},
+                    "forma": {"type": "string", "enum": ["rectangular", "romana", "romana simple", "riñon", "otra"]},
                     "recorrido_curva_m": {"type": "number",
                                           "description": "Romana: metros de la escala curva si el cliente los dio"},
                     "m2": {"type": "number"},
@@ -175,8 +175,10 @@ Qué haces según lo que pide (son ejemplos, no un guion):
   de esos datos, nunca para repetir un presupuesto que ya se hizo. El sistema calcula las piezas y el total y el equipo
   envía el presupuesto; tú no escribas cantidades ni totales. En «mensaje», una frase breve
   para que sepa qué sigue, por ejemplo «Perfecto, con esto le preparamos el presupuesto.».
-- Forma de la piscina: rectangular, romana (con escala romana en un extremo) o riñón. Con
-  cualquiera de esas tres, medidas (largo y ancho) y modelo, usa presupuesto_bordes con esa
+- Forma de la piscina: rectangular, romana (con escala romana en un extremo), romana simple
+  (un extremo redondeado, sin escala) o riñón. Si el cliente dice «romana» y no queda claro si
+  tiene escala, pregúntale si tiene escalera romana o solo un extremo redondo. Con
+  cualquiera de esas formas, medidas (largo y ancho) y modelo, usa presupuesto_bordes con esa
   «forma»; el sistema aplica la regla de cada una (curvas, contraesquinas, esquinas). En
   romana, si el cliente dio cuánto mide la escala curva, ponlo en «recorrido_curva_m».
   La extensión se calcula solo en rectangular: en romana o riñón con extensión, deriva.
@@ -358,7 +360,7 @@ def motivo_sin_presupuesto(accion: Dict[str, Any], pricing: Dict[str, Any]) -> s
                               corridas_extension=accion.get("corridas_extension") or 0,
                               recorrido_curva_m=accion.get("recorrido_curva_m"))
     if calculo is None:
-        if accion.get("forma") in ("romana", "riñon") and accion.get("corridas_extension"):
+        if accion.get("forma") in ("romana", "romana simple", "riñon") and accion.get("corridas_extension"):
             return f"Piscina {accion['forma']} con extensión: calcular a mano"
         if accion.get("forma") == "riñon":
             return "Riñón: va con borde de 50x50; el ballena 50x40 no corresponde"
