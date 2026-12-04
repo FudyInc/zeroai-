@@ -1,0 +1,46 @@
+/* PROVISORIO — retirar este archivo y su import al integrar la fundación glass.
+   El alcance se limita al shell y a la página local de previsualización. */
+@layer utilities {
+  :where([data-whatsapp]) {
+    --glass-bg: rgb(251 252 252 / 88%);
+    --glass-bg-strong: rgb(255 255 255 / 96%);
+    --glass-border: rgb(42 54 68 / 15%);
+    --glass-highlight: rgb(255 255 255 / 80%);
+    --glass-shadow: 0 3px 14px rgb(30 41 59 / 5%);
+    --glass-blur: 18px;
+    --surface: linear-gradient(130deg, #f5f5f2, #eef0f1);
+    --text: #232a31;
+    --text-muted: #59616a;
+    --accent: #dfc68f;
+    --accent-fg: #302a1e;
+    --ring: #866321;
+    --radius-panel: 18px;
+    --radius-control: 10px;
+  }
+  :where(.dark [data-whatsapp]) {
+    --glass-bg: rgb(33 36 40 / 93%);
+    --glass-bg-strong: rgb(43 46 51 / 97%);
+    --glass-border: rgb(203 213 225 / 18%);
+    --glass-highlight: rgb(255 255 255 / 4%);
+    --glass-shadow: 0 3px 14px rgb(0 0 0 / 10%);
+    --surface: linear-gradient(130deg, #181a1c, #14171b);
+    --text: #f2f3f4;
+    --text-muted: #b5bbc3;
+    --accent: #dfc68f;
+    --accent-fg: #282318;
+    --ring: #e1bd75;
+  }
+  :where([data-whatsapp]) :is(.glass,.glass-strong) {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(var(--glass-blur));
+    box-shadow: inset 0 1px var(--glass-highlight), var(--glass-shadow);
+  }
+  :where([data-whatsapp]) .glass-strong { background: var(--glass-bg-strong); }
+  :where([data-whatsapp]) .panel { border-radius: var(--radius-panel); padding: 1rem; }
+  :where([data-whatsapp]) .hairline { border-color: var(--glass-border); }
+  :where([data-whatsapp]) .focus-ring:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+}
