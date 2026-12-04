@@ -92,6 +92,139 @@
   --color-green-700: #4ADE80;
 }
 
+/* ─── FUNDACIÓN GLASS — contrato de diseño compartido (2026-12-03) ────────────
+   Estructura sobria/editorial + capa glass en paneles, modales, barra lateral y
+   encabezados flotantes. Los consumidores usan SOLO estos nombres:
+     variables: --glass-bg --glass-bg-strong --glass-border --glass-highlight
+                --glass-shadow --glass-blur --surface --text --text-muted
+                --accent --accent-fg --ring --radius-panel --radius-control
+     clases:    glass · glass-strong · panel · hairline · focus-ring
+     Tailwind:  bg-accent / text-accent-fg / ring-ring · rounded-panel / rounded-control
+                · animate-fade-in / animate-pop-in / animate-sheet-in-right …
+   Un solo acento (champagne); el resto, neutros slate. No cambiar sin avisar. */
+
+/* Grano: ruido fractal en SVG inline (sin imágenes externas). Negro en claro,
+   blanco en oscuro; la opacidad vive en la matriz de color (≈4-5%). */
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  --surface:
+    var(--grain) repeat,
+    radial-gradient(1100px 720px at 100% -12%, rgba(201, 164, 92, 0.10), transparent 62%),
+    radial-gradient(900px 680px at -12% 108%, rgba(140, 146, 155, 0.14), transparent 60%),
+    linear-gradient(180deg, #F7F6F2 0%, #F2F2EF 100%);
+
+  --glass-bg: rgba(255, 255, 255, 0.66);
+  --glass-bg-strong: rgba(255, 255, 255, 0.9);
+  --glass-border: rgba(44, 53, 41, 0.10);
+  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 1px 2px rgba(28, 32, 27, 0.04), 0 10px 28px -16px rgba(28, 32, 27, 0.14);
+  --glass-blur: 18px;
+
+  --text: #1B1F1A;          /* 16.4:1 sobre glass claro */
+  --text-muted: #5C626B;    /* 5.9:1 sobre blanco — AA en texto chico */
+  --accent: #C9A45C;        /* champagne gold — el único acento */
+  --accent-fg: #222923;     /* 7.4:1 sobre --accent */
+  --ring: #8A6B2D;          /* gold-deep: 3:1+ sobre claro, anillo visible */
+}
+.dark {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  --surface:
+    var(--grain) repeat,
+    radial-gradient(1100px 720px at 100% -12%, rgba(201, 164, 92, 0.07), transparent 62%),
+    radial-gradient(900px 680px at -12% 108%, rgba(120, 128, 140, 0.08), transparent 60%),
+    linear-gradient(180deg, #0E0E10 0%, #0A0A0B 100%);
+
+  --glass-bg: rgba(24, 24, 27, 0.62);
+  --glass-bg-strong: rgba(22, 22, 25, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.30), 0 14px 32px -18px rgba(0, 0, 0, 0.60);
+
+  --text: #F5F5F7;
+  --text-muted: #A3A6AD;    /* 7.6:1 sobre el fondo oscuro */
+  --accent: #C9A45C;
+  --accent-fg: #17140D;
+  --ring: #E0BD7A;
+}
+
+/* Puente a Tailwind: `bg-accent`, `text-accent-fg`, `ring-ring`, `text-fg`,
+   `text-fg-muted`. `inline` = siguen la variable en vivo (cambian con .dark). */
+@theme inline {
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-ring: var(--ring);
+  --color-fg: var(--text);
+  --color-fg-muted: var(--text-muted);
+}
+
+/* Radios y movimiento: no dependen del tema. `rounded-panel` / `rounded-control`
+   y `animate-*` salen solos de estos nombres. 150-220 ms, easing suave; el bloque
+   prefers-reduced-motion del final los apaga. */
+@theme {
+  --radius-panel: 18px;
+  --radius-control: 10px;
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-fade-in: zero-fade-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-out: zero-fade-out 150ms ease-in;
+  --animate-pop-in: zero-pop-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-pop-out: zero-pop-out 150ms ease-in;
+  --animate-sheet-in-right: zero-sheet-in-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-out-right: zero-sheet-out-right 170ms ease-in;
+  --animate-sheet-in-left: zero-sheet-in-left 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-out-left: zero-sheet-out-left 170ms ease-in;
+
+  @keyframes zero-fade-in { from { opacity: 0; } }
+  @keyframes zero-fade-out { to { opacity: 0; } }
+  @keyframes zero-pop-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+  @keyframes zero-pop-out { to { opacity: 0; transform: translateY(4px) scale(0.98); } }
+  @keyframes zero-sheet-in-right { from { transform: translateX(100%); } }
+  @keyframes zero-sheet-out-right { to { transform: translateX(100%); } }
+  @keyframes zero-sheet-in-left { from { transform: translateX(-100%); } }
+  @keyframes zero-sheet-out-left { to { transform: translateX(-100%); } }
+}
+
+/* Las 5 clases del contrato viven en @layer components y NO como @utility a
+   propósito: así cualquier utilidad de Tailwind les gana sin pelear por el orden
+   (<Card className="p-4 bg-amber-50/60 border-amber-200"> se sigue viendo como antes:
+   el padding de `panel` y el fondo de `glass` ceden). Hay ~120 Card con overrides así. */
+@layer components {
+  .glass {
+    background-color: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
+  .glass-strong {
+    background-color: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(150%);
+    backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(150%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), 0 1px 2px rgba(0, 0, 0, 0.06), 0 24px 48px -24px rgba(0, 0, 0, 0.28);
+  }
+  .panel {
+    border-radius: var(--radius-panel);
+    padding: 1.25rem;
+  }
+  .hairline {
+    border: 1px solid var(--glass-border);
+  }
+  .focus-ring:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Sin backdrop-filter (navegador viejo o ahorro de energía) el glass necesita
+   un fondo casi opaco para que el texto nunca quede sobre algo ilegible. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-bg: rgba(255, 255, 255, 0.94); }
+  .dark { --glass-bg: rgba(22, 22, 25, 0.96); }
+}
+
 :root { --brand: #2C3529; --brand-accent: #C9A45C; }
 
 /* Le dice al navegador de qué color es la página, y no es un detalle cosmético: los
@@ -125,7 +258,9 @@
 }
 
 html { font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background-color: var(--color-offwhite); }
-body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+/* Fondo base de toda la app: --surface (degradado suave + grano). Fijo, para que
+   el glass de paneles y barra lateral tenga algo que difuminar al hacer scroll. */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; min-height: 100vh; background: var(--surface); background-attachment: fixed; color: var(--text); }
 
 /* paleta de marca — oscura y sobria (negro → slate), botones/píldoras/scrollbars */
 .bg-brand-grad { background-image: linear-gradient(135deg, #222923, #2C3529 60%, #3a4536); }

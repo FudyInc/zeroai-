@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useRef, useState } from 'react'
 import { cn, STAGES, ORDER } from '../lib/util'
 import { useIsDark } from '../lib/theme'
+import { Button as UIButton } from './ui/button'
+import { controlClass } from './ui/input'
 
-/* Superficie base. Estilo editorial premium dentro de la marca: hairline cálido,
-   sombra casi plana (la profundidad viene del borde + contraste, no de
-   drop-shadows), radio 16px. `interactive` agrega un lift sutil al hover. */
+/* Superficie base: `glass panel` del contrato (translúcida + blur + borde fino +
+   highlight, radio 18px, padding estándar). Toda clase que pase la página gana
+   (p-6, bg-amber-50/60, border-champagne…): `glass`/`panel` viven en
+   @layer components justo para eso. `interactive` agrega un lift sutil al hover. */
 export function Card({ className, interactive, ...p }) {
   return (
     <div
       className={cn(
-        'bg-white dark:bg-zinc-50 border border-champagne/50 dark:border-zinc-700/40 rounded-2xl shadow-[0_1px_2px_rgba(44,53,41,0.04)]',
-        interactive && 'transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-18px_rgba(44,53,41,0.20)] hover:border-champagne/70 dark:hover:border-zinc-600/60',
+        'glass panel text-zinc-900',
+        interactive && 'transition-[translate,box-shadow,border-color] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] motion-safe:hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[var(--glass-highlight),0_16px_34px_-20px_rgba(28,32,27,0.28)]',
         className,
       )}
       {...p}
@@ -18,25 +21,12 @@ export function Card({ className, interactive, ...p }) {
   )
 }
 
-/* Botones: forma píldora. Primario = slate de marca; el resto, neutros para
-   acciones secundarias. */
-export function Button({ className, variant = 'primary', ...p }) {
-  const variants = {
-    primary: 'bg-brand-surface text-white hover:bg-brand-ink shadow-sm',
-    accent: 'bg-brand-grad text-white shadow-sm hover:brightness-105',
-    soft: 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200',
-    ghost: 'text-zinc-600 hover:bg-zinc-100',
-  }
-  return (
-    <button
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-[background-color,color,box-shadow,filter,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep motion-safe:active:scale-[.97] disabled:opacity-50 disabled:pointer-events-none',
-        variants[variant], className,
-      )}
-      {...p}
-    />
-  )
-}
+/* Botones: forma píldora (la API de siempre). Por dentro es el Button de
+   components/ui/button (cva + Radix Slot), con las mismas variantes
+   primary/accent/soft/ghost — más outline/destructive/link y size/asChild. */
+export const Button = forwardRef(function Button({ shape = 'pill', size = 'auto', ...p }, ref) {
+  return <UIButton ref={ref} shape={shape} size={size} {...p} />
+})
 
 /* El color viene por prop (hex arbitrario, ej. por etapa) — no es un token
    Tailwind, así que no hereda .dark solo. El fondo es ese color a ~10% alpha
@@ -76,31 +66,21 @@ export function SectionTitle({ children, className }) {
   )
 }
 
-export function Input({ className, ...p }) {
-  return (
-    <input
-      className={cn(
-        'w-full border border-zinc-200 dark:border-zinc-700/50 bg-white dark:bg-zinc-50 rounded-xl px-3 py-2 text-sm outline-none transition',
-        'focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 dark:focus:border-gold/40 placeholder:text-zinc-400 dark:placeholder:text-zinc-600',
-        className,
-      )}
-      {...p}
-    />
-  )
-}
+export const Input = forwardRef(function Input({ className, ...p }, ref) {
+  return <input ref={ref} className={cn(controlClass, className)} {...p} />
+})
 
-export function Select({ className, ...p }) {
+/* <select> NATIVO (value/onChange): teclado, lector de pantalla y popup del sistema
+   gratis. El compuesto de Radix está en components/ui/select. */
+export const Select = forwardRef(function Select({ className, ...p }, ref) {
   return (
     <select
-      className={cn(
-        'select-chevron appearance-none cursor-pointer border border-zinc-200 dark:border-zinc-700/50 bg-white dark:bg-zinc-50 rounded-xl pl-3 pr-9 py-2 text-sm outline-none transition hover:border-zinc-300 dark:hover:border-zinc-600/60',
-        'focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 dark:focus:border-gold/40',
-        className,
-      )}
+      ref={ref}
+      className={cn(controlClass, 'select-chevron appearance-none cursor-pointer w-auto pl-3 pr-9', className)}
       {...p}
     />
   )
-}
+})
 
 /* Selector de etapa del CRM. Sigue siendo un <select> nativo a propósito: dentro
    de tablas y columnas con overflow un menú propio se recorta, y el nativo trae
@@ -115,7 +95,7 @@ export function StageSelect({ value, onChange, className, ...p }) {
       onChange={onChange}
       className={cn(
         'select-chevron appearance-none cursor-pointer rounded-full border pl-3 pr-8 py-1 text-xs font-semibold outline-none transition',
-        'focus-visible:ring-2 focus-visible:ring-champagne/60 hover:brightness-95 dark:hover:brightness-125',
+        'focus-ring hover:brightness-95 dark:hover:brightness-125',
         className,
       )}
       style={{ backgroundColor: color + (dark ? '26' : '14'), borderColor: color + (dark ? '55' : '40'), color }}
@@ -133,7 +113,7 @@ export function Spinner({ className }) {
 }
 
 export function Skeleton({ className }) {
-  return <div className={cn('animate-pulse rounded-xl bg-zinc-200/60', className)} />
+  return <div className={cn('animate-pulse rounded-control bg-zinc-900/[0.06] dark:bg-white/[0.06]', className)} />
 }
 
 /* Número que sube suavemente (easeOutCubic). */
@@ -196,7 +176,10 @@ export function DropdownSelect({ value, onChange, options, className, 'aria-labe
       <button
         onClick={() => setOpen(!open)}
         aria-label={label}
-        className="w-full text-xs border border-zinc-200 dark:border-zinc-700/50 bg-white dark:bg-zinc-50 rounded-lg px-2.5 py-1.5 text-zinc-700 dark:text-zinc-300 font-medium flex items-center justify-between gap-2 outline-none hover:border-zinc-300 dark:hover:border-zinc-600/50 focus:ring-2 focus:ring-champagne/40 transition"
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={cn(controlClass, 'text-xs px-2.5 py-1.5 text-zinc-700 font-medium flex items-center justify-between gap-2')}
       >
         <span className="truncate">{selected?.label || 'Seleccionar'}</span>
         <svg className={cn('w-4 h-4 shrink-0 transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -205,19 +188,22 @@ export function DropdownSelect({ value, onChange, options, className, 'aria-labe
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-zinc-50 border border-champagne/30 dark:border-zinc-700/40 rounded-lg shadow-lg z-10 overflow-hidden">
+        <div role="listbox" className="glass-strong absolute top-full left-0 right-0 mt-1 rounded-control p-1 z-10 overflow-hidden">
           {options.map((o) => (
             <button
               key={o.value}
+              type="button"
+              role="option"
+              aria-selected={value === o.value}
               onClick={() => {
                 onChange({ target: { value: o.value } })
                 setOpen(false)
               }}
               className={cn(
-                'block w-full text-left px-3 py-2 text-xs transition',
+                'focus-ring block w-full text-left rounded-[8px] px-3 py-2 text-xs transition-colors',
                 value === o.value
-                  ? 'bg-champagne/15 text-brand font-semibold'
-                  : 'hover:bg-zinc-100 dark:hover:bg-zinc-800/50 text-zinc-700 dark:text-zinc-300'
+                  ? 'bg-accent/15 text-brand font-semibold'
+                  : 'hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] text-zinc-700'
               )}
             >
               {o.label}
