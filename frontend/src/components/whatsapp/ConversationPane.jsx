@@ -58,6 +58,11 @@ function History({ messages, senderById, emptyReason }) {
   const [away, setAway] = useState(false)
 
   useLayoutEffect(() => {
+    // Ajustar antes del evento de scroll evita perder el seguimiento entre envíos consecutivos.
+    if (following.current) scroller.current.scrollTop = scroller.current.scrollHeight
+  }, [messages])
+
+  useLayoutEffect(() => {
     const viewport = scroller.current
     const stickToEnd = () => {
       if (following.current) viewport.scrollTop = viewport.scrollHeight
