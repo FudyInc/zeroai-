@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { ArrowUp } from 'lucide-react'
 
 export default function Composer({ value = '', onChange, onSend, disabledReason, sending = false }) {
@@ -23,6 +23,13 @@ export default function Composer({ value = '', onChange, onSend, disabledReason,
     observer.observe(field)
     return () => observer.disconnect()
   }, [value])
+
+  // El textarea se deshabilita mientras se envía y pierde el foco: devolverlo al terminar.
+  const wasSending = useRef(sending)
+  useEffect(() => {
+    if (wasSending.current && !sending && !disabled) input.current?.focus()
+    wasSending.current = sending
+  }, [sending, disabled])
 
   function submit(event) {
     event.preventDefault()

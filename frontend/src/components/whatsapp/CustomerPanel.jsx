@@ -12,6 +12,7 @@ function Section({ title, children }) {
 export default function CustomerPanel({ chat, lead, order, quote, notes, emptyReason }) {
   if (!chat && !lead) return <p className="p-4 text-sm text-[var(--text-muted)]">{emptyReason || 'Selecciona un chat para ver su ficha.'}</p>
   const fields = [
+    ['Nombre en el CRM', lead?.name],
     ['Empresa', lead?.company],
     ['Teléfono', lead?.phone && chatLabel({ name: lead.phone })],
     ['Correo', lead?.email],
@@ -23,7 +24,7 @@ export default function CustomerPanel({ chat, lead, order, quote, notes, emptyRe
   return <div className="px-4 text-sm [overflow-wrap:anywhere]">
     <div className="flex flex-col items-start gap-3 py-5">
       <div className="hairline rounded-full p-3 text-[var(--text-muted)]"><ContactRound size={24} strokeWidth={1.4} /></div>
-      <p className="text-lg font-bold leading-tight">{chatLabel({ ...chat, name: lead?.name || chat?.name })}</p>
+      <p className="text-lg font-bold leading-tight">{chatLabel(chat)}</p>
     </div>
     {fields.length > 0 && <Section title="Contacto">
       <dl className="space-y-2">{fields.map(([label, value]) => <div key={label}>

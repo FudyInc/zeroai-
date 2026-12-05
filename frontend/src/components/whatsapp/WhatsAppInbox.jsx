@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
@@ -15,17 +15,16 @@ import Composer from './Composer'
 const EMPTY = []
 const digits = value => String(value || '').replace(/\D/g, '')
 
-// Un lead del CRM corresponde a un chat solo si su teléfono coincide con el número
-// del chat (@c.us). Los @lid y los grupos no traen número: sin coincidencia, sin ficha
-// inventada.
+// Un lead del CRM corresponde a un chat solo si su teléfono, en dígitos, es EXACTAMENTE
+// el número del chat (@c.us, que siempre trae código de país). Nada de sufijos: un
+// teléfono corto coincidiría con números de otra gente. Los @lid y los grupos no traen
+// número, y si dos leads comparten el número no se elige uno: sin certeza, sin ficha.
 function leadForChat(leads, chatId) {
   if (!String(chatId || '').endsWith('@c.us')) return null
   const number = digits(chatId.split('@')[0])
-  if (number.length < 8) return null
-  return leads.find(lead => {
-    const phone = digits(lead?.phone)
-    return phone.length >= 8 && (phone.endsWith(number) || number.endsWith(phone))
-  }) || null
+  if (number.length < 9) return null
+  const matches = leads.filter(lead => digits(lead?.phone) === number)
+  return matches.length === 1 ? matches[0] : null
 }
 
 /* Bandeja de WhatsApp Web conectada a los datos reales: estado del puente y QR,
@@ -38,6 +37,8 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
   const qc = useQueryClient()
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState('')
+  const selectedRef = useRef('')
+  selectedRef.current = selected
   useEffect(() => { setSelected(''); setDraft('') }, [client])
   useEffect(() => { setDraft('') }, [selected])
   // "Abrir chat" desde el aviso global llega como location.state. Se consume una
@@ -60,17 +61,17 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
   })
   const messages = useQuery({ queryKey: ['whatsapp-web-messages', client, selected], queryFn: () => api.whatsappWebMessages(client, selected), enabled: ready && !!selected, refetchInterval: 5000, retry: false })
 
-  const refreshChat = () => {
-    qc.invalidateQueries({ queryKey: ['whatsapp-web-messages', client, selected] })
+  const refreshChat = (chatId = selected) => {
+    qc.invalidateQueries({ queryKey: ['whatsapp-web-messages', client, chatId] })
     qc.invalidateQueries({ queryKey: ['whatsapp-web-chats', client] })
   }
   const send = useMutation({
-    mutationFn: text => api.whatsappWebReply(client, selected, text),
-    onSuccess: data => {
-      setDraft('')
+    mutationFn: ({ chatId, text }) => api.whatsappWebReply(client, chatId, text),
+    onSuccess: (data, { chatId }) => {
+      if (selectedRef.current === chatId) setDraft('')
       // Sin confirmación de WhatsApp el mensaje pudo salir: avisar, no reintentar.
       if (data?.confirmed === false) toast.warning(data.warning || 'WhatsApp no confirmó el envío. Revisa el chat antes de reenviar.')
-      refreshChat()
+      refreshChat(chatId)
     },
     onError: error => toast.error('No se pudo enviar: ' + error.message),
   })
@@ -90,6 +91,8 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
   const listed = allChats.find(chat => chat.id === selected)
   const current = selected ? { ...(listed || { id: selected }), ...(messages.data?.chat || {}) } : null
   const activeHandoff = messages.data ? messages.data.handoff : listed?.handoff
+  // Sin mensajes cargados y sin el chat en la lista no se sabe si está en pausa.
+  const handoffUnknown = !!selected && !messages.data && !listed
   const order = useMemo(() => openAttentionCases(attentionItems).find(item => item.chat_id === selected) || null, [attentionItems, selected])
   const lead = useMemo(() => leadForChat(leads, selected), [leads, selected])
   const unread = allChats.filter(chat => chat.unreadCount > 0).length
@@ -130,12 +133,12 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
               attentionItems={attentionItems} responseMode={responseMode} emptyReason={listEmpty} />}
             conversation={
               <ConversationPane chat={current} messages={messages.data?.messages || EMPTY} handoff={activeHandoff}
-                responseMode={responseMode} attention={Boolean(order)} emptyReason={conversationEmpty}
+                responseMode={handoffUnknown ? undefined : responseMode} attention={Boolean(order)} emptyReason={conversationEmpty}
                 onTake={() => handoff.mutate(true)} onRelease={() => handoff.mutate(false)}
-                actionDisabledReason={handoff.isPending ? 'Cambiando la atención…' : ''}>
+                actionDisabledReason={handoff.isPending ? 'Cambiando la atención…' : handoffUnknown ? 'Estado de atención sin confirmar: espera a que cargue la conversación.' : ''}>
                 <Composer value={draft} onChange={setDraft} sending={send.isPending}
                   disabledReason={messages.isError ? 'No se puede responder mientras la conversación no carga.' : ''}
-                  onSend={text => send.mutate(text)} />
+                  onSend={text => send.mutate({ chatId: selected, text })} />
               </ConversationPane>
             }
             customer={<CustomerPanel chat={current} lead={lead} order={order}
