@@ -3,7 +3,7 @@ import { STAGES } from '../../lib/util'
 import { chatLabel } from './presentation'
 
 function Section({ title, children }) {
-  return <section className="hairline border-t py-4">
+  return <section className="border-t border-(--glass-border) py-4">
     <h3 className="mb-2 text-sm font-bold">{title}</h3>
     {children}
   </section>
@@ -22,7 +22,7 @@ export default function CustomerPanel({ chat, lead, order, quote, notes, emptyRe
 
   return <div className="px-4 text-sm [overflow-wrap:anywhere]">
     <div className="flex flex-col items-start gap-3 py-5">
-      <div className="hairline rounded-full border p-3 text-[var(--text-muted)]"><ContactRound size={24} strokeWidth={1.4} /></div>
+      <div className="hairline rounded-full p-3 text-[var(--text-muted)]"><ContactRound size={24} strokeWidth={1.4} /></div>
       <p className="text-lg font-bold leading-tight">{chatLabel({ ...chat, name: lead?.name || chat?.name })}</p>
     </div>
     {fields.length > 0 && <Section title="Contacto">

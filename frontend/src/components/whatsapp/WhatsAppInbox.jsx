@@ -124,7 +124,7 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
       )}
 
       {ready && (
-        <div className="flex h-[min(78vh,760px)] min-h-[520px]">
+        <div id="wa-bandeja-panel" className="flex h-[calc(100dvh-6.5rem)] min-h-[520px] max-h-[880px] scroll-mt-[5.5rem]">
           <WhatsAppShell
             inbox={<ChatList chats={allChats} selectedId={selected} onSelect={setSelected}
               attentionItems={attentionItems} responseMode={responseMode} emptyReason={listEmpty} />}
