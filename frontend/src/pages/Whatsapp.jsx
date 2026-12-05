@@ -16,7 +16,7 @@ import KnowledgeHistory from '../components/KnowledgeHistory'
 import CasesLab from '../components/CasesLab'
 import PricingCard from '../components/PricingCard'
 import ConversationThread from '../components/ConversationThread'
-import WhatsAppWebInbox from '../components/WhatsAppWebInbox'
+import WhatsAppInbox from '../components/whatsapp/WhatsAppInbox'
 import { showsAttentionQueue } from '../lib/whatsapp-attention'
 import AttentionCard from '../components/AttentionCard'
 import { rise, fade, surface } from '../lib/motion'
@@ -140,8 +140,8 @@ export default function Whatsapp() {
         <section id="wa-bandeja" className="wa-section">
           <div className="wa-section-heading"><div><span className="wa-section-kicker">01 / Conversaciones</span><h2>Bandeja de entrada</h2><p>Lee los mensajes y toma los chats que necesitan atención humana.</p></div></div>
           <motion.div variants={surface}>
-            <WhatsAppWebInbox client={client} expectedNumber={readinessQ.data?.number}
-              responseMode={readinessQ.data?.response_mode} />
+            <WhatsAppInbox client={client} expectedNumber={readinessQ.data?.number}
+              responseMode={readinessQ.data?.response_mode} leads={leadsQ.data?.leads} />
           </motion.div>
         </section>
       )}

@@ -35,7 +35,7 @@ export default function Composer({ value = '', onChange, onSend, disabledReason,
         <textarea ref={input} rows={1} maxLength={4096} value={value}
           aria-label="Respuesta del equipo" aria-describedby={hintId}
           disabled={disabled} placeholder="Escribe una respuesta…"
-          className="focus-ring block max-h-36 min-h-9 w-full resize-none rounded-[var(--radius-control)] bg-transparent px-2 py-1.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]"
+          className="focus-ring focus-visible:outline-offset-[-2px] block max-h-36 min-h-9 w-full resize-none rounded-[var(--radius-control)] bg-transparent px-2 py-1.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]"
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {

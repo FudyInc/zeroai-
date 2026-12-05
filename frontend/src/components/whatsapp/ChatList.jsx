@@ -118,7 +118,7 @@ export default function ChatList({ chats = EMPTY, selectedId, onSelect, attentio
         onKeyDown={navigate} onFocus={event => {
           if (rows.length && event.currentTarget.matches(':focus-visible')) virtual.scrollToIndex(activeIndex, { align: 'auto' })
         }}
-        className="group/list focus-ring min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        className="group/list focus-ring focus-visible:outline-offset-[-2px] min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="relative w-full" style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map(({ key, index, start }) => {
             const { chat, name, state } = rows[index]

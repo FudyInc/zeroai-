@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { PanelRightClose, PanelRightOpen } from 'lucide-react'
-import './_tokens-provisorios.css'
 
 export default function WhatsAppShell({ inbox, conversation, customer, defaultCustomerOpen = true }) {
   const [open, setOpen] = useState(defaultCustomerOpen)
@@ -10,7 +9,7 @@ export default function WhatsAppShell({ inbox, conversation, customer, defaultCu
   const ToggleIcon = open ? PanelRightClose : PanelRightOpen
 
   return (
-    <div data-whatsapp className="grid h-full min-h-0 flex-1 gap-2 overflow-hidden text-[var(--text)] [background:var(--surface)]"
+    <div data-whatsapp className="grid h-full min-h-0 flex-1 gap-2 overflow-hidden text-[var(--text)]"
       style={{ gridTemplateColumns: 'clamp(17rem, 24%, 24rem) minmax(0, 1fr)' + (customer ? open ? ' clamp(14rem, 21%, 21rem)' : ' 2.75rem' : '') }}>
       <div className="min-h-0 min-w-0">{inbox}</div>
       <div className="min-h-0 min-w-0">{conversation}</div>

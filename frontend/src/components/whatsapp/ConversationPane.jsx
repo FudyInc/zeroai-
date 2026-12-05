@@ -84,7 +84,7 @@ function History({ messages, senderById, emptyReason }) {
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scroller} tabIndex={0} role="region" aria-label="Historial de mensajes"
-        className="focus-ring h-full overflow-auto overscroll-contain px-4 xl:px-6"
+        className="focus-ring focus-visible:outline-offset-[-2px] h-full overflow-auto overscroll-contain px-4 xl:px-6"
         onScroll={(event) => {
           const viewport = event.currentTarget
           following.current = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < 44
