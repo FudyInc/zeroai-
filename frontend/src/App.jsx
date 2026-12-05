@@ -284,7 +284,7 @@ export default function App() {
           onOpenLead={setLeadKey}
           scoped={scoped}
         />
-        <Toaster richColors position="top-right" toastOptions={{ style: { borderRadius: '12px' } }} />
+        <Toaster richColors position="top-right" offset={{ top: 84, right: 24 }} toastOptions={{ style: { borderRadius: '12px' } }} />
         <WhatsAppAttentionWatcher client={client} enabled={canSeePage('/whatsapp', role, authEnabled)}
           onOpen={(chatId, forClient) => nav('/whatsapp', { state: chatId ? { waChat: chatId, client: forClient } : undefined })} />
       </div>
