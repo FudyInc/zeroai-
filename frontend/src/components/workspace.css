@@ -15,6 +15,13 @@
   box-shadow: 0 18px 45px -33px rgba(20, 41, 28, .9);
   color: #fff;
 }
+.dark .workspace-hero {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
+    var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
 .workspace-hero-single { grid-template-columns: 1fr; }
 .workspace-hero::before {
   content: '';
@@ -57,7 +64,7 @@
   backdrop-filter: blur(5px);
 }
 .workspace-hero-aside > span { display: block; color: #e4e9e1; font-size: 11px; font-weight: 600; }
-.workspace-hero-aside strong { display: block; margin-top: 7px; font-family: var(--font-display); font-size: clamp(24px, 2.6vw, 36px); line-height: 1.1; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.workspace-hero-aside strong { display: block; margin-top: 7px; font-family: var(--font-display); font-size: clamp(24px, 2.6vw, 36px); line-height: 1.1; letter-spacing: -.035em; overflow-wrap: break-word; hyphens: auto; } /* "En preparación" se parte con guion, no a media sílaba */
 .workspace-hero-aside small { display: block; margin-top: 11px; color: #becbc1; font-size: 10px; line-height: 1.4; }
 
 .workspace-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 2px; }

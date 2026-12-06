@@ -89,15 +89,17 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
         animate={{ width: open ? 240 : 76 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
         className={cn(
-          'h-screen shrink-0 z-50 bg-white dark:bg-zinc-50 border-r border-zinc-200 flex flex-col overflow-hidden',
+          /* Glass del contrato, pegado al borde: solo la línea derecha; el fondo --surface
+             se difumina detrás. */
+          'glass h-screen shrink-0 z-50 rounded-none border-0 border-r flex flex-col overflow-hidden',
           'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:transition-transform max-md:duration-300',
           mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
           'md:sticky md:top-0 md:translate-x-0',
         )}
       >
-        <div className="h-[68px] flex items-center gap-3 px-[20px] border-b border-zinc-100 shrink-0">
+        <div className="h-[68px] flex items-center gap-3 px-[20px] border-b border-zinc-900/[0.06] dark:border-white/[0.06] shrink-0">
           <Link to={homePath(role)} onClick={onClose} title={isScoped(role) ? 'Ir al Pipeline' : 'Ir al Dashboard'}
-            className="flex items-center gap-3 flex-1 min-w-0 rounded-lg transition-opacity hover:opacity-70">
+            className="focus-ring flex items-center gap-3 flex-1 min-w-0 rounded-control transition-opacity hover:opacity-70">
             <Mark />
             <motion.div animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.2 }} className="leading-tight whitespace-nowrap">
               <div className="font-display font-extrabold text-[17px] tracking-tight text-brand">
@@ -107,7 +109,7 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
             </motion.div>
           </Link>
           {mobileOpen && (
-            <button onClick={onClose} aria-label="Cerrar menú" className="md:hidden p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100">
+            <button onClick={onClose} aria-label="Cerrar menú" className="focus-ring md:hidden p-1.5 rounded-control text-zinc-500 hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06]">
               <X size={18} />
             </button>
           )}
@@ -133,8 +135,12 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
                 return (
                 <NavLink key={path} to={to} end={end} title={text} onClick={onClose}
                   className={({ isActive }) => cn(
-                    'flex items-center gap-3 px-3 py-1.5 rounded-xl text-sm transition-colors',
-                    isActive ? 'bg-zinc-100 text-zinc-900 font-semibold' : 'text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800',
+                    // Activo: superficie más opaca + una raya fina de acento a la izquierda.
+                    // Un solo acento, sin pastillas de color por ítem.
+                    'focus-ring relative flex items-center gap-3 px-3 py-1.5 rounded-control text-sm transition-colors duration-150',
+                    isActive
+                      ? "bg-white/80 dark:bg-white/[0.07] text-zinc-900 font-semibold shadow-[inset_0_0_0_1px_var(--glass-border)] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:rounded-full before:bg-accent before:content-['']"
+                      : 'text-zinc-500 hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] hover:text-zinc-800',
                   )}>
                   {/* Cerrado, el menú mide 76 px y el número no cabe junto al ícono: quedaba
                       cortado en el borde. Ahí basta un punto; el número va con el menú abierto. */}
@@ -154,14 +160,14 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
           ))}
         </nav>
 
-        <div className="p-3 border-t border-zinc-100 space-y-1 shrink-0">
+        <div className="p-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] space-y-1 shrink-0">
           {username && (() => {
             const roleLabel = ROLE_LABELS[role] || role
             const displayName = fullName || username
             const subLine = fullName ? [roleLabel, username].filter(Boolean).join(' · ') : roleLabel
             return (
               <div className="flex items-center gap-3 px-3 py-2" title={fullName ? `${fullName} · ${username}` : username}>
-                <div className="w-9 h-9 rounded-full bg-champagne/40 text-gold-deep grid place-items-center shrink-0">
+                <div className="w-9 h-9 rounded-full bg-accent/20 text-gold-deep grid place-items-center shrink-0">
                   <User size={16} />
                 </div>
                 {reveal(
@@ -174,7 +180,7 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
             )
           })()}
           <button onClick={() => api.logout()} title="Cerrar sesión"
-            className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800 transition-colors w-full">
+            className="focus-ring flex items-center gap-3 px-3 py-2 rounded-control text-sm text-zinc-500 hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] hover:text-zinc-800 transition-colors w-full">
             <LogOut size={18} className="shrink-0" />
             {reveal('Cerrar sesión')}
           </button>

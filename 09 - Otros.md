@@ -23,7 +23,7 @@ Módulos, integraciones y decisiones que no encajan en las notas principales. Fu
 | `zero/sales.py` | Lógica de venta / pitch (apoya a PITCHWRITER). |
 | `zero/board.py` · `zero/export.py` | Presentación: Kanban y CSV. Solo dibujan/exportan. |
 | `api.py` | Backend web **FastAPI** del dashboard (endpoints de CRM, config, agentes, campañas, etc.). |
-| `frontend/` | Dashboard **React/Vite** (tailwind, react-query, framer-motion). |
+| `frontend/` | Dashboard **React/Vite** (tailwind, react-query, framer-motion). Primitivas de UI en `components/ui/` (shadcn sobre **Radix**, variantes con `class-variance-authority`) y la bandeja de WhatsApp en `components/whatsapp/` (lista virtualizada con `@tanstack/react-virtual`). |
 | `demo.py` | Recorrido animado del pipeline en terminal. |
 
 ## Selección de cerebro con fallback (`_agents_best` en `api.py`)
@@ -38,6 +38,8 @@ El dashboard elige: **Anthropic** (si hay `ANTHROPIC_API_KEY`) → **local** (si
 - **Disciplina de alcance** — cada feature es un pasivo; adueñarse del núcleo antes de expandir. Equipo de 1.
 - **Costo cero** — posponer toda integración de pago; perfeccionar lo gratis primero. Ver [[06 - Roadmap]].
 - **Hosting local** (2026-06-10) — corre en esta máquina (backend :8800 + dashboard :5173) por la fricción de Render free (disco efímero que borraba keys). El `.env` local persiste; Supabase mantiene los datos en la nube.
+- **Rediseño glass del dashboard** (2026-12-04, PR #67) — estructura sobria/editorial con una capa *glass* encima. Los tokens viven en `frontend/src/index.css` y son el único lugar donde se cambian: variables `--glass-*`, `--surface`, `--text`, `--accent`, `--ring`, y cinco clases (`glass`, `glass-strong`, `panel`, `hairline` = borde de 1 px en los 4 lados, `focus-ring`). En oscuro, las cabeceras de página (`WorkspaceHero`, cabecera de WhatsApp) son glass con tinte dorado; en claro conservan el panel oscuro de marca. WhatsApp quedó en 3 columnas (bandeja · conversación · ficha) en `components/whatsapp/WhatsAppInbox.jsx`; la ficha solo muestra un lead del CRM si su teléfono es exactamente el número del chat. La vista `preview.html` de esa carpeta es solo de desarrollo y no entra al build.
+- **Actualizar el dashboard en producción** — un merge en GitHub no cambia :5173: hay que hacer `git pull` en `/home/diego/zeroai`, `npm install` en `frontend/` si cambiaron dependencias y `systemctl --user restart zero-dashboard`.
 - **Todo arranca solo** (2026-08-21) — `zero-backend` y `zero-tunnel` son unidades de sistema (`deploy/install.sh`, con sudo); `zero-dashboard` es unidad **de usuario** (`deploy/install-dashboard.sh`, sin sudo) porque necesita el node de nvm del home. Lo que lo levanta en el boot es `loginctl enable-linger diego`. `./start.sh` ya no levanta nada: solo reporta estado.
 
 ## TODOs / discrepancias detectadas
