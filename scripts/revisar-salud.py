@@ -36,14 +36,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from zero._env import load_env      # noqa: E402
 from zero.alerts import notify_owner  # noqa: E402
-from zero.config import (LLM_SALDO_AVISO_USD, SALUD_DASHBOARD_USUARIO,  # noqa: E402
+from zero.salud_clientes import (NO_URGENTE, PREFIJO_CLIENTE, aviso_cliente,  # noqa: E402
+                                  problema_puente, revisar_clientes)
+from zero.config import (DEFAULT_INBOUND_CLIENT_ID, LLM_SALDO_AVISO_USD, SALUD_DASHBOARD_USUARIO,  # noqa: E402
                          SALUD_REPETIR_MISMO_AVISO_HORAS, SALUD_SERVICIOS_SISTEMA)
 
 load_env()
-
-# Marca lo que espera a una persona pero no es una caída: se informa en consola
-# y en el dashboard (Atención), nunca por correo ni WhatsApp.
-NO_URGENTE = "[no urgente] "
 
 TUNEL = (os.environ.get("WHATSAPP_WEBHOOK_URL") or "https://handpick-monogamy-spiny.ngrok-free.dev/api/webhooks/whatsapp").strip()
 
@@ -296,16 +294,20 @@ def _estado_retenido() -> list:
             "correr scripts/reconciliar_estado.py"]
 
 
-def _saldo_claude() -> list:
+def _leer_memoria():
+    from zero.store import make_memory
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return make_memory(os.path.join(raiz, os.environ.get("STATE_PATH", "state.json")))
+
+
+def _saldo_claude(memory=None) -> list:
     """Avisa antes de quedarse sin saldo. Sin saldo anotado a mano no hay nada que decir:
     no se inventa un saldo. Texto estable para que el antirrebote lo repita por ventana."""
     try:
         from zero.pooledge_credit import CLIENT, FIELD, credit_status
-        from zero.store import make_memory
-        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        ruta = os.environ.get("STATE_PATH", "state.json")
-        ruta = ruta if os.path.isabs(ruta) else os.path.join(raiz, ruta)   # no depende del cwd
-        registro = make_memory(ruta).clients.get(CLIENT, {}).get(FIELD)
+        if memory is None:
+            memory = _leer_memoria()
+        registro = memory.clients.get(CLIENT, {}).get(FIELD)
         if not registro:
             return []
         estado = credit_status(registro)
@@ -344,14 +346,32 @@ def revisar() -> list:
             fallas.append("la nube de WhatsApp (Groq) no responde: key o red")
     elif not _ollama_responde():
         fallas.append("el motor local no contesta (WhatsApp caería a la API paga)")
+    try:
+        memory = _leer_memoria()
+    except Exception:
+        memory = None
+        fallas.append("no se pudo leer el estado para revisar los agentes y el saldo de Anthropic")
+
     if os.environ.get("WHATSAPP_PROVIDER", "meta").lower() == "web":
+        from zero.whatsapp_web import bridge_request, inbox_stats
+        cliente_registrado = memory is not None and DEFAULT_INBOUND_CLIENT_ID in memory.clients
         try:
-            from zero.whatsapp_web import bridge_request, inbox_stats
             bridge = bridge_request("/status")
-            if bridge.get("state") != "ready":
-                fallas.append(f"puente WhatsApp Web sin conexión ({bridge.get('state') or '?'})")
+            problema = problema_puente(bridge)
+            if problema:
+                if cliente_registrado:
+                    fallas.append(aviso_cliente(memory, DEFAULT_INBOUND_CLIENT_ID, problema))
+                elif bridge.get("qr") or bridge.get("state") == "scan_qr":
+                    fallas.append(problema)
+                else:
+                    fallas.append(f"puente WhatsApp Web sin conexión ({bridge.get('state') or '?'})")
             if bridge.get("pendingInbound", 0):
                 fallas.append(f"puente WhatsApp Web: {bridge['pendingInbound']} mensajes aún no aceptados por el backend")
+        except Exception:
+            problema = "no se pudo verificar el puente WhatsApp Web"
+            fallas.append(aviso_cliente(memory, DEFAULT_INBOUND_CLIENT_ID, problema)
+                          if cliente_registrado else problema)
+        try:
             stats = inbox_stats()
             counts = stats["counts"]
             if counts.get("needs_review", 0):
@@ -365,7 +385,9 @@ def revisar() -> list:
     fallas.extend(_corrio_en_mock())
     # Siempre, no solo con Claude como motor general: el agente de PoolEdge usa
     # Opus directo (LOSETASCHILE_AGENT) sea cual sea WHATSAPP_ENGINE.
-    fallas.extend(_saldo_claude())
+    if memory is not None:
+        fallas.extend(_saldo_claude(memory))
+        fallas.extend(revisar_clientes(memory))
     if not claude:
         # probar-agente.py prueba el modelo local; con Claude como motor no aplica y,
         # con Ollama apagado, nunca completa: avisaría todos los días por nada.
@@ -423,7 +445,10 @@ def main() -> int:
 
     texto = "ZERO tiene problemas:\n· " + "\n· ".join(urgentes)
     print(texto)
-    _latido(True, texto)          # segundo canal: llega aunque WhatsApp sea lo caído
+    # Healthchecks recibe el estado de falla. Los nombres de negocios van solo a Diego.
+    publicas = [f for f in urgentes if not f.startswith(PREFIJO_CLIENTE)]
+    resumen = "ZERO tiene problemas" + "".join("\n· " + f for f in publicas)
+    _latido(True, resumen)          # segundo canal: llega aunque WhatsApp sea lo caído
     # Una ventana por cada conjunto de problemas: el mismo se repite cada
     # SALUD_REPETIR_MISMO_AVISO_HORAS; uno distinto sale de inmediato.
     firma = hashlib.sha1("\n".join(sorted(urgentes)).encode()).hexdigest()[:10]
