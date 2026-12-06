@@ -50,21 +50,7 @@ export default function Config() {
       </motion.div>
 
       <motion.div variants={surface}>
-          <IntegrationCard title="Acceso (login de agencia)" ok={cfg?.auth} hint="protege el dashboard con una contraseña · vacío = abierto (solo local)">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Input type="password" placeholder="Nueva contraseña" value={vals.pw || ''} onChange={(e) => set('pw', e.target.value)} />
-            <Button onClick={() => vals.pw && save({ auth_password: vals.pw }, ['pw'])}>{cfg?.auth ? 'Cambiar' : 'Activar login'}</Button>
-          </div>
-        </IntegrationCard>
-      </motion.div>
-
-      <motion.div variants={surface}>
-          <IntegrationCard title="ElevenLabs (voz)" ok={cfg?.elevenlabs} hint="se guarda en .env (local)">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Input type="password" placeholder="sk_..." value={vals.el || ''} onChange={(e) => set('el', e.target.value)} />
-            <Button onClick={() => vals.el && save({ elevenlabs_api_key: vals.el }, ['el'])}>Guardar</Button>
-          </div>
-        </IntegrationCard>
+        <LlavesConfigurables />
       </motion.div>
 
       <motion.div variants={surface}>
@@ -75,20 +61,11 @@ export default function Config() {
           <IntegrationCard title="Supabase (datos en la nube · equipo)" ok={cfg?.supabase} hint="al conectarlo, el CRM pasa de archivos locales a Postgres compartido">
           <div className="space-y-2">
             <Input placeholder="Project URL (https://xxxx.supabase.co)" value={vals.su || ''} onChange={(e) => set('su', e.target.value)} />
-            <Input type="password" placeholder="service_role key" value={vals.sk || ''} onChange={(e) => set('sk', e.target.value)} />
+            <Input type="password" autoComplete="off" aria-label="Llave de servicio de Supabase" placeholder="service_role key" value={vals.sk || ''} onChange={(e) => set('sk', e.target.value)} />
             <Button onClick={() => save({
               ...(vals.su && { supabase_url: vals.su }),
               ...(vals.sk && { supabase_key: vals.sk }),
             }, ['su', 'sk'])}>Conectar Supabase</Button>
-          </div>
-        </IntegrationCard>
-      </motion.div>
-
-      <motion.div variants={surface}>
-        <IntegrationCard title="Anthropic · Claude (opcional)" ok={cfg?.anthropic} hint="para correr el motor con Claude">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Input type="password" placeholder="sk-ant-..." value={vals.an || ''} onChange={(e) => set('an', e.target.value)} />
-            <Button onClick={() => vals.an && save({ anthropic_api_key: vals.an }, ['an'])}>Guardar</Button>
           </div>
         </IntegrationCard>
       </motion.div>
@@ -129,6 +106,68 @@ export default function Config() {
       </div>}
       </section>
     </motion.div>
+  )
+}
+
+function LlavesConfigurables() {
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['config', 'llaves'], queryFn: api.configLlaves,
+  })
+  return (
+    <Card className="p-6 space-y-4">
+      <SectionTitle>Llaves y conexiones</SectionTitle>
+      {isLoading && <Skeleton className="h-20 w-full" />}
+      {error && <div role="alert" className="space-y-2">
+        <p className="text-sm text-rose-600">{error.message}</p>
+        <Button variant="soft" onClick={() => refetch()}>Reintentar</Button>
+      </div>}
+      {data?.map((llave) => <FilaLlave key={llave.nombre} llave={llave} />)}
+    </Card>
+  )
+}
+
+function FilaLlave({ llave: { nombre, etiqueta, ayuda, configurada, final } }) {
+  const qc = useQueryClient()
+  const [valor, setValor] = useState('')
+  const [accion, setAccion] = useState('')
+  const guardar = async (evento) => {
+    evento.preventDefault()
+    if (accion || !valor.trim()) return
+    setAccion('guardar')
+    try {
+      const res = await api.guardarLlave(nombre, valor)
+      setValor('')
+      qc.invalidateQueries({ queryKey: ['config'] })
+      if (res.aviso) toast.warning(res.aviso)
+      if (res.backed_up) toast.success(`${etiqueta} guardada y respaldada`)
+      else toast.warning(`${etiqueta} guardada localmente. Falta el respaldo en la nube.`)
+    } catch (error) { toast.error(error.message) }
+    finally { setAccion('') }
+  }
+  const probar = async () => {
+    setAccion('probar')
+    try {
+      const { ok, motivo } = await api.probarLlave(nombre)
+      toast[ok ? 'success' : 'error'](motivo)
+    } catch (error) { toast.error(error.message) }
+    finally { setAccion('') }
+  }
+  return (
+    <form onSubmit={guardar} className="space-y-2 border-t border-zinc-200 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor={nombre} className="text-sm font-semibold">{etiqueta}</label>
+        <Badge>{configurada ? (final ? `✓ ···${final}` : '✓ Configurada') : 'Sin configurar'}</Badge>
+      </div>
+      <p id={`${nombre}-ayuda`} className="text-xs text-zinc-500">{ayuda}</p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input id={nombre} aria-describedby={`${nombre}-ayuda`} type="password" autoComplete="off"
+          value={valor} onChange={(e) => setValor(e.target.value)} disabled={!!accion} />
+        <Button type="submit" disabled={!!accion || !valor.trim()}>{accion === 'guardar' ? 'Guardando…' : 'Guardar'}</Button>
+        <Button type="button" variant="soft" onClick={probar} disabled={!!accion || !configurada || !!valor}>
+          {accion === 'probar' ? 'Probando…' : 'Probar'}
+        </Button>
+      </div>
+    </form>
   )
 }
 

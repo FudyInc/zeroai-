@@ -3739,6 +3739,143 @@ def _stop_functions_scheduler():
 
 
 # --- config (secrets stored in .env, set once from the dashboard) -------------
+from fastapi import APIRouter
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from pydantic import SecretStr
+from urllib import error as urlerror, request as urlrequest
+from zero.config import LLAVES_CONFIGURABLES
+
+
+class _RutaConfigSensible(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def protegido(request: Request):
+            if self.path.startswith("/api/config/llaves"):
+                identidad = getattr(request.state, "auth", None)
+                if not identidad or identidad.get("role") != "admin":
+                    raise HTTPException(403, "Se requiere una sesión de administrador.")
+            try:
+                response = await handler(request)
+                response.headers["Cache-Control"] = "no-store"
+                return response
+            except RequestValidationError:
+                # El 422 por defecto de Pydantic puede incluir el cuerpo con el secreto.
+                raise HTTPException(422, "Revisa los campos de la solicitud.") from None
+
+        return protegido
+
+
+_config_sensible = APIRouter(prefix="/api/config", route_class=_RutaConfigSensible)
+_config_lock = threading.Lock()
+
+
+class NombreLlave(BaseModel):
+    nombre: str
+
+
+class GuardarLlave(NombreLlave):
+    valor: SecretStr
+
+
+def _ficha_llave(nombre: str):
+    if nombre not in LLAVES_CONFIGURABLES:
+        raise HTTPException(422, "Nombre de llave desconocido.")
+    return LLAVES_CONFIGURABLES[nombre]
+
+
+@_config_sensible.get("/llaves")
+def listar_llaves():
+    filas = []
+    for nombre, ficha in LLAVES_CONFIGURABLES.items():
+        valor = os.environ.get(nombre, "")
+        filas.append({"nombre": nombre, "etiqueta": ficha["etiqueta"], "ayuda": ficha["ayuda"],
+                      "configurada": bool(valor), "final": valor[-4:] if len(valor) > 4 else None})
+    return filas
+
+
+def _persistir_config(campos):
+    # Supabase necesita tanto la URL como la llave en el entorno antes del respaldo.
+    # Serializar también evita perder cambios simultáneos en .env y en la fila de la nube.
+    for nombre, valor in campos.items():
+        try:
+            set_env(nombre, valor)
+        except Exception:
+            raise HTTPException(500, "No se pudo guardar la configuración local.") from None
+    respaldado = bool(campos)
+    for nombre, valor in campos.items():
+        try:
+            respaldado &= save_secret(nombre, valor)
+        except Exception:
+            respaldado = False
+    return bool(respaldado)
+
+
+@_config_sensible.post("/llaves")
+def guardar_llave(body: GuardarLlave):
+    ficha = _ficha_llave(body.nombre)
+    valor = body.valor.get_secret_value()
+    valor = valor.replace("\x1b[200~", "").replace("\x1b[201~", "")
+    valor = "".join(valor.splitlines()).strip().strip("\"'“”‘’").strip()
+    if not valor or not valor.isprintable():
+        raise HTTPException(422, "Pega un valor válido en el campo.")
+    prefijo = ficha.get("prefijo")
+    if prefijo and (not valor.startswith(prefijo) or len(valor) == len(prefijo)):
+        raise HTTPException(422, f"La llave debe comenzar con {prefijo} y contener el valor completo.")
+    with _config_lock:
+        resultado = {"ok": True, "backed_up": _persistir_config({body.nombre: valor})}
+        try:
+            memoria = make_memory(STATE_PATH)
+            memoria.log("llave_actualizada", nombre=body.nombre)
+            memoria.save()
+        except Exception:
+            resultado["aviso"] = "Llave guardada. No se pudo registrar la actualización."
+    return resultado
+
+
+@_config_sensible.post("/llaves/probar")
+def probar_llave(body: NombreLlave):
+    nombre = body.nombre
+    url = _ficha_llave(nombre).get("prueba")
+    valor = os.environ.get(nombre)
+    if not valor:
+        return {"ok": False, "motivo": "Primero guarda la llave."}
+    if not url:
+        return {"ok": False, "motivo": "Esta credencial no tiene una prueba automática."}
+
+    req = urlrequest.Request(url)
+    header, credencial = "Authorization", f"Bearer {valor}"
+    if nombre == "LINEAR_API_KEY":
+        req.data = b'{"query":"query { viewer { id } }"}'
+        req.add_header("Content-Type", "application/json")
+        credencial = valor
+    elif nombre == "ANTHROPIC_API_KEY":
+        req.add_header("anthropic-version", "2023-06-01")
+        header, credencial = "x-api-key", valor
+    elif nombre == "ELEVENLABS_API_KEY":
+        header, credencial = "xi-api-key", valor
+    req.add_unredirected_header(header, credencial)
+    try:
+        with urlrequest.urlopen(req, timeout=5) as respuesta:
+            datos = json.load(respuesta)
+        if nombre == "LINEAR_API_KEY":
+            ok = not datos.get("errors") and bool(datos.get("data", {}).get("viewer", {}).get("id"))
+        elif nombre == "OPENROUTER_API_KEY":
+            ok = isinstance(datos.get("data"), dict)
+        elif nombre == "ELEVENLABS_API_KEY":
+            ok = bool(datos.get("user_id"))
+        else:
+            ok = isinstance(datos.get("data"), list)
+        return {"ok": ok, "motivo": "Conexión comprobada." if ok else "Respuesta inesperada del proveedor."}
+    except urlerror.HTTPError as exc:
+        exc.close()
+        return {"ok": False, "motivo": f"El proveedor respondió HTTP {exc.code}."}
+    except Exception:
+        # El cuerpo y el detalle de una excepción del proveedor pueden repetir la llave.
+        return {"ok": False, "motivo": "No se pudo verificar la conexión con el proveedor."}
+
+
 @app.get("/api/config")
 def get_config():
     """Report which keys are configured — never returns the secret itself."""
@@ -3820,7 +3957,7 @@ class ConfigBody(BaseModel):
     outbox_live: Optional[bool] = None
 
 
-@app.post("/api/config")
+@_config_sensible.post("")
 def set_config(body: ConfigBody):
     business_fields = (
         body.vapi_api_key, body.vapi_assistant_id, body.vapi_phone_number_id,
@@ -3831,54 +3968,23 @@ def set_config(body: ConfigBody):
     if any(value is not None for value in business_fields):
         raise HTTPException(status_code=400, detail=(
             "Selecciona un negocio y configura sus credenciales en Integraciones del negocio."))
-    saved = []
-    fields = {
-        "ELEVENLABS_API_KEY": body.elevenlabs_api_key,
-        "ANTHROPIC_API_KEY": body.anthropic_api_key,
-        "LOCAL_MODEL": body.local_model,
-        "LOCAL_MODEL_URL": body.local_model_url,
-        "DISCOVER": body.discover,
-        "VAPI_API_KEY": body.vapi_api_key,
-        "VAPI_ASSISTANT_ID": body.vapi_assistant_id,
-        "VAPI_PHONE_NUMBER_ID": body.vapi_phone_number_id,
-        "SUPABASE_URL": body.supabase_url,
-        "SUPABASE_KEY": body.supabase_key,
-        "SMTP_HOST": body.smtp_host,
-        "SMTP_PORT": body.smtp_port,
-        "SMTP_USER": body.smtp_user,
-        "SMTP_PASS": body.smtp_pass,
-        "SMTP_FROM": body.smtp_from,
-        "WHATSAPP_TOKEN": body.whatsapp_token,
-        "WHATSAPP_PHONE_ID": body.whatsapp_phone_id,
-        "WHATSAPP_VERIFY_TOKEN": body.whatsapp_verify_token,
-        "WHATSAPP_APP_SECRET": body.whatsapp_app_secret,
-        "AUTH_PASSWORD": body.auth_password,
-        "META_ADS_TOKEN": body.meta_ads_token,
-        "META_AD_ACCOUNT_ID": body.meta_ad_account_id,
-    }
-    # Dos pasadas: primero set_env() de TODO (así os.environ queda completo),
-    # después save_secret() de TODO. Si se pasan SUPABASE_URL y SUPABASE_KEY
-    # juntos (conectar Supabase por primera vez), save_secret(SUPABASE_URL, ...)
-    # necesita que SUPABASE_KEY ya esté en os.environ para autenticar contra
-    # Supabase — con una sola pasada en orden de dict, SUPABASE_URL se procesa
-    # antes y su backup a la nube fallaba en silencio.
-    to_save = []
-    if body.outbox_live is not None:   # explicit on/off toggle for real sending
-        val = "1" if body.outbox_live else "0"
-        set_env("OUTBOX_LIVE", val)
-        to_save.append(("OUTBOX_LIVE", val))
-    for env_key, value in fields.items():
-        if value:
-            value = value.strip()
-            set_env(env_key, value)
-            to_save.append((env_key, value))
+    campos = {}
+    if body.outbox_live is not None:
+        campos["OUTBOX_LIVE"] = "1" if body.outbox_live else "0"
+    for campo, valor in body.model_dump(exclude_none=True, exclude={"outbox_live"}).items():
+        nombre = campo.upper()
+        if valor and (nombre in LLAVES_CONFIGURABLES or nombre in {
+            "SUPABASE_URL", "LOCAL_MODEL", "LOCAL_MODEL_URL", "DISCOVER",
+        }):
+            valor = valor.strip()
+            if valor and not valor.isprintable():
+                raise HTTPException(422, "Los campos de configuración deben ocupar una sola línea.")
+            campos[nombre] = valor
+    with _config_lock:
+        return {"ok": True, "saved": list(campos), "backed_up": _persistir_config(campos)}
 
-    cloud_ok = True   # ¿quedó todo respaldado en la nube? (para avisar si no)
-    for env_key, value in to_save:
-        cloud_ok &= save_secret(env_key, value)
-        saved.append(env_key)
-    # backed_up=True → sobrevive redeploys; si Supabase no está, queda solo en este server
-    return {"ok": True, "saved": saved, "backed_up": bool(cloud_ok and saved)}
+
+app.include_router(_config_sensible)
 
 
 @app.get("/api/assistants")

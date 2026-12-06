@@ -244,6 +244,48 @@ LINEAR_LABEL_PEDIDO = "Feature"
 LINEAR_TIMEOUT_SECONDS = 15
 LINEAR_TITLE_MAX_CHARS = 120
 
+# Credenciales globales del dashboard. Las credenciales propias de cada negocio
+# se gestionan con zero.client_integrations y requieren un client_id.
+LLAVES_CONFIGURABLES = {
+    "ANTHROPIC_API_KEY": {
+        "etiqueta": "Anthropic", "ayuda": "Acceso al motor Claude.",
+        "prefijo": "sk-ant-", "prueba": "https://api.anthropic.com/v1/models",
+    },
+    "LINEAR_API_KEY": {
+        "etiqueta": "Linear", "ayuda": "Crea pedidos en el equipo de Linear.",
+        "prefijo": "lin_api_", "prueba": LINEAR_API_URL,
+    },
+    "OPENROUTER_API_KEY": {
+        "etiqueta": "OpenRouter", "ayuda": "Acceso a los modelos de OpenRouter.",
+        "prefijo": "sk-or-", "prueba": "https://openrouter.ai/api/v1/key",
+    },
+    "NVIDIA_API_KEY": {
+        "etiqueta": "NVIDIA", "ayuda": "Acceso al catálogo de modelos de NVIDIA.",
+        "prefijo": "nvapi-", "prueba": "https://integrate.api.nvidia.com/v1/models",
+    },
+    "GROQ_API_KEY": {
+        "etiqueta": "Groq", "ayuda": "Acceso al motor de respaldo de WhatsApp.",
+        "prefijo": "gsk_", "prueba": "https://api.groq.com/openai/v1/models",
+    },
+    "ELEVENLABS_API_KEY": {
+        "etiqueta": "ElevenLabs", "ayuda": "Acceso al servicio de voz de ElevenLabs.",
+        "prueba": "https://api.elevenlabs.io/v1/user",
+    },
+    "SUPABASE_KEY": {
+        "etiqueta": "Supabase", "ayuda": "Llave de servicio del proyecto de datos de la agencia.",
+    },
+    "WHATSAPP_VERIFY_TOKEN": {
+        "etiqueta": "Verificación de WhatsApp", "ayuda": "Token del webhook global de Meta.",
+    },
+    "WHATSAPP_APP_SECRET": {
+        "etiqueta": "Secreto de WhatsApp", "ayuda": "Verifica la firma del webhook global de Meta.",
+    },
+    "AUTH_PASSWORD": {
+        "etiqueta": "Contraseña de agencia", "ayuda": "Credencial del acceso heredado de la agencia.",
+    },
+}
+
+
 # Datos personales que se enmascaran antes de mandar texto a Linear (servicio externo).
 # Teléfono = 8+ dígitos con +, espacios, guiones o paréntesis (no atrapa "120 m2" ni "$1.250.000").
 LINEAR_PII_MASK = "[dato oculto]"
