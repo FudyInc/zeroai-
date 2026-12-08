@@ -41,6 +41,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from zero import motor_agente
 from zero import tasks                        # noqa: E402
 from zero._env import load_env                # noqa: E402
 
@@ -76,15 +77,16 @@ def _git(cwd: Path, *args: str) -> str:
 DATOS_QUE_BLOQUEAN = (".env", "crm.json", "users.json")
 
 
-def revisar_aislamiento() -> List[str]:
-    """Workspaces que tienen credenciales. Cualquiera aborta la tanda entera."""
+def revisar_aislamiento(workspaces: Optional[List[str]] = None) -> List[str]:
+    """Lista los archivos que impiden arrancar en los workspaces de la tanda."""
+    nombres = DATOS_QUE_BLOQUEAN
+    if any(motor_agente.motor_para(paso) == "opencode" for paso in ("ejecutor", "juez")):
+        nombres = motor_agente.DATOS_SENSIBLES
     con_credenciales = []
-    for ws in tasks.WORKSPACES:
+    for ws in tasks.WORKSPACES if workspaces is None else workspaces:
         d = ruta_workspace(ws)
-        if not d.exists():
-            continue
-        for archivo in DATOS_QUE_BLOQUEAN:
-            if (d / archivo).exists():
+        for archivo in nombres:
+            if os.path.lexists(d / archivo):
                 con_credenciales.append(f"{ws}/{archivo}")
     return con_credenciales
 
@@ -127,6 +129,9 @@ def workspace_limpio(ws: str) -> Tuple[bool, str]:
     d = ruta_workspace(ws)
     if not d.exists():
         return False, "no existe"
+    presentes = revisar_aislamiento([ws])
+    if presentes:
+        return False, f"aislamiento: {', '.join(presentes)}"
     sucio = _git(d, "status", "--porcelain")
     if sucio:
         return False, f"{len(sucio.splitlines())} archivos sin commitear"
@@ -167,7 +172,8 @@ bien hecho.
 
 Además:
 - NO instales dependencias ni agregues imports de terceros: el núcleo es solo stdlib.
-- NO toques .env, state.json, crm.json, users.json ni deploy/.
+- {motor_agente.INSTRUCCION_PRIVACIDAD}
+- NO modifiques esos datos ni deploy/.
 - NO borres ni debilites tests para que pasen.
 - Los números de negocio van en zero/config.py, nunca dentro de la lógica.
 - Al terminar, corre: python3 -m unittest discover -s tests -t .
@@ -178,19 +184,13 @@ Trabaja y termina. No preguntes: nadie va a responderte."""
 
 def correr_agente(tarea: Dict[str, Any], modelo: str) -> Tuple[bool, str]:
     """Lanza al agente en el worktree de la tarea. (ok, salida)."""
-    d = ruta_workspace(tarea["workspace"])
-    cmd = ["claude", "-p", _instruccion(tarea), "--model", modelo,
-           # El agente corre en un worktree sin credenciales y con alcance verificado
-           # después; sin esto no puede editar archivos en modo no interactivo.
-           "--permission-mode", "acceptEdits"]
-    try:
-        r = subprocess.run(cmd, cwd=str(d), capture_output=True, text=True,
-                           timeout=TIMEOUT_AGENTE)
-        return r.returncode == 0, (r.stdout or "") + (r.stderr or "")
-    except subprocess.TimeoutExpired:
-        return False, f"el agente pasó de {TIMEOUT_AGENTE}s y se cortó"
-    except FileNotFoundError:
-        return False, "no se encontró el ejecutable `claude` en el PATH"
+    t0 = time.monotonic()
+    ok, salida, motor = motor_agente.correr_agente(
+        "ejecutor", _instruccion(tarea), cwd=ruta_workspace(tarea["workspace"]),
+        modelo_claude=modelo, timeout=TIMEOUT_AGENTE,
+    )
+    print(f"  ejecutor ({motor}): {'ok' if ok else 'falló'} ({time.monotonic() - t0:.0f}s)")
+    return ok, salida if ok else f"{motor}: {salida}"
 
 
 # --- Puerta 2: alcance ---------------------------------------------------------------
@@ -295,24 +295,26 @@ def juzgar(tarea: Dict[str, Any], diff: str, salida_tests: str,
         "tests": salida_tests[-3000:],
         "archivos_tocados": tocados,
     }
-    cmd = ["claude", "-p", json.dumps(task, ensure_ascii=False),
-           "--model", modelo, "--append-system-prompt", prompt_juez]
-    try:
-        r = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True, timeout=600)
-        crudo = (r.stdout or "").strip()
-    except Exception as e:   # noqa: BLE001
-        return {"aprobado": False, "motivo_rechazo": f"el juez no pudo correr ({e})",
+    cwd = (ruta_workspace(tarea["workspace"])
+           if motor_agente.motor_para("juez") == "opencode" else REPO)
+    ok, crudo, motor = motor_agente.correr_agente(
+        "juez", json.dumps(task, ensure_ascii=False), sistema=prompt_juez,
+        cwd=cwd, modelo_claude=modelo, timeout=600,
+    )
+    if not ok:
+        return {"aprobado": False, "motivo_rechazo": f"{motor}: {crudo}", "motor": motor,
                 "riesgos": [], "hizo_lo_pedido": False, "notas": ""}
 
     inicio, fin = crudo.find("{"), crudo.rfind("}")
     if inicio == -1 or fin == -1:
-        return {"aprobado": False, "motivo_rechazo": "el juez no devolvió JSON",
+        return {"aprobado": False, "motivo_rechazo": "el juez no devolvió JSON", "motor": motor,
                 "riesgos": [], "hizo_lo_pedido": False, "notas": crudo[:300]}
     try:
         veredicto = json.loads(crudo[inicio:fin + 1])
     except json.JSONDecodeError:
-        return {"aprobado": False, "motivo_rechazo": "el juez devolvió JSON inválido",
+        return {"aprobado": False, "motivo_rechazo": "el juez devolvió JSON inválido", "motor": motor,
                 "riesgos": [], "hizo_lo_pedido": False, "notas": crudo[:300]}
+    veredicto["motor"] = motor
     veredicto["aprobado"] = bool(veredicto.get("aprobado"))
     return veredicto
 
@@ -350,10 +352,13 @@ def procesar(tarea: Dict[str, Any], *, ejecutar: bool, modelo: str,
     limpiar antes no serviría de nada.
     """
     ws = tarea["workspace"]
+    resultado = {}
     try:
-        return _procesar(tarea, ejecutar=ejecutar, modelo=modelo, modelo_juez=modelo_juez)
+        resultado = _procesar(tarea, ejecutar=ejecutar, modelo=modelo, modelo_juez=modelo_juez)
+        return resultado
     finally:
-        borrados = limpiar_datos_locales(ws)
+        # Una tarea saltada nunca generó datos; pueden pertenecerle al dueño.
+        borrados = [] if resultado.get("resultado") == "saltada" else limpiar_datos_locales(ws)
         if borrados:
             print(f"  ⌫ datos locales generados, borrados de {ws}: {', '.join(borrados)}")
 
@@ -377,9 +382,7 @@ def _procesar(tarea: Dict[str, Any], *, ejecutar: bool, modelo: str,
         tasks.devolver(tarea["id"], "simulacro")
         return {"tarea": tarea["id"], "resultado": "simulacro"}
 
-    t0 = time.time()
     ok, salida = correr_agente(tarea, modelo)
-    print(f"  agente: {'ok' if ok else 'falló'} ({time.time() - t0:.0f}s)")
     if not ok:
         descartar(ws)
         tasks.juzgar(tarea["id"], aprobada=False,
@@ -416,7 +419,7 @@ def _procesar(tarea: Dict[str, Any], *, ejecutar: bool, modelo: str,
 
     tasks.a_revision(tarea["id"], rama=_git(d, "rev-parse", "--abbrev-ref", "HEAD"))
     veredicto = juzgar(tarea, diff, salida_tests, tocados, modelo_juez)
-    print(f"  juez: {'APROBADA' if veredicto['aprobado'] else 'rechazada'}"
+    print(f"  juez ({veredicto.get('motor')}): {'APROBADA' if veredicto['aprobado'] else 'rechazada'}"
           f" — {veredicto.get('motivo_rechazo') or veredicto.get('notas') or ''}")
 
     if not veredicto["aprobado"]:

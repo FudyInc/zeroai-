@@ -17,6 +17,14 @@
 set -uo pipefail
 cd /home/diego/zeroai || exit 1
 
+# systemd no carga el perfil interactivo que añade OpenCode al PATH.
+if ! command -v opencode >/dev/null; then
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+    source "$NVM_DIR/nvm.sh"
+  fi
+fi
+
 CUPO="${CUPO:-3}"          # cuántas tareas puede proponer el planificador
 MAX="${MAX:-2}"            # cuántas ejecuta la tanda (tope de gasto del día)
 

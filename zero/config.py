@@ -13,6 +13,11 @@ SONNET = "claude-sonnet-4-6"  # sub-agentes críticos en la ruta API.
 
 ZERO_MODEL = FABLE
 
+# --- Día autónomo -------------------------------------------------------------
+# El juez sigue en Claude porque es la puerta que aprueba los commits.
+DIA_MOTOR = {"planificador": "opencode", "ejecutor": "opencode", "juez": "claude"}
+DIA_MODELO_OPENCODE = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+
 # --- Vendors -------------------------------------------------------------------
 # Vendedor asignado a un cliente cuando no se elige uno explícitamente. Debe
 # existir en el catálogo semilla (zero/vendors.py::seed_vendors).
