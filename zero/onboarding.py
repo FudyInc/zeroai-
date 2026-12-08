@@ -37,6 +37,7 @@ from .config import (ONBOARDING_CHECKLIST_REQUIRED, ONBOARDING_COLUMNS, ONBOARDI
                      ONBOARDING_PREVIEW_TTL_S, ONBOARDING_REQUIRED_COLUMNS,
                      ONBOARDING_XLSX_MAX_EXPANDED_BYTES)
 from .client_data import client_data
+from .whatsapp_web import bridge_request, has_client_bridge
 from .quotes import normalize_pricing
 
 KINDS = tuple(ONBOARDING_COLUMNS)
@@ -573,6 +574,25 @@ class PreviewStore:
 PREVIEWS = PreviewStore()
 
 
+def _whatsapp_item(client: str, meta_ok: bool) -> Dict[str, Any]:
+    item = {"clave": "whatsapp_conectado", "ok": True, "accion": ""}
+    if meta_ok:
+        return {**item, "detalle": "credenciales de WhatsApp cargadas"}
+    try:
+        if not has_client_bridge(client):
+            return {**item, "ok": False, "detalle": "sin credenciales de Meta ni puente propio",
+                    "accion": "configura el puente Web o carga el token y el phone ID de Meta"}
+        status = bridge_request("/status", client_id=client)
+        state = status.get("state") if isinstance(status, dict) else None
+        if state == "ready":
+            return {**item, "detalle": "puente WhatsApp Web listo"}
+        detail = f"Estado del puente: {state}" if state else "El puente no informó su estado"
+    except (RuntimeError, OSError, ValueError) as exc:
+        detail = f"No se pudo verificar el puente: {exc}"
+    return {**item, "ok": False, "detalle": detail,
+            "accion": "revisa el estado del puente en WhatsApp y vincula el número si pide QR"}
+
+
 def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
     """¿Puede este agente salir a producción? Cada ítem dice qué falta y qué hacer."""
     knowledge = client_data(memory, client).knowledge()
@@ -598,10 +618,7 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
         {"clave": "faq", "ok": faqs > 0,
          "detalle": f"{faqs} preguntas frecuentes",
          "accion": "" if faqs else "sube las preguntas frecuentes (plantilla de FAQ)"},
-        {"clave": "whatsapp_conectado", "ok": bool(whatsapp_ok),
-         "detalle": "credenciales de WhatsApp cargadas" if whatsapp_ok
-                    else "sin credenciales de WhatsApp para esta empresa",
-         "accion": "" if whatsapp_ok else "carga el token y el phone ID de WhatsApp en Configuración"},
+        _whatsapp_item(client, whatsapp_ok),
         {"clave": "grupo_revision", "ok": bool(grupo),
          "detalle": "grupo de revisión definido" if grupo
                     else f"Define {env} en .env y en WHATSAPP_WEB_REVIEW_GROUP_IDS",

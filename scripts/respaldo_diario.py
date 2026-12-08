@@ -47,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from zero._env import load_env  # noqa: E402
 from zero.config import (RESPALDO_ARCHIVOS, RESPALDO_CLAVE_MIN_BYTES,  # noqa: E402
                          RESPALDO_DIRECTORIOS, RESPALDO_PBKDF2_ITER, RESPALDO_RETENER,
+                         RESPALDO_SESIONES_WEB, RESPALDO_SESION_EXCLUIR,
                          RESPALDO_SQLITE, RESPALDO_SQLITE_TIMEOUT_S)
 
 PREFIJO, SUFIJO = "zeroai-", ".tar.gz.enc"
@@ -92,13 +93,22 @@ def _agregar_archivo(tar: tarfile.TarFile, ruta: Path, nombre: str) -> bool:
     return True
 
 
-def _agregar_arbol(tar: tarfile.TarFile, raiz: Path, prefijo: str) -> int:
-    # rglob no sigue symlinks a carpetas (sin bucles); esas carpetas NO se respaldan:
-    # si hace falta una, ponla explícita en RESPALDO_EXTRA.
+def _agregar_arbol(tar: tarfile.TarFile, raiz: Path, prefijo: str,
+                   sesion_web: bool = False) -> int:
     n = 0
-    for ruta in sorted(raiz.rglob("*")):
-        if ruta.is_file():
-            n += _agregar_archivo(tar, ruta, f"{prefijo}/{ruta.relative_to(raiz).as_posix()}")
+    for directorio, carpetas, archivos in os.walk(raiz):
+        carpeta = Path(directorio)
+        if sesion_web:
+            # Podar antes de recorrer los árboles de caché de Chromium.
+            carpetas[:] = [d for d in carpetas if not any(
+                (carpeta / d).match(patron) for patron in RESPALDO_SESION_EXCLUIR)]
+        carpetas.sort()
+        for nombre in sorted(archivos):
+            ruta = carpeta / nombre
+            if sesion_web and ruta.is_symlink():
+                continue
+            if ruta.is_file():
+                n += _agregar_archivo(tar, ruta, f"{prefijo}/{ruta.relative_to(raiz).as_posix()}")
     return n
 
 
@@ -112,6 +122,12 @@ def armar_tar(raiz: Path, extra: List[Path], sqlites: List[Path]) -> Tuple[bytes
                 incluidos.append(nombre)
         for nombre in RESPALDO_DIRECTORIOS:
             if (raiz / nombre).is_dir() and _agregar_arbol(tar, raiz / nombre, f"repo/{nombre}"):
+                incluidos.append(nombre + "/")
+        for sesion in sorted(raiz.glob(RESPALDO_SESIONES_WEB)):
+            if sesion.is_symlink() or not sesion.is_dir():
+                continue
+            nombre = sesion.relative_to(raiz).as_posix()
+            if _agregar_arbol(tar, sesion, f"repo/{nombre}", sesion_web=True):
                 incluidos.append(nombre + "/")
         for p in sqlites:
             if p.is_file():

@@ -45,7 +45,7 @@ from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLA
                          ONBOARDING_LOCKED_CLIENTS, ONBOARDING_MAX_BYTES,
                          PUBLIC_FORM_MAX_PER_HOUR_PER_IP,
                          PUBLIC_FORM_MAX_PER_HOUR_TOTAL, PUBLIC_FORM_SOURCES,
-                         QUOTE_REVIEW_REQUIRED_CLIENT_IDS, TIERS)
+                         QUOTE_MODE_DEFAULT, QUOTE_REVIEW_REQUIRED_CLIENT_IDS, TIERS)
 from zero.channels import make_outbox
 from zero.icp import normalize_icp
 from zero.orchestrator import Zero
@@ -1946,7 +1946,7 @@ def whatsapp_client_readiness(client: str):
             "response_rules": bool(profile.get("tone") or profile.get("instructions")),
             "pricing_items": len(pricing["items"]),
             "quote_engine": "unit_price_plus_tax",
-            "quote_mode": profile.get("quote_mode") or "automatic",
+            "quote_mode": profile.get("quote_mode") or QUOTE_MODE_DEFAULT,
             "response_mode": profile.get("response_mode") or "automatic",
             "number": number,
             "number_bound": bool(number)}
@@ -2998,7 +2998,7 @@ class AgentProfileBody(BaseModel):
     tone: str = ""
     instructions: str = ""
     whatsapp_number: str = ""
-    quote_mode: Literal["manual", "automatic"] = "manual"
+    quote_mode: Literal["manual", "automatic"] = QUOTE_MODE_DEFAULT
     response_mode: Literal["manual", "automatic"] = "manual"
 
 
