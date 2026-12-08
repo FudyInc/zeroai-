@@ -35,7 +35,8 @@ load_env()   # secrets locales (.env) — los de Render env ya están en os.envi
 from zero.cloud_env import backed_up_keys, load_into_environ, save_secret
 load_into_environ()   # + secretos guardados en la nube (sobreviven a redeploys)
 from zero.agents import build_agents
-from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_NO_APLICAN_MOTIVO, REGLAS_CLIENTE_DEFAULT, REGLAS_CLIENTE_ETIQUETAS, LOGIN_LOCK_BASE_SECONDS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_PAIR,
+from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLAS_PRESUPUESTO_GENERICAS,
+                         REGLAS_CLIENTE_DEFAULT, REGLAS_CLIENTE_ETIQUETAS, LOGIN_LOCK_BASE_SECONDS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_PAIR,
                          LOGIN_MAX_FAILS_PER_USER, LOGIN_MAX_TRUSTED_IPS_PER_USER, LOGIN_TRUSTED_IP_SECONDS,
                          LOGIN_MAX_TRACKED_KEYS, LOGIN_MAX_USERNAME_LEN, LOGIN_WINDOW_SECONDS, AGENCY_CLIENT_ID, CLIENT_DISPLAY_NAMES, CRM_OPEN_STAGES, CRM_STAGES,
                          MAX_CORRIDAS_RECORDADAS, LINEAR_TITLE_MAX_CHARS,
@@ -3294,31 +3295,47 @@ def _regla_tipo_valor(default) -> Optional[str]:
     return "number" if all(isinstance(v, (int, float)) for v in default.values()) else "text"
 
 
+def _reglas_onboarding(client: str):
+    if client in REGLAS_CLIENTES_CON_FLUJO:
+        return REGLAS_FLUJO_A_MEDIDA
+    return REGLAS_PRESUPUESTO_GENERICAS
+
+
 @app.get("/api/onboarding/reglas")
 def onboarding_reglas_get(request: Request, client: str):
-    """Las reglas de negocio del cliente: valor efectivo, default y si está sobrescrita.
-    Si el flujo del cliente no las lee (`aplica` False) no se muestra ningún valor:
-    los defaults de config.py son los de PoolEdge y engañarían a otro negocio."""
+    """Reglas del flujo del cliente, con su valor efectivo y su valor al restablecer."""
     _require_client(request, client)
     if client not in _all_client_ids():
         raise HTTPException(404, detail=_CLIENT_NOT_FOUND)
     bloqueado = client in ONBOARDING_LOCKED_CLIENTS
-    if client not in REGLAS_CLIENTES_CON_FLUJO:
-        return {"client": client, "aplica": False, "motivo": REGLAS_NO_APLICAN_MOTIVO,
-                "bloqueado": bloqueado, "reglas": []}
     memory = make_memory(STATE_PATH)
     datos = client_data(memory, client)
     guardadas = memory.clients.get(client, {}).get("reglas")
     guardadas = guardadas if isinstance(guardadas, dict) else {}
     reglas = []
-    for nombre in REGLAS_CLIENTE_DEFAULT:
-        default = regla_default(nombre)
+    for nombre in _reglas_onboarding(client):
+        default = regla_default(nombre, client)
         etiqueta, ayuda = REGLAS_CLIENTE_ETIQUETAS.get(nombre, (nombre, ""))
         reglas.append({"nombre": nombre, "etiqueta": etiqueta, "ayuda": ayuda,
                        "tipo": _regla_tipo(default), "tipo_valor": _regla_tipo_valor(default),
                        "valor": datos.regla(nombre), "default": default,
                        "sobrescrita": nombre in guardadas and reglas_validas(nombre, guardadas[nombre])})
     return {"client": client, "aplica": True, "motivo": "", "bloqueado": bloqueado, "reglas": reglas}
+
+
+def _validar_activacion_presupuestos(datos, reglas):
+    from zero.losetas_review import bank_block
+
+    faltan = []
+    if not datos.catalog():
+        faltan.append("un catálogo con al menos un producto con precio")
+    if not datos.review_group_id():
+        faltan.append("el grupo de revisión")
+    abono = reglas.get("abono_clp", regla_default("abono_clp", datos.client_id))
+    if abono > 0 and not bank_block(datos.knowledge()):
+        faltan.append("los datos de transferencia en la ficha")
+    if faltan:
+        raise HTTPException(409, detail="Para activar presupuestos, configura " + ", ".join(faltan) + ".")
 
 
 class OnboardingReglasBody(BaseModel):
@@ -3334,14 +3351,15 @@ def onboarding_reglas_set(request: Request, client: str, body: OnboardingReglasB
     _require_client(request, client)
     if client not in _all_client_ids():
         raise HTTPException(404, detail=_CLIENT_NOT_FOUND)
-    if client not in REGLAS_CLIENTES_CON_FLUJO:
-        raise HTTPException(409, detail=REGLAS_NO_APLICAN_MOTIVO)
     if client in ONBOARDING_LOCKED_CLIENTS:
         raise HTTPException(409, detail=("este cliente tiene un agente afinado a mano; "
                                          "sus reglas no se editan desde aquí"))
-    for nombre in body.reglas:
-        if nombre not in REGLAS_CLIENTE_DEFAULT:
-            raise HTTPException(422, detail=f"regla de cliente desconocida: {nombre!r}")
+    permitidas = _reglas_onboarding(client)
+    for nombre, valor in body.reglas.items():
+        if nombre not in permitidas:
+            raise HTTPException(422, detail=f"regla no disponible para este cliente: {nombre!r}")
+        if valor is not None and not reglas_validas(nombre, valor):
+            raise HTTPException(422, detail=f"valor inválido para la regla {nombre!r}")
     if not body.reglas:
         return onboarding_reglas_get(request, client)
     with _onboarding_reglas_lock:
@@ -3361,10 +3379,9 @@ def onboarding_reglas_set(request: Request, client: str, body: OnboardingReglasB
                 nuevas.pop(nombre, None)
             else:
                 nuevas[nombre] = valor
-        try:
-            memory.set_client_reglas(client, nuevas)
-        except (KeyError, ValueError) as e:
-            raise HTTPException(422, detail=str(e.args[0]) if e.args else str(e))
+        if nuevas.get("presupuestos_activos") and ({"presupuestos_activos", "abono_clp"} & body.reglas.keys()):
+            _validar_activacion_presupuestos(client_data(memory, client), nuevas)
+        memory.set_client_reglas(client, nuevas)
         memory.log("reglas_actualizadas", client=client, claves=sorted(body.reglas))
         memory.save()
     return onboarding_reglas_get(request, client)

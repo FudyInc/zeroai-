@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import copy
 import logging
-import math
 import os
+import sys
 from typing import Any, Dict, List
 
 from . import config
@@ -23,45 +23,49 @@ log = logging.getLogger("zero.client_data")
 _STOCK_MARK = " Stock: "
 
 
-def _default(nombre: str) -> Any:
+def _default(nombre: str, client_id: str = "") -> Any:
     try:
-        return getattr(config, config.REGLAS_CLIENTE_DEFAULT[nombre])
+        constante = config.REGLAS_CLIENTE_DEFAULT[nombre]
     except KeyError:
         raise KeyError(f"regla de cliente desconocida: {nombre!r}") from None
+    propias = config.REGLAS_CLIENTE_PROPIAS.get(client_id, {})
+    return getattr(config, propias.get(nombre, constante))
 
 
-def regla_default(nombre: str) -> Any:
-    """Copia del default de config.py de la regla `nombre`. KeyError si no existe."""
-    return copy.deepcopy(_default(nombre))
+def regla_default(nombre: str, client_id: str = "") -> Any:
+    """Valor de config que se recupera al quitar la sobrescritura del cliente."""
+    return copy.deepcopy(_default(nombre, client_id))
 
 
 def _calza(valor: Any, default: Any, cero: bool = False) -> bool:
     """La sobrescritura tiene la misma forma que el default (bool y número no se mezclan).
     Los números deben ser finitos y > 0 (>= 0 si `cero`): NaN/inf romperían un timedelta y
-    0 o un negativo darían horas o tarifas sin sentido. Un dict vacío no calza: dejaría la
-    regla sin ningún valor, y se usa el default."""
+    0 o un negativo darían horas o tarifas sin sentido. Un dict vacío solo calza si su
+    default también es vacío."""
     if isinstance(default, bool):
         return isinstance(valor, bool)
     if isinstance(default, (int, float)):
         return (isinstance(valor, (int, float)) and not isinstance(valor, bool)
-                and math.isfinite(valor) and (valor >= 0 if cero else valor > 0))
+                and valor <= sys.float_info.max and (valor >= 0 if cero else valor > 0))
     if isinstance(default, dict):
         muestra = next(iter(default.values()), None)
-        return isinstance(valor, dict) and bool(valor) and all(
+        return isinstance(valor, dict) and (not default or bool(valor)) and all(
             isinstance(k, str) and (muestra is None or _calza(v, muestra)) for k, v in valor.items())
     return isinstance(valor, type(default))
 
 
 def reglas_validas(nombre: str, valor: Any) -> bool:
     """¿`valor` sirve como sobrescritura de la regla `nombre`? KeyError si la regla no existe."""
+    if nombre == "despacho_por_comuna":
+        return isinstance(valor, dict) and all(
+            isinstance(comuna, str) and comuna.strip() and type(clp) is int and clp > 0
+            for comuna, clp in valor.items())
     return _calza(valor, _default(nombre), nombre in config.REGLAS_CLIENTE_ADMITEN_CERO)
 
 
 def regla_de(data: Any, nombre: str) -> Any:
-    """Regla `nombre` de `data` (MemoryClientData) o, sin él, su default de config.py.
-    Sin `data` una sobrescritura de cliente se ignora: hoy todo camino de producción pasa `data`.
-    Para funciones puras que a veces se llaman sin memory/client_id a mano."""
-    return data.regla(nombre) if data is not None else _default(nombre)
+    """Regla del cliente. Los helpers históricos de PoolEdge admiten llamadas sin data."""
+    return data.regla(nombre) if data is not None else regla_default(nombre, "losetaschile")
 
 
 class MemoryClientData:
@@ -102,7 +106,7 @@ class MemoryClientData:
     def regla(self, nombre: str) -> Any:
         """Regla de negocio: la sobrescritura del cliente si es válida, si no el default de config.
         Un dato mal cargado nunca rompe un mensaje: se avisa y se usa el default."""
-        default = _default(nombre)    # KeyError claro si el nombre no existe
+        default = _default(nombre, self.client_id)    # KeyError claro si el nombre no existe
         # copia: un llamador que mute un dict no debe contaminar el default global de config
         reglas = self.memory.clients.get(self.client_id, {}).get("reglas")
         if not isinstance(reglas, dict) or nombre not in reglas:
