@@ -19,7 +19,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from .config import (LOSETASCHILE_AGENT, REVIEW_GROUP_NOTICE_ASK_CHARS,
+from .config import (LOSETASCHILE_AGENT, PRESUPUESTO_ACUSE_CLIENTE, REVIEW_GROUP_NOTICE_ASK_CHARS,
                      REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS, REVIEW_GROUP_NOTICE_NO_NAME,
                      REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
                      REVIEW_GROUP_NOTICE_RETRY_MINUTES, REVIEW_GROUP_NOTICE_TEMPLATE,
@@ -1916,6 +1916,18 @@ class Zero:
                               "productos, cantidades y la dirección completa de entrega. "
                               "¿Me comparte esos datos?"), "intent": "pricing"}
         quote_mode = profile.get("quote_mode") or "automatic"
+        # Presupuestos genéricos (zero/presupuestos.py): con `presupuestos_activos` el código
+        # arma el presupuesto desde el catálogo y va al grupo del dueño (handle_inbound); al
+        # cliente, solo el acuse. Nunca un presupuesto sin revisión, ni el modelo con montos.
+        # PoolEdge no pasa por aquí (`presupuestos.activos` lo excluye).
+        from . import presupuestos
+        if client_id and presupuestos.activos(client_data(self.memory, client_id)):
+            budget = presupuestos.desde_mensaje(client_data(self.memory, client_id), message,
+                                                history=order_history)
+            if budget:
+                return {"reply": PRESUPUESTO_ACUSE_CLIENTE, "intent": "pricing",
+                        "presupuesto": budget}
+            quote_mode = "manual"
         quote = (compute_quote(pricing, extract_request(message, pricing))
                  if pricing["items"] and quote_mode == "automatic"
                  and not client_data(self.memory, client_id).rules()["quote_review_required"] else None)
@@ -2691,6 +2703,51 @@ class Zero:
             return {"matched": True, "manual_review": delivery["status"] == "accepted",
                     "intent": "pricing", "company": rec.get("company"),
                     "delivery": delivery, "customer_ack": customer_ack, **out}
+        if client_id != "losetaschile" and res.get("presupuesto"):
+            # Presupuesto genérico: el borrador va al grupo del dueño, nunca al cliente. Al
+            # cliente solo el acuse, y solo si el borrador llegó al grupo; si no, Atención.
+            from . import presupuestos
+            self.memory.add_turn(client_id, key, "lead", text)
+            review = presupuestos.enviar_a_revision(
+                self.memory, client_id, res["presupuesto"], lead_key=key,
+                nombre=name_from_profile or rec.get("name") or "",
+                telefono=rec.get("phone") or from_contact, chat_id=whatsapp_chat_id or "",
+                to_phone_id=to_phone_id or "", emitido=review_today().isoformat())
+            customer_ack = None
+            if review["status"] == "error":
+                self.memory.add_knowledge_gap(
+                    client_id, text, review["motivo"], chat_id=whatsapp_chat_id or key,
+                    contacto=rec.get("name") or rec.get("phone") or "", lead_key=key, tipo="pedido")
+            else:
+                # El borrador y su firma quedan en disco ANTES del acuse: si el acuse se cae,
+                # el reintento no repite el borrador en el grupo y el PR 3 lo encuentra.
+                self.memory.save()
+                try:
+                    customer_ack = self._deliver(
+                        client_id, key, rec.get("phone") or from_contact,
+                        {"channel": channel, "subject": None, "body": PRESUPUESTO_ACUSE_CLIENTE,
+                         "whatsapp_from": to_phone_id, "whatsapp_chat_id": whatsapp_chat_id,
+                         "humanize": True}, wa_creds=wa_creds)
+                except (RuntimeError, ValueError) as exc:
+                    customer_ack = {"status": "error", "error": str(exc)}
+                if customer_ack["status"] == "sent":
+                    self.memory.add_turn(client_id, key, "agent", PRESUPUESTO_ACUSE_CLIENTE)
+            self.memory.log("presupuesto_revision", client=client_id, lead=key,
+                            status=review["status"], total=res["presupuesto"].get("total"))
+            self.memory.save()
+            if self.crm:
+                self.crm.log(client_id, key, "awaiting_human",
+                             "Presupuesto en el grupo de revisión" if review["status"] != "error"
+                             else review["motivo"][:200])
+                if customer_ack:
+                    self.crm.log(client_id, key,
+                                 "auto_reply_accepted" if customer_ack["status"] == "sent"
+                                 else "auto_reply_failed", PRESUPUESTO_ACUSE_CLIENTE[:140])
+                self.crm.save()
+            return {"matched": True, "manual_review": review["status"] != "error",
+                    "intent": "pricing", "company": rec.get("company"),
+                    "delivery": {k: v for k, v in review.items() if k != "text"},
+                    "customer_ack": customer_ack, **out}
         def repetition(candidate: str) -> bool:
             if agent_led:
                 return False  # losetas_agent ya revisó la respuesta antes de devolverla
