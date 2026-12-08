@@ -2251,9 +2251,17 @@ def whatsapp_verify(mode: Optional[str] = Query(None, alias="hub.mode"),
     raise HTTPException(status_code=403, detail="verificación fallida")
 
 
-def _process_review_group_message(memory, message: dict) -> dict:
-    """La respuesta del dueño en el grupo de revisión: no es un cliente, no hay lead."""
+def _process_review_group_message(memory, message: dict, crm=None) -> dict:
+    """La respuesta del dueño en el grupo de revisión: no es un cliente, no hay lead.
+    PoolEdge sigue con su flujo propio; otro cliente pasa primero por el presupuesto
+    genérico (zero/presupuestos.py) y, si el mensaje no es sobre uno de sus borradores,
+    por el lector de siempre."""
     from zero.losetas_review import handle_review_message
+    if (message.get("client") or "") != "losetaschile":
+        from zero import presupuestos
+        out = presupuestos.handle_review_message(memory, message, crm)
+        if out.get("presupuesto"):
+            return out
     return handle_review_message(memory, message)
 
 
@@ -2319,7 +2327,7 @@ def _process_inbound_messages(msgs: list) -> list:
     # _agents_whatsapp y config.WHATSAPP_ENGINE.
     agents, _ = _agents_whatsapp()
     zero = Zero(agents, memory=memory, crm=crm, outbox=make_outbox())
-    return [_process_review_group_message(memory, m) if m.get("kind") == "review_group" else
+    return [_process_review_group_message(memory, m, crm) if m.get("kind") == "review_group" else
             _process_owner_message(memory, crm, m) if m.get("kind") == "owner_message" else
             zero.handle_inbound(m["from"], m["text"], to_phone_id=m.get("to_phone_id"),
                                 profile_name=m.get("profile_name"),

@@ -162,6 +162,72 @@ PRESUPUESTO_SIN_GRUPO_MOTIVO = ("Presupuesto para revisar: el cliente no tiene g
                                 "configurado")
 PRESUPUESTO_ENVIO_FALLIDO_MOTIVO = "Presupuesto para revisar: no se pudo publicar en el grupo ({error})"
 
+# Aprobación del dueño (PR 3): SOLO textos. Lo que se lee de la respuesta del dueño es
+# «ok», «Despacho $X», «Despacho gratis», «Retiro» y «Fecha <texto>»; cambios de cantidad o
+# precio no (diseño 3.5): esos los resuelve el dueño en el chat del cliente.
+# Mensaje final al cliente: todo número sale del borrador (catálogo) o del dueño (despacho).
+PRESUPUESTO_FINAL_ENCABEZADO = "*Presupuesto · {empresa}*\nEmitido: {emitido}"
+PRESUPUESTO_FINAL_LINEA = "{qty} × {nombre} · {unitario} c/u = {subtotal}"
+PRESUPUESTO_FINAL_SUBTOTAL_CON_IVA = "Subtotal productos: {subtotal} (IVA incluido)"
+PRESUPUESTO_FINAL_SUBTOTAL_SIN_IVA = "Subtotal productos: {subtotal} + IVA {pct}% {iva} = {total_productos}"
+PRESUPUESTO_FINAL_A_COMUNA = " a {comuna}"
+PRESUPUESTO_FINAL_DESPACHO = "Despacho{a_comuna}: {monto}"
+PRESUPUESTO_FINAL_DESPACHO_GRATIS = "Despacho{a_comuna}: sin costo"
+PRESUPUESTO_FINAL_RETIRO = "Entrega: retiro en el local (sin costo de despacho)"
+PRESUPUESTO_FINAL_FECHA = "Fecha de entrega: {fecha}"
+PRESUPUESTO_FINAL_TOTAL = "*Total: {total}*"
+PRESUPUESTO_FINAL_PAGO_CON_ABONO = (
+    # Sin condiciones de pago del saldo: eso no es dato del sistema y no se inventa.
+    "Para confirmar su pedido se pide un abono de {abono} (saldo: {saldo}).\n\n"
+    "Datos para la transferencia:\n{banco}\n\n"
+    "Cuando haga el abono, envíenos el comprobante por este chat.")
+PRESUPUESTO_FINAL_PAGO_SIN_ABONO = (
+    "Datos para la transferencia:\n{banco}\n\n"
+    "Cuando haga el pago, envíenos el comprobante por este chat.")
+# Respuestas al dueño en el grupo de revisión.
+PRESUPUESTO_GRUPO_ENVIADO = "✅ Enviado al cliente +{telefono}: presupuesto por {total}{pago}"
+PRESUPUESTO_GRUPO_ENVIADO_PAGO = " y datos de pago."
+PRESUPUESTO_GRUPO_ENVIADO_SIN_PAGO = "."
+PRESUPUESTO_GRUPO_SIN_BANCO = ("Falta en la ficha: datos de transferencia (respuesta fija «medios de "
+                               "pago»). Al cliente no se le enviaron datos de pago{abono}.")
+PRESUPUESTO_GRUPO_SIN_BANCO_ABONO = " ni el abono de {abono}"
+PRESUPUESTO_GRUPO_FALTA = ("Falta: {faltan}. Responde citando el borrador, por ejemplo: "
+                           "«Despacho $5.000», «Despacho gratis» o «Retiro».")
+PRESUPUESTO_GRUPO_FALTA_NOMBRES = {"despacho": "el monto del despacho", "entrega": "retiro o despacho"}
+PRESUPUESTO_GRUPO_ANOTADO = "Anotado. {resumen}\nResponde «ok» citando el borrador para enviarlo al cliente."
+PRESUPUESTO_GRUPO_RESUMEN = "Total: {total}{abono}{fecha}"
+PRESUPUESTO_GRUPO_RESUMEN_ABONO = " · Abono: {abono}"
+PRESUPUESTO_GRUPO_RESUMEN_FECHA = " · Entrega: {fecha}"
+PRESUPUESTO_GRUPO_COMUNA_DESCONOCIDA = ("No entendí la comuna «{comuna}»: escribe solo el monto («Despacho $5.000») o una comuna de la tabla de despacho. No se envió nada.")
+PRESUPUESTO_GRUPO_NO_ENTENDI = ("No entendí: «{texto}». Puedo leer: «ok», «Despacho $5.000», «Despacho "
+                                "gratis», «Retiro» y «Fecha 12/12». Cambios de cantidad o precio: "
+                                "conversa tú con el cliente; no se envió nada.")
+PRESUPUESTO_GRUPO_NO_CUADRA = "No cuadra: {motivo}. No se envió nada al cliente."
+PRESUPUESTO_GRUPO_CLIENTE_ESCRIBIO = (
+    "⚠️ Hubo mensajes en el chat del cliente después del borrador (último: «{texto}»). Revisa su chat; si igual quieres "
+    "enviarle este presupuesto, responde «ok» de nuevo citando el borrador.")
+PRESUPUESTO_GRUPO_YA_ENVIADO = "Ese presupuesto ya se envió al cliente; no se envía de nuevo."
+PRESUPUESTO_GRUPO_ENVIO_INCIERTO = ("⚠️ El envío anterior de este presupuesto no se confirmó; revisa el "
+                                    "chat del cliente y envíalo tú si no le llegó. No se reintenta solo.")
+PRESUPUESTO_GRUPO_NO_SE_PUDO = ("⚠️ No se pudo enviar al cliente +{telefono} ({motivo}); revisa su chat "
+                                "antes de mandarlo tú. El texto:")
+PRESUPUESTO_GRUPO_MANUAL = ("Aprobado. El envío automático está desactivado para este cliente: "
+                            "copia este presupuesto al chat del cliente +{telefono}.")
+PRESUPUESTO_GRUPO_HAY_NUEVO = "Hay un borrador más nuevo para este cliente: responde ese; este no se envía."
+# Comienzos de las respuestas de ZERO en el grupo: whatsapp_web._AGENT_POSTS las ignora para
+# que nunca se lean como respuesta del dueño (defensa además de `sent_by_bridge`).
+PRESUPUESTO_GRUPO_PREFIJOS = (
+    "Anotado. Total:", "No entendí: «", "No entendí la comuna «", "Aprobado. El envío automático",
+    "Ese presupuesto ya se envió", "Hay un borrador más nuevo", "Hay varios presupuestos pendientes",
+    "✅ Enviado al cliente", "⚠️ No se pudo enviar al cliente", "⚠️ Hubo mensajes en el chat",
+    "⚠️ El envío anterior de este presupuesto", "*Presupuesto · ")
+# Un despacho sobre este monto se toma como error de tipeo (un cero de más) y no se aplica.
+PRESUPUESTO_DESPACHO_MAX_CLP = 500_000
+PRESUPUESTO_GRUPO_DESPACHO_ALTO = ("El despacho {monto} supera el máximo de {maximo}: parece un error de "
+                                   "tipeo. Escríbelo de nuevo citando el borrador. No se envió nada.")
+PRESUPUESTO_GRUPO_VARIOS = ("Hay varios presupuestos pendientes ({n}): responde citando el borrador que "
+                            "corresponde. No se envió nada.")
+
 # Texto que lee el cliente de LosetasChile cuando pide una persona o está molesto: el bot
 # queda pausado en ese chat y el pedido aparece en la bandeja de atención.
 # Un mensaje que el agente no puede leer (audio, sticker, adjunto, tecleo al azar)
