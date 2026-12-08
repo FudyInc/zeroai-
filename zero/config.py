@@ -116,6 +116,51 @@ REVIEW_GROUP_NOTICE_RETRY_MINUTES = 30
 # Un envío "sin confirmación" puede haber llegado: se cuenta como enviado, no se reintenta.
 REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 
+# Presupuestos genéricos (zero/presupuestos.py): SOLO textos. Las reglas que los gobiernan
+# (presupuestos_activos, precios_con_iva, despacho_por_comuna, ...) viven en
+# REGLAS_CLIENTE_DEFAULT. El borrador va al grupo del dueño; al cliente final solo el acuse.
+# El prefijo identifica el borrador como publicación de ZERO (whatsapp_web._AGENT_POSTS).
+PRESUPUESTO_BORRADOR_PREFIJO = "*PRESUPUESTO · REVISIÓN INTERNA*"
+PRESUPUESTO_ACUSE_CLIENTE = ("Gracias, recibí su pedido. Le preparo el presupuesto y se lo "
+                             "envío en breve por este chat.")
+PRESUPUESTO_BORRADOR_ENCABEZADO = "{prefijo} · {empresa}\nCliente: {cliente} · {telefono}"
+PRESUPUESTO_BORRADOR_LINEA = "{qty} × {nombre} · {unitario} c/u = {subtotal}"
+PRESUPUESTO_BORRADOR_STOCK = {
+    "agotado": "⚠️ Stock: {texto}",
+    "insuficiente": "⚠️ Stock: {texto} (pidió {qty})",
+    "sin_dato": "⚠️ Stock por confirmar",
+}
+# Lo pedido que no calza con UN producto del catálogo (no existe, o el nombre es ambiguo).
+PRESUPUESTO_BORRADOR_NO_ENCONTRADO = "No se identificó en el catálogo: {items}"
+PRESUPUESTO_BORRADOR_SUBTOTAL_CON_IVA = "Subtotal productos: {subtotal} (IVA incluido)"
+PRESUPUESTO_BORRADOR_SUBTOTAL_SIN_IVA = ("Subtotal productos: {subtotal} + IVA {pct}% {iva} = "
+                                         "{total_productos}")
+PRESUPUESTO_BORRADOR_DESPACHO = {
+    "tabla": "Despacho a {comuna}: {monto} (tabla)",
+    "gratis": "Despacho: gratis (compra desde {umbral})",
+    "retiro": "Entrega: retiro (sin despacho)",
+    "por_confirmar": "Despacho{a_comuna}: por confirmar",
+    "sin_dato": "Entrega: no indicó retiro o despacho",
+}
+PRESUPUESTO_BORRADOR_TOTAL = "Total: {total}"
+PRESUPUESTO_BORRADOR_TOTAL_PENDIENTE = "Total productos: {total_productos} + despacho por confirmar"
+PRESUPUESTO_BORRADOR_ABONO = "Abono: {abono}"
+PRESUPUESTO_BORRADOR_MINIMO = "⚠️ Compra mínima {minimo}: este pedido no la alcanza"
+PRESUPUESTO_BORRADOR_FALTAN = "Falta confirmar: {faltan}"
+PRESUPUESTO_FALTA = {
+    "despacho": "el despacho",
+    "entrega": "retiro o despacho",
+    "stock": "stock de {nombres}",
+    "no_encontrado": "lo que no se identificó en el catálogo",
+    "minimo": "la compra mínima",
+}
+PRESUPUESTO_BORRADOR_PIE = ("Responde citando este mensaje: «ok» para enviarlo así, o corrige: "
+                            "«Despacho $6.000», «Retiro», «Fecha: 12/12».")
+# Motivos con que el pedido queda en Atención cuando el borrador no llega al grupo.
+PRESUPUESTO_SIN_GRUPO_MOTIVO = ("Presupuesto para revisar: el cliente no tiene grupo de revisión "
+                                "configurado")
+PRESUPUESTO_ENVIO_FALLIDO_MOTIVO = "Presupuesto para revisar: no se pudo publicar en el grupo ({error})"
+
 # Texto que lee el cliente de LosetasChile cuando pide una persona o está molesto: el bot
 # queda pausado en ese chat y el pedido aparece en la bandeja de atención.
 # Un mensaje que el agente no puede leer (audio, sticker, adjunto, tecleo al azar)

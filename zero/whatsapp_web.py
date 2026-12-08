@@ -23,7 +23,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from . import config
-from .config import (LOSETASCHILE_WHATSAPP_CATALOG_URL, REVIEW_GROUP_NOTICE_PREFIX,
+from .config import (LOSETASCHILE_WHATSAPP_CATALOG_URL, PRESUPUESTO_BORRADOR_PREFIJO,
+                     REVIEW_GROUP_NOTICE_PREFIX,
                      WHATSAPP_HUMAN_DELIVERY)
 from .whatsapp_format import agent_bubbles, split_whatsapp_parts, typing_ms
 
@@ -203,7 +204,8 @@ def verify_signature(raw: bytes, header: Optional[str]) -> bool:
 
 # Publications of the agent itself in a review group; never read them as the owner's answer.
 _AGENT_POSTS = ("*PRESUPUESTO", "*POOLEDGE*", "Para confirmar su pedido", "Falta:",
-                "No cuadra:", "Falta en la ficha", REVIEW_GROUP_NOTICE_PREFIX)
+                "No cuadra:", "Falta en la ficha", REVIEW_GROUP_NOTICE_PREFIX,
+                PRESUPUESTO_BORRADOR_PREFIJO)
 
 
 def review_group_client(chat_id: str, clients) -> Optional[str]:
