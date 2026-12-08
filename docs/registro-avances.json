@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-08-presupuestos-reglas",
+      "date": "2026-12-08",
+      "type": "change",
+      "title": "Reglas de presupuesto e interruptor por cliente",
+      "origin": "Pedido de Diego para el PR 1 de presupuestos genéricos",
+      "summary": "Los negocios nuevos pueden preparar sus reglas y activar la revisión del dueño desde onboarding. Parten con IVA incluido, despacho por confirmar, sin abono ni flete por km. PoolEdge conserva sus siete reglas históricas y su bloqueo de edición.",
+      "status": "Verificado en código local",
+      "scope": "Reglas, API y pantalla de onboarding de la rama feat/presupuestos-reglas",
+      "evidence": "Pruebas en memoria de valores efectivos, validación, permisos, aislamiento y requisitos de activación. Suite final de 2340 pruebas OK y compilación del frontend correcta.",
+      "pending": "Integrar en el motor el modo manual sin perfil y los borradores con revisión. Normalizar la variable del grupo en publicación y recepción. Pendientes integración y verificación en producción."
+    },
+    {
       "id": "2026-12-06-config-llaves",
       "date": "2026-12-06",
       "type": "change",

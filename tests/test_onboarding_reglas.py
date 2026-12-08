@@ -33,7 +33,7 @@ class ReglasEndpointsTest(unittest.TestCase):
 
     def test_get_lista_todas_las_reglas_con_default(self):
         reglas = self.por_nombre(self.get())
-        self.assertEqual(set(reglas), set(config.REGLAS_CLIENTE_DEFAULT))
+        self.assertEqual(set(reglas), set(config.REGLAS_FLUJO_A_MEDIDA))
         flete = reglas["flete_clp_por_km"]
         self.assertEqual(flete["valor"], flete["default"])
         self.assertFalse(flete["sobrescrita"])
@@ -74,16 +74,14 @@ class ReglasEndpointsTest(unittest.TestCase):
         self.assertEqual(reglas["tamanos_pieza"]["tipo_valor"], "text")
         self.assertIsNone(reglas["abono_clp"]["tipo_valor"])
 
-    def test_cliente_sin_flujo_no_ve_valores_y_post_da_409(self):
+    def test_cliente_generico_solo_puede_editar_reglas_de_presupuesto(self):
         with mock.patch.object(api, "REGLAS_CLIENTES_CON_FLUJO", frozenset()):
-            out = self.get()
-            self.assertFalse(out["aplica"])
-            self.assertEqual(out["reglas"], [])
-            self.assertEqual(out["motivo"], config.REGLAS_NO_APLICAN_MOTIVO)
+            reglas = self.por_nombre(self.get())
+            self.assertEqual(set(reglas), set(config.REGLAS_PRESUPUESTO_GENERICAS))
+            self.assertFalse(reglas["presupuestos_activos"]["valor"])
             with self.assertRaises(HTTPException) as ctx:
-                self.post({"flete_clp_por_km": 3500})
-        self.assertEqual(ctx.exception.status_code, 409)
-        self.assertEqual(ctx.exception.detail, config.REGLAS_NO_APLICAN_MOTIVO)
+                self.post({"piezas_por_m2": {"pieza": 6}})
+        self.assertEqual(ctx.exception.status_code, 422)
         self.memory.save.assert_not_called()
 
     def test_sobrescritura_guardada_invalida_no_bloquea_un_post_valido(self):

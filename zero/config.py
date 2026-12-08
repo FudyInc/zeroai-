@@ -437,29 +437,63 @@ POOLEDGE_COMMISSION_RATE = 0.10
 # Su respuesta es la revisión humana; sin ella no sale nada. False = se publican en el grupo.
 LOSETASCHILE_AUTO_SEND_REVIEWED_BUDGET = True
 
-# Reglas de negocio que un cliente puede sobrescribir en sus datos (clients[cid]["reglas"]).
-# Nombre neutral -> NOMBRE de la constante de arriba que es su default. Se guarda el nombre y
-# no el valor: client_data lo resuelve en vivo, así que cambiar la constante cambia el default.
-# Un cliente sin sobrescritura (PoolEdge) usa estas constantes tal cual.
+# Defaults de presupuestos para un negocio nuevo. El dueño define su política en onboarding.
+PRESUPUESTOS_ACTIVOS = False
+PRECIOS_CON_IVA = True
+DESPACHO_POR_COMUNA = {}
+DESPACHO_GRATIS_DESDE_CLP = 0
+COMPRA_MINIMA_CLP = 0
+ABONO_CLP = 0
+FLETE_CLP_POR_KM = 0
+
+# Cada registro referencia la constante por nombre para que se resuelva al leer la regla.
 REGLAS_CLIENTE_DEFAULT = {
-    "flete_clp_por_km": "LOSETASCHILE_FLETE_CLP_PER_KM",
-    "abono_clp": "LOSETASCHILE_DEPOSIT_CLP",
+    "presupuestos_activos": "PRESUPUESTOS_ACTIVOS",
+    "precios_con_iva": "PRECIOS_CON_IVA",
+    "despacho_por_comuna": "DESPACHO_POR_COMUNA",
+    "despacho_gratis_desde_clp": "DESPACHO_GRATIS_DESDE_CLP",
+    "compra_minima_clp": "COMPRA_MINIMA_CLP",
+    "flete_clp_por_km": "FLETE_CLP_POR_KM",
+    "abono_clp": "ABONO_CLP",
     "piezas_por_m2": "LOSETASCHILE_PAVER_PIECES_PER_M2",
     "tamanos_pieza": "LOSETASCHILE_PAVER_PIECE_SIZES",
     "horas_estado_revision": "LOSETASCHILE_PAVER_REVIEW_STATE_HOURS",
     "horas_chat_abierto": "LOSETASCHILE_CHAT_OPEN_HOURS",
     "auto_envio_presupuesto_revisado": "LOSETASCHILE_AUTO_SEND_REVIEWED_BUDGET",
 }
-# Las reglas numéricas exigen valor > 0 (finito); estas admiten además 0 (p. ej. sin abono).
-REGLAS_CLIENTE_ADMITEN_CERO = frozenset({"abono_clp"})
-# Clientes cuyo flujo lee las reglas de arriba. Un cliente nuevo entra aquí cuando
-# tenga flujo de presupuestos; mientras no, la pantalla no le muestra reglas ni valores.
+REGLAS_CLIENTE_PROPIAS = {
+    "losetaschile": {
+        "flete_clp_por_km": "LOSETASCHILE_FLETE_CLP_PER_KM",
+        "abono_clp": "LOSETASCHILE_DEPOSIT_CLP",
+    },
+}
+REGLAS_CLIENTE_ADMITEN_CERO = frozenset({
+    "abono_clp", "flete_clp_por_km", "despacho_gratis_desde_clp", "compra_minima_clp",
+})
+REGLAS_PRESUPUESTO_GENERICAS = (
+    "presupuestos_activos", "precios_con_iva", "despacho_por_comuna",
+    "despacho_gratis_desde_clp", "compra_minima_clp", "abono_clp", "flete_clp_por_km",
+    "auto_envio_presupuesto_revisado",
+)
+REGLAS_FLUJO_A_MEDIDA = (
+    "flete_clp_por_km", "abono_clp", "piezas_por_m2", "tamanos_pieza",
+    "horas_estado_revision", "horas_chat_abierto", "auto_envio_presupuesto_revisado",
+)
+# Clientes con flujo a medida.
 REGLAS_CLIENTES_CON_FLUJO = frozenset({"losetaschile"})
-REGLAS_NO_APLICAN_MOTIVO = ("Las reglas de negocio aún no aplican a este cliente: "
-                            "su agente no tiene flujo de presupuestos")
 # Cómo se muestra cada regla en la pantalla de onboarding: nombre → (etiqueta, ayuda corta).
 REGLAS_CLIENTE_ETIQUETAS = {
-    "flete_clp_por_km": ("Flete por km (CLP)", "Lo que se cobra por cada kilómetro de despacho."),
+    "presupuestos_activos": ("Presupuestos con revisión del dueño",
+                             "El dueño debe revisar cada presupuesto antes de enviarlo al cliente."),
+    "precios_con_iva": ("Precios del catálogo con IVA incluido",
+                        "Actívalo si los precios del catálogo ya incluyen el IVA."),
+    "despacho_por_comuna": ("Despacho por comuna (CLP)",
+                            "Ingresa un monto entero positivo por comuna. Deja la tabla vacía "
+                            "para confirmar el despacho con el dueño."),
+    "despacho_gratis_desde_clp": ("Despacho gratis desde (CLP)",
+                                  "Monto de compra desde el que el despacho es gratis. Usa 0 para desactivarlo."),
+    "compra_minima_clp": ("Compra mínima (CLP)", "Monto mínimo del pedido. Usa 0 si no hay mínimo."),
+    "flete_clp_por_km": ("Flete por km (CLP)", "Tarifa por kilómetro si el flujo usa distancias. Usa 0 sin tarifa."),
     "abono_clp": ("Abono (CLP)", "Monto que se pide para reservar un pedido; 0 si no hay abono."),
     "piezas_por_m2": ("Piezas por m²", "Cuántas piezas entran en un metro cuadrado, por tipo de producto."),
     "tamanos_pieza": ("Tamaños de pieza", "Medida de cada pieza, por tipo de producto."),

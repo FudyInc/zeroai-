@@ -1,0 +1,471 @@
+# Runbook: alta de un cliente nuevo (agente de WhatsApp)
+
+> Base: `origin/main` en `8305d33` (2026-12-08). Todo `archivo:línea` se verificó leyendo el código;
+> lo que no se pudo comprobar sin tocar producción dice **no verificado**. No contiene secretos ni
+> datos de clientes. Meta: un negocio que pagó queda con su agente respondiendo en horas.
+
+## 0. Advertencia que manda sobre todo lo demás
+
+**Hoy, un cliente genérico con `quote_mode` automático envía el presupuesto de productos + IVA
+directo al cliente final, sin revisión del dueño, sin despacho, sin abono y sin mirar el stock**
+(`zero/orchestrator.py:1918-1921` calcula el presupuesto y `:2004-2006` lo agrega a la respuesta;
+ver `docs/diseno-presupuestos-genericos.md` sección 0). El flujo de revisión por el dueño existe
+solo para PoolEdge (`QUOTE_REVIEW_REQUIRED_CLIENT_IDS`, `zero/config.py:237`).
+
+**Por eso todo cliente nuevo debe quedar con la cotización en MANUAL** hasta que estén los
+presupuestos genéricos (en construcción). En manual el agente pide los datos y no envía montos.
+
+Segunda trampa, del mismo tipo: **un cliente sin perfil guardado está en automático**, tanto para
+respuestas como para presupuestos (`zero/orchestrator.py:1918`, `:2224`; `api.py:1948-1949`), y el
+interruptor maestro y la tarjeta de preparación también lo muestran como automático (leen
+`/api/whatsapp/readiness`, `api.py:1948-1949`). El formulario "Forma de atender" aparece precargado en
+manual para clientes distintos de `zeroai` (`frontend/src/pages/Whatsapp.jsx:392-393`), pero eso es solo lo
+que se ve: **no se guarda hasta pulsar "Guardar reglas"**. El paso 5 lo hace explícito.
+
+## Resumen del orden
+
+| # | Paso | Dónde |
+|---|---|---|
+| 1 | Registrar cliente y plan | Dashboard, `/clientes` |
+| 2 | Ficha, catálogo y FAQ | Dashboard, `/clientes/:id/onboarding` |
+| 3 | Número propio de WhatsApp (puente) | `.env`, reinicio, dashboard `/config` y `/whatsapp` |
+| 4 | Grupo de revisión del dueño | `.env`, reinicio |
+| 5 | Modo del agente, pausas, Atención, Linear | Dashboard `/whatsapp` |
+| 6 | Probar antes de activar | Dashboard (probador) |
+| 7 | Costos | `scripts/costo_llm.py` |
+| 8 | Salud y respaldo | `scripts/revisar-salud.py`, timers |
+| 9 | Lista final y qué decirle al cliente | esta página |
+
+Dato práctico: el backend (`zero-backend`, puerto 8800) lee `.env` al arrancar. Cada vez que este
+runbook dice "reinicia el backend": `sudo systemctl restart zero-backend` y comprueba con
+`curl -s http://localhost:8800/api/health` (ruta abierta, `api.py:87`, `:574`). Los comandos de
+servicios salen de `start.sh`.
+
+---
+
+## 1. Registrar cliente y plan
+
+**Qué hacer.** En el dashboard, `/clientes`, botón **Nuevo cliente** (`frontend/src/pages/Clientes.jsx:66`).
+Escribe el nombre del negocio y elige plan. El id se deriva solo: minúsculas y solo `a-z0-9`
+(`Clientes.jsx:132`), p. ej. "Mar Austral" queda `maraustral`. Mira el id que se muestra antes de crear;
+**ese id es el que se usa en todo lo demás** (variables de `.env`, `scripts`, URL). Botón
+**Crear y configurar**.
+
+Por debajo llama `POST /api/accounts/{client}/plan` (`api.py:808-815`), que hace `register_client`
+(`zero/memory.py:125`). Valida el plan contra `TIERS` (`zero/config.py:791`).
+
+**Planes (`TIERS`, `zero/config.py:791-820`).** STARTER $50.000, GROWTH $200.000, SCALE $500.000,
+ENTERPRISE a convenir. **Aviso: los planes todavía describen el producto histórico de leads**
+(`leads_per_mo`, canales `cold_call`, `linkedin`, `sdr_ai`; GROWTH incluye "llamadas" y no menciona
+el agente de WhatsApp). El plan de $200.000 está pendiente de reescribir. El dashboard muestra
+segmento y precio, no el contenido. No prometas al cliente lo que dice `TIERS`; ver paso 9.
+
+**Verificar.** El cliente aparece en `/clientes` con su plan (`GET /api/accounts`, `api.py:760`) y en
+el selector global. Por API: `GET /api/clients` incluye el id.
+
+**Si falla.** "Este negocio ya existe": el id derivado choca con otro; cambia el nombre. "No se pudo
+crear": 400 `plan inválido` si el plan no está en `TIERS`. Con Supabase activo las escrituras van a la
+nube (ver nota de memoria del proyecto): no hagas pruebas de creación contra producción.
+
+Cambiar el plan después: selector de plan en la fila del cliente (`Clientes.jsx:93`), misma ruta.
+
+## 2. Ficha, catálogo y FAQ (`/clientes/:id/onboarding`)
+
+En `/clientes`, botón de onboarding en la fila del cliente (`Clientes.jsx:104`), o directo
+`/clientes/<id>/onboarding` (`frontend/src/App.jsx:232`). La página es la lista de chequeo en vivo
+(`GET /api/onboarding/status?client=<id>`, `api.py:3276`) y arriba dice "Listo para salir" cuando los
+pasos obligatorios están completos.
+
+La lista tiene 6 ítems (`zero/onboarding.py:576-616`). **Obligatorios**
+(`ONBOARDING_CHECKLIST_REQUIRED`, `zero/config.py:1058`): `ficha`, `catalogo`, `faq`,
+`whatsapp_conectado`. No bloquea: `grupo_revision`, `huecos_abiertos`.
+
+### 2.1 Ficha
+
+**Qué hacer.** Es texto libre: qué vende la empresa, horarios, despacho, formas de pago, qué no hace.
+Se edita en `/whatsapp`, paso 1 "La ficha de la empresa" (`Whatsapp.jsx:268`), botón **Guardar ficha**.
+La página de onboarding solo enlaza ahí y muestra el historial de versiones (`Onboarding.jsx:347-351`).
+Cada guardado crea una versión; `POST /api/knowledge/rollback?client=<id>&version=N` restaura una
+anterior (`api.py:3170`).
+
+**Verificar.** El ítem "ficha" se pone verde con "N caracteres escritos a mano". Lo importado por
+archivo **no cuenta**: tiene que haber texto escrito fuera de las secciones importadas
+(`onboarding.py:591-594`).
+
+**Si falla.** Si el ítem dice un motivo en lugar de caracteres, la ficha tiene una sección de
+importación dañada (`onboarding.py:583-584`); abre la ficha, corrige o restaura una versión.
+
+### 2.2 Catálogo y FAQ
+
+**Qué hacer.** En los pasos 2 y 3 de la página: **Descargar plantilla** (`GET /api/onboarding/template?kind=catalogo|faq`,
+`api.py:3196`), completarla y subir `.csv` o `.xlsx` (`Onboarding.jsx:127`).
+
+- Catálogo: columnas `sku, nombre, categoria, precio, unidad, descripcion, stock`; obligatorias
+  `nombre` y `precio` (`zero/config.py:1047-1056`).
+- FAQ: `pregunta, respuesta`, ambas obligatorias.
+- Techos: 2 MB por archivo (`ONBOARDING_MAX_BYTES`, `config.py:1031`), 2000 filas
+  (`ONBOARDING_MAX_ROWS`, `:1037`).
+
+Flujo: subir, **vista previa** (`POST /api/onboarding/preview`, `api.py:3213`; no escribe nada),
+revisar filas y errores, **Aplicar** (`POST /api/onboarding/apply`, `api.py:3249`). El botón de aplicar
+solo aparece si **todas** las filas son válidas (el token de aplicación solo sale en ese caso,
+`api.py:3236-3240`). La vista previa vence a los 30 min (`ONBOARDING_PREVIEW_TTL_S`, `config.py:1043`):
+si venció, sube el archivo otra vez. Aplicar regenera solo su sección de la ficha (versión nueva,
+con rollback) y, si es catálogo, la lista de precios.
+
+**Verificar.** Los ítems "catálogo" y "faq" muestran N productos / N preguntas. En el probador (paso 6)
+pregunta por un producto del catálogo.
+
+**Si falla.** 413: archivo sobre 2 MB. 400 `content_base64 no es base64 válido`: el archivo no subió
+entero, reintenta. 409 "agente afinado a mano": solo ocurre con `losetaschile`
+(`ONBOARDING_LOCKED_CLIENTS`, `config.py:1062`), no con un cliente nuevo. Un catálogo con una fila
+inválida no se aplica: corrige el archivo.
+
+**Ojo con `stock`.** La columna existe en la plantilla, pero el presupuesto automático no mira stock
+(paso 0).
+
+### 2.3 Reglas del negocio (sección 6 de la página)
+
+No aplican a un cliente nuevo: solo `losetaschile` tiene flujo de presupuestos
+(`REGLAS_CLIENTES_CON_FLUJO`, `config.py:411`). La página lo dice con ese motivo
+(`api.py:3306-3309`). Los defaults de abono y flete de `config.py` son los de PoolEdge; no los
+prometas a nadie.
+
+## 3. Número de WhatsApp propio (puente por cliente)
+
+Cada negocio atiende por su propio número, con un proceso "puente" de `whatsapp-web.js` por cliente
+(`zero/whatsapp_web.py:142-170`). No usa la API de Meta.
+
+**Recomendación: usa un número DEDICADO al agente**, no el celular personal del dueño ni un número
+que ya use para vender. `whatsapp-web.js` automatiza WhatsApp Web, no es la API oficial: existe riesgo
+de baneo del número. Si lo banean, el negocio pierde ese número. Dile esto al cliente antes de
+vincular (ver paso 9).
+
+### 3.1 Dar de alta el puerto en `.env`
+
+**Qué hacer.** En el `.env` del repo (no se versiona), agrega o amplía
+`WHATSAPP_WEB_CLIENT_PORTS`, un JSON `{"<id>": <puerto>}`:
+
+```
+WHATSAPP_WEB_CLIENT_PORTS={"losetaschile": 8891, "<id>": 8892}
+```
+
+Reglas que el código aplica (`zero/whatsapp_web.py:100-116`): el id es alfanumérico
+(`isalnum`), el puerto está entre 1024 y 65535, **único por cliente y distinto de 8810** (8810 es el
+puente del cliente por defecto), y nunca se infiere un puerto. Un JSON roto o un puerto repetido hace
+que el backend levante un `RuntimeError("WHATSAPP_WEB_CLIENT_PORTS inválido")`: **respeta las comillas y
+revisa que no pises los clientes que ya estaban en la variable**.
+
+El puente también necesita `WHATSAPP_WEB_BRIDGE_TOKEN` (≥ 32 caracteres, `zero/whatsapp_web.py:544`,
+`whatsapp-web-bridge/index.js:52-55`); si el puente por defecto ya funciona, ya existe. No lo copies a
+ningún documento.
+
+**Reinicia el backend** (`sudo systemctl restart zero-backend`): al arrancar levanta un puente por cada
+entrada (`start_bridge`, `whatsapp_web.py:80-100`; llamado desde `api.py:3728`). La sesión queda en
+`whatsapp-web-bridge/.session-<id>` (`whatsapp_web.py:141`).
+
+> Reiniciar el backend corta por un momento a **todos** los clientes (los puentes son hijos del
+> backend). Hazlo fuera del horario de atención de los negocios activos.
+
+### 3.2 Elegir el proveedor "web" para el cliente
+
+En el dashboard, `/config`, sección WhatsApp: selector **Proveedor de WhatsApp** = `web`
+(`frontend/src/pages/Config.jsx:217`; guarda `WHATSAPP_PROVIDER` por cliente vía
+`POST /api/integrations?client=<id>&channel=whatsapp`, `api.py:1363`). Si el cliente no tiene aún un
+puerto en `WHATSAPP_WEB_CLIENT_PORTS` responde 409 "Este negocio aún no tiene una sesión de WhatsApp
+Web propia" (`api.py:1374-1377`): vuelve al paso 3.1.
+
+### 3.3 Guardar el número y vincular por QR
+
+1. En `/whatsapp`, tarjeta "Forma de atender" (`Whatsapp.jsx:384`), campo **Número receptor de esta
+   empresa**: solo dígitos con código de país (p. ej. `56912345678`, 8 a 15 dígitos, `api.py:3013-3015`).
+   Si el número ya está en otro cliente responde 409 (`api.py:3018-3022`). **Guárdalo junto con el modo
+   manual del paso 5** (es el mismo botón: `POST /api/agent-profile`).
+2. En `/whatsapp`, tarjeta "WhatsApp Business" (`WebStatusCard`, `Whatsapp.jsx:541`): cuando el puente pide vincular
+   aparece un QR. En el celular del número del negocio: WhatsApp Business → Ajustes → Dispositivos
+   vinculados → Vincular un dispositivo, y escanear. El QR sale de `GET /api/whatsapp/web/status`
+   (`api.py:1889`), refresco cada 5 s.
+
+**Verificar.**
+- La tarjeta pasa a "Número vinculado: <número>" y estado `ready`.
+- El número vinculado debe coincidir con el guardado; si no, la pantalla avisa "no coincide" y las
+  respuestas no saldrán (`Whatsapp.jsx:570`; el backend lo exige en `_whatsapp_web_inbox_request`,
+  `api.py:1960-1966`).
+- La insignia "Número conectado" exige además `OUTBOX_LIVE=1` (`Whatsapp.jsx:557`; `zero/channels.py:298`:
+  sin esa variable los envíos son mock). En producción ya debería estar; **no verificado** en este
+  entorno porque no se lee `.env`.
+- Bandeja: `/whatsapp` muestra los chats; escribe desde otro celular al número y comprueba que llega.
+
+**Si falla.**
+- No aparece QR y el estado es `connecting` eterno: error escondido de `whatsapp-web.js` (ver la nota
+  de memoria "Puente WhatsApp: carrera de ready"); revisa los logs del backend:
+  `journalctl -u zero-backend -n 100`.
+- 503 en `/api/whatsapp/web/status`: el puente no levantó. Revisa que el JSON del `.env` sea válido y que
+  reiniciaste el backend. 409 "WhatsApp Web no está seleccionado": falta el paso 3.2.
+- `/api/webhooks/whatsapp-web` responde 409 "número Web no asignado de forma única" si el número
+  guardado no está en exactamente un cliente (`api.py:2395`).
+
+## 4. Grupo de revisión del dueño
+
+Es un grupo de WhatsApp (el dueño + el número del agente) donde ZERO publica un aviso corto cuando una
+consulta queda para una persona (`REVIEW_GROUP_NOTICE_TEMPLATE`, `zero/config.py:101`). Sin la
+variable no se rompe nada: el caso solo queda en Atención (comentario de `.env.example`).
+
+**Qué hacer.**
+1. Crea el grupo desde el celular del negocio e incluye al dueño. **El número del agente (la cuenta
+   vinculada) tiene que ser miembro**: el puente solo envía a grupos que existen en su cuenta
+   (`whatsapp-web-bridge/index.js:781`).
+2. Obtén el id del grupo (termina en `@g.us`, formato `dígitos-dígitos@g.us` o `dígitos@g.us`,
+   `whatsapp_web.py` y `index.js:777` aceptan `[0-9-]{8,40}@g.us`). La lista de chats del puente
+   incluye los grupos con `id` e `isGroup` (`index.js:679-700`); se lee por
+   `GET /api/whatsapp/web/chats?client=<id>` (`api.py:1974`, exige sesión del dashboard). Escribe un
+   mensaje cualquiera en el grupo para que aparezca arriba. El dashboard los muestra como "Grupo sin
+   nombre" cuando no tienen título (`frontend/src/components/whatsapp/presentation.js:8`).
+   *No existe una pantalla que muestre el id del grupo: hay que sacarlo de esa respuesta JSON* (hueco 9).
+3. En `.env` agrega la variable con el id del cliente en mayúsculas:
+   `<ID>_REVIEW_GROUP_ID=<id@g.us>` (p. ej. `MARAUSTRAL_REVIEW_GROUP_ID`; el nombre exacto lo muestra el
+   ítem "Grupo de revisión" de la lista, `onboarding.py:588`, `client_data.py:131`).
+4. **Agrega ese mismo id a `WHATSAPP_WEB_REVIEW_GROUP_IDS`** (lista separada por comas,
+   `whatsapp-web-bridge/index.js:366`). Esta variable **reemplaza** a `LOSETASCHILE_REVIEW_GROUP_ID`
+   cuando existe (comentario de `.env.example`): si la creas, incluye también el grupo de PoolEdge o dejas de
+   reenviar sus respuestas.
+5. Reinicia el backend.
+
+**Verificar.** El ítem "Grupo de revisión" de `/clientes/<id>/onboarding` se pone verde (solo mira que la
+variable exista, `onboarding.py:588-608`; **no prueba que el grupo exista ni que el número sea miembro**).
+Prueba real: en el probador no sale nada al grupo (es solo un borrador, `api.py:2421`); la prueba es dejar
+que una consulta real quede derivada y ver el aviso "*AVISO ZERO*". Si el aviso falla, `revisar-salud`
+avisa "falló el aviso al grupo de revisión" (`zero/salud_clientes.py:87-88`).
+
+**Si falla.** Un id mal escrito no da error al guardar: el aviso falla al enviar y reintenta recién a los
+30 min (`REVIEW_GROUP_NOTICE_RETRY_MINUTES`). Un mismo chat y motivo avisa una vez cada 6 h
+(`REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS`).
+
+## 5. Modo del agente, pausas, Atención y Linear
+
+### 5.1 Modo del agente (manual a automático)
+
+En `/whatsapp`, tarjeta "Forma de atender" (`ProfileCard`, `Whatsapp.jsx:384`), se guardan juntos
+(`POST /api/agent-profile`, `api.py:3007`): tono, reglas de atención, número receptor, **"Quién responde
+los mensajes"** y **"Presupuestos por WhatsApp"**.
+
+**Alta de un cliente nuevo:**
+- **Quién responde = "Yo respondo desde la bandeja de WhatsApp" (manual).**
+- **Presupuestos por WhatsApp = "Revisión humana: el agente pide los datos y no envía montos" (manual).**
+- Guardar con **Guardar reglas**. Sin este guardado el cliente queda en automático (paso 0).
+- Mientras `quote_mode` sea manual el agente no calcula ni envía montos (`orchestrator.py:1957`).
+- **`quote_mode` se queda en manual aunque pases el agente a automático**, hasta que existan los
+  presupuestos genéricos. Hoy la "revisión humana" para clientes genéricos es esa: el agente deriva y una
+  persona cotiza.
+
+**Pasar a automático (después del paso 6).** Con el interruptor maestro "Agente de WhatsApp"
+(`MasterSwitch`, `Whatsapp.jsx:350`, `POST /api/whatsapp/response-mode`, `api.py:3054`), o cambiando el selector. Al
+pasar de manual a automático, los chats con actividad desde que quedó en manual (últimos 7 días,
+`WHATSAPP_ACTIVATION_PAUSE_DAYS`, `config.py:140`) quedan **pausados sin vencimiento** hasta que los
+liberes en Atención (`api.py:3076-3098`). Si el puente no responde, **no se activa** (503/409): es a propósito.
+
+### 5.2 Pausas
+
+- Pausa manual por chat: desde la bandeja (`POST /api/whatsapp/web/chats/{chat_id}/handoff`, `api.py:2001`);
+  funciona aunque el puente esté caído.
+- Pausa porque el equipo escribió desde el teléfono: dura 12 h desde el último mensaje del equipo
+  (`WHATSAPP_OWNER_PHONE_HANDOFF_HOURS`, `zero/config.py:136`; la aplica `zero/memory.py:326-337`).
+  **Hoy esa pausa solo existe para `losetaschile`** (`WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS`,
+  `config.py:129`; `api.py:2293`). Para un cliente nuevo, que el dueño escriba desde el celular **no pausa
+  al agente**. Dile que responda desde la bandeja del dashboard o que use la pausa del chat (hueco 6).
+- Otras pausas automáticas: mensaje ilegible (audio, sticker) 2 h (`WHATSAPP_UNREADABLE_HANDOFF_HOURS`,
+  `config.py:126`); cliente que pide una persona o está molesto, sin vencimiento.
+
+### 5.3 Atención
+
+En `/whatsapp`, sección "Lo que el agente no pudo resolver" (`Whatsapp.jsx:151`,
+`GET /api/whatsapp/attention`, `api.py:2068`). Cada caso se responde (se envía desde ahí), se
+alias-a, se descarta o, si es un pedido, se manda a Linear. Solo lo ven admin y cco
+(`api.py:2064-2066`). Revísala a diario las primeras semanas: es la cola de lo que el agente no supo.
+
+### 5.4 Linear para pedidos
+
+Los casos de tipo `pedido` (algo que el negocio pide que el producto haga) se envían a Linear con el
+botón del caso (`POST /api/whatsapp/attention/linear`, `api.py:2106`). Requiere `LINEAR_API_KEY` en el
+entorno (se guarda y prueba en `/config`, `api.py:3849`, `:3862`); sin ella responde 503. El equipo de
+Linear es `ZER` y la etiqueta `Feature` (`zero/config.py:245-248`). El texto enviado va sin teléfonos ni
+nombres de contactos (`zero/linear.py`, `api.py:2080`).
+
+## 6. Probar el agente ANTES de activarlo
+
+**Qué hacer.**
+1. En `/clientes/<id>/onboarding`, paso 7 "Probar el agente" (componente `AgentTester`,
+   `Onboarding.jsx:366`), o en `/whatsapp` "Probar antes de desplegar" (`Whatsapp.jsx:184`). Escribe como
+   un cliente final. Usa el mismo motor y la misma ficha que el WhatsApp real y **no envía nada ni escribe
+   en el CRM** (`POST /api/whatsapp/simulate`, `api.py:2421`).
+2. Casos mínimos: saludo; precio de 3 productos del catálogo; algo que no esté en la ficha (debe
+   derivar, no inventar); horario y formas de pago; pedir hablar con una persona; pedir un presupuesto con
+   despacho (debe pedir datos y **no** dar montos si `quote_mode` es manual).
+3. Banco de casos: enlace "Banco de casos de prueba en WhatsApp" (`Onboarding.jsx:368`).
+
+**Verificar.** Cada respuesta usa datos de la ficha/catálogo, no inventa precios ni plazos, y el modo que
+muestra el probador no dice `mock`. **Si dice mock, el motor real no está respondiendo: no actives el
+agente** (`AgentTester.jsx:25,45`; principio 1 de `CLAUDE.md`).
+
+**Si falla.** 400 "el agente falló": motor sin respuesta o sin saldo (ver pasos 7 y 8). Respuestas malas:
+corrige la ficha (se versiona), guarda y vuelve a probar; la página muestra con qué versión de la ficha se
+probó (`GET /api/knowledge`, `api.py:3120`).
+
+**Antes de cualquier envío manual a un cliente final** (responder un caso de Atención, retomar un chat):
+lee el chat real completo en la bandeja (la memoria del bot no ve lo que el equipo escribió a mano),
+respeta el horario hábil del negocio y confirma con Diego si no es un caso rutinario. No hay ninguna
+regla de horario en el código (hueco 11): es disciplina operativa.
+
+`scripts/probar-agente.py --cliente <id>` existe (`scripts/probar-agente.py:32-34`), pero corre un set fijo
+de reglas duras contra el motor local de WhatsApp (por defecto con la ficha de `zeroai`) y sale con código 2
+si el motor no está disponible. Es un chequeo de reglas, no reemplaza el probador.
+
+## 7. Costos
+
+Hoy el motor de WhatsApp es Claude de pago con respaldo gratis (ver `CLAUDE.md`), así que cada cliente
+consume saldo.
+
+- **Costo registrado:** `python3 scripts/costo_llm.py [--dias N] [--cliente X]` (por día y del mes en
+  curso, `scripts/costo_llm.py:1-45`). Es dato crudo del registro de consumo (`zero/consumo.py`).
+- **Tarjeta de saldo de Anthropic en el dashboard:** en `/whatsapp`, solo visible para admin y **solo si el
+  cliente seleccionado es `losetaschile`** (`Whatsapp.jsx:118`). Muestra el saldo anotado/verificado y un
+  enlace a la facturación de Claude (`ClaudeCredit.jsx`, `platform.claude.com/settings/billing`).
+  `revisar-salud` avisa cuando el saldo estimado baja de `LLM_SALDO_AVISO_USD` (`config.py`).
+- **Un cliente nuevo no tiene esa tarjeta ni ese aviso** (hueco 4): vigila el saldo directamente en la
+  consola de Anthropic. Sin saldo, el agente responde con el respaldo gratis, y el aviso "Sin saldo en
+  Anthropic" aparece en las alarmas de motor (`salud_clientes.py:15`).
+- **El costo de un cliente genérico no se separa por cliente:** las llamadas del agente general se
+  registran bajo `whatsapp-general` (`zero/backends.py:45`, `zero/config.py:535`), así que
+  `--cliente <id>` no lo aísla (hueco 5). Para el costo total de lo genérico usa
+  `--cliente whatsapp-general`.
+
+## 8. Salud, avisos y respaldo
+
+**`scripts/revisar-salud.py`** corre cada 30 min como timer (`deploy/zero-salud.timer`, unidad
+`zero-salud.service`). Avisa por WhatsApp al celular del dueño solo ante fallas urgentes, con antirrebote
+de 6 h (`SALUD_REPETIR_MISMO_AVISO_HORAS`, `config.py:759`). Lo puedes correr a mano:
+
+```
+python3 scripts/revisar-salud.py            # revisa y avisa si hay falla
+python3 scripts/revisar-salud.py --probar   # fuerza un aviso de prueba, para verificar el canal
+```
+
+**Vigilancia por cliente** (`zero/salud_clientes.py`, `revisar_clientes`, llamado en
+`scripts/revisar-salud.py:390`). Por cada cliente registrado con WhatsApp (en `WHATSAPP_WEB_CLIENT_PORTS`, con
+número guardado o con credenciales Cloud) revisa: puente caído o pidiendo QR (`problema_puente`, `:23`),
+proporción de fallos del motor sobre 30 % en la última hora (`SALUD_CLIENTE_PROPORCION_FALLOS`), fallo al avisar
+al grupo de revisión, y Atención acumulada sobre 10 casos (`SALUD_CLIENTE_ATENCION_MAX`; sale como
+`[no urgente]`). El aviso empieza con "Cliente <nombre>:".
+
+**Importante: los clientes en modo manual se saltan toda esa revisión** (`salud_clientes.py:66-67`), incluido
+el puente caído. En manual, el agente no responde, así que un puente caído no se nota. Antes de pasar un
+cliente a automático, comprueba el puente a mano en `/whatsapp`.
+
+También detecta agentes de clientes reales que respondieron con motor `mock` (`_corrio_en_mock`,
+`scripts/revisar-salud.py:153`).
+
+**Respaldo diario:** `deploy/zero-respaldo.timer` a las 03:30 corre `scripts/respaldo_diario.py`: arma un
+`.tar.gz` cifrado con `.env`, `state.json`, `crm.json`, `users.json`, `.runtime/` y la bandeja sqlite
+(`RESPALDO_*`, `config.py:1216-1223`), lo verifica descifrándolo y conserva los últimos 14. Si falla, avisa.
+El cliente nuevo queda cubierto automáticamente (vive en `state.json`). **La sesión del puente no**: está en
+`whatsapp-web-bridge/.session-<id>` (`whatsapp_web.py:141`) y no figura en `RESPALDO_*` (hueco 8: si se pierde el
+disco habría que volver a escanear el QR; no verificado si `RESPALDO_EXTRA`, que es configuración local, la cubre).
+
+**Verificar al dar de alta.**
+- `systemctl list-timers | grep zero` muestra `zero-salud` y `zero-respaldo`.
+- `python3 scripts/revisar-salud.py` no lista fallas de "Cliente <nombre>".
+- `python3 scripts/respaldo_diario.py` termina sin error (solo si la clave de respaldo está configurada).
+
+## 9. Lista final "listo para salir" y qué decirle al cliente
+
+### Lista
+
+- [ ] Cliente creado con plan (paso 1). Plan acordado por escrito, sabiendo que `TIERS` aún describe leads.
+- [ ] Ficha escrita a mano, catálogo y FAQ aplicados; `/clientes/<id>/onboarding` en "Listo para salir"
+      (ver hueco 1 sobre el ítem de WhatsApp).
+- [ ] Número dedicado vinculado, estado `ready`, y coincide con el número guardado (paso 3).
+- [ ] `<ID>_REVIEW_GROUP_ID` y `WHATSAPP_WEB_REVIEW_GROUP_IDS` definidos; el número del agente es miembro del
+      grupo; backend reiniciado (paso 4).
+- [ ] **Cotización en MANUAL** ("Revisión humana") y guardada (paso 0 y 5.1). Comprobado con
+      `GET /api/whatsapp/readiness?client=<id>` (`api.py:1935`): `quote_mode` = `manual`.
+- [ ] Respuestas en manual hasta terminar el paso 6; luego pasar a automático y revisar los chats pausados
+      en Atención (paso 5.1).
+- [ ] Probador sin `mock`, con los casos mínimos aprobados (paso 6).
+- [ ] `LINEAR_API_KEY` probada si el cliente va a generar pedidos (paso 5.4).
+- [ ] Saldo de Anthropic suficiente (paso 7).
+- [ ] `revisar-salud` sin fallas del cliente; timers `zero-salud` y `zero-respaldo` activos (paso 8).
+- [ ] Al dueño se le explicó cómo contestar sin pisar al agente (paso 5.2) y cuándo mirar Atención.
+- [ ] Primer día: Diego revisa los chats reales y la cola de Atención varias veces.
+
+### Qué decirle al cliente (sin prometer lo que no existe)
+
+Se puede prometer, porque existe y está probado en el código:
+- Un agente de WhatsApp que responde con la ficha, el catálogo y las preguntas frecuentes del negocio.
+- Que **deriva a una persona** lo que no sabe, y avisa en el grupo de revisión y en Atención.
+- Que el negocio puede **tomar cualquier chat** desde la bandeja y pausar al agente.
+- Que arranca en manual y se enciende solo después de probarlo.
+
+**No prometer todavía:**
+- **Presupuestos automáticos con despacho, abono o stock.** Los presupuestos a medida con revisión del dueño
+  solo existen para PoolEdge (`losetaschile`); para clientes nuevos están en construcción (ver
+  `docs/diseno-presupuestos-genericos.md`). Hoy el agente toma los datos y una persona cotiza.
+- **Llamadas, contenido de marketing o campañas.** Vienen después del agente de WhatsApp (`CLAUDE.md`). Que
+  el plan GROWTH de $200.000 diga "cold_call" en `TIERS` no es una promesa vigente.
+- **Un número de leads al mes.** `leads_per_mo` es del producto histórico.
+- **Estabilidad garantizada del número.** Es WhatsApp Web automatizado, no la API oficial: hay riesgo de
+  bloqueo del número, por eso se recomienda un número dedicado y no el personal.
+- **Disponibilidad 24/7.** El servicio corre en el PC de Diego (`ZERO hosting decision`); si el equipo se apaga,
+  el agente deja de responder. El aviso al dueño sale solo si el PC sigue vivo.
+
+---
+
+## Huecos encontrados (no se arreglaron)
+
+1. **La lista de chequeo nunca da "Listo" para un cliente que usa puente web.** El ítem obligatorio
+   `whatsapp_conectado` solo se cumple con token y phone ID de la API de Meta
+   (`api.py:3283` llama `configured(client, "whatsapp")`, definido en `zero/client_integrations.py:38-39`
+   como `WHATSAPP_TOKEN and WHATSAPP_PHONE_ID`; ítem en `zero/onboarding.py:601-604`; obligatorio en
+   `zero/config.py:1058`). Un cliente con puente web propio queda para siempre en "En preparación" y la acción
+   sugerida ("carga el token y el phone ID de WhatsApp en Configuración") es la ruta equivocada. Se deduce de
+   la lectura del código; no se ejecutó contra un cliente real.
+2. **Un cliente sin perfil guardado está en automático en respuestas y presupuestos**
+   (`zero/orchestrator.py:1918`, `:2224`; `api.py:1948-1949`, `:3039`). El formulario del dashboard lo
+   precarga en manual (`Whatsapp.jsx:392-393`) mientras el backend lo trata como automático hasta guardar
+   (`Whatsapp.jsx:408` compara contra `'automatic'`): la pantalla y el estado real no coinciden. Un cliente
+   nuevo no nace en manual. Mitigación parcial: el envío
+   por el puente se frena si no hay perfil (`zero/whatsapp_web.py:513-514`, "No se pudo verificar el estado de
+   atención del chat"), pero eso es un efecto lateral, no una política.
+3. **Presupuesto automático sin revisión para clientes genéricos** (`zero/orchestrator.py:1918-1921`,
+   `:2004-2006`; `docs/diseno-presupuestos-genericos.md` sección 0). Es la advertencia del paso 0. El selector
+   `quote_mode` del dashboard (`Whatsapp.jsx:440`) ofrece "Automático" para cualquiera sin avisar de esto.
+4. **Saldo de Anthropic solo para PoolEdge.** La tarjeta (`Whatsapp.jsx:118`), los endpoints
+   (`api.py:1909-1925`, `if client != CLIENT`) y el aviso de `revisar-salud` (`scripts/revisar-salud.py:303-321`,
+   `zero/pooledge_credit.py:12`) están amarrados a `losetaschile`. Un cliente nuevo no tiene vigilancia de saldo.
+5. **El costo de los clientes genéricos no se separa por cliente:** se registra como `whatsapp-general`
+   (`zero/backends.py:45`, `:66`, `:92`; `zero/config.py:535`). `scripts/costo_llm.py --cliente <id>` no sirve
+   para un cliente nuevo.
+6. **La pausa de 12 h tras un mensaje del equipo solo aplica a `losetaschile`**
+   (`zero/config.py:129`, `zero/client_data.py:128`, `api.py:2293-2294`). El runbook pedía documentarla como
+   regla general; para un cliente nuevo el agente no se pausa cuando el dueño escribe desde el teléfono.
+7. **`revisar-salud` ignora a los clientes en modo manual** (`zero/salud_clientes.py:66-67`), incluido el puente
+   caído o pidiendo QR. Un cliente recién vinculado, en manual, no genera alarmas.
+8. **Las sesiones del puente por cliente (`whatsapp-web-bridge/.session-<id>`, `zero/whatsapp_web.py:141`) no
+   aparecen en `RESPALDO_ARCHIVOS`/`RESPALDO_DIRECTORIOS` (`zero/config.py:1216-1218`).** Si un `RESPALDO_EXTRA`
+   local las cubre, no es verificable desde el repo.
+9. **No hay pantalla para obtener el id del grupo de revisión.** Hay que leer `id` en la respuesta de
+   `GET /api/whatsapp/web/chats` (`api.py:1974`; el puente lo entrega en `whatsapp-web-bridge/index.js:690-700`).
+   La lista de chequeo no comprueba que el grupo exista ni que el agente sea miembro (`zero/onboarding.py:605-608`,
+   solo mira que la variable exista).
+10. **`WHATSAPP_WEB_REVIEW_GROUP_IDS` reemplaza a `LOSETASCHILE_REVIEW_GROUP_ID`** (`whatsapp-web-bridge/index.js:366`;
+    comentario en `.env.example`). Al sumar un cliente hay que acordarse de listar también el grupo de PoolEdge;
+    si no, se pierden las respuestas del grupo de PoolEdge. Y el puente de cada cliente lee la misma variable
+    global (`whatsapp_web.py:143-146` copia todo `os.environ`).
+11. **No existe regla de "horario hábil" en el código** (grep en `zero/` y `api.py`: no hay
+    ninguna regla de horario de atención; la idea solo está en las notas de trabajo). El paso 6 lo trata como disciplina operativa.
+12. **Los planes (`TIERS`, `zero/config.py:791-820`) siguen describiendo el producto de leads** y se publican en
+    `GET /api/public/plans` (`api.py:600-615`), que consume la landing. El plan de $200.000 aún habla de
+    leads/llamadas y está pendiente de reescribir (pedido de Diego).
+13. **Etiqueta del dashboard desactualizada:** la tarjeta de WhatsApp Web dice "Las respuestas del agente usan
+    el motor local" (`frontend/src/pages/Whatsapp.jsx:569`) y el respaldo habla de "motor local" (`:679-682`),
+    pero Ollama está apagado desde 2026-11-08 y el motor es Claude con respaldo (`CLAUDE.md`). No afecta la
+    operación; confunde a quien lea la pantalla.

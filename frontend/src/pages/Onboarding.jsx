@@ -202,7 +202,7 @@ function Importar({ client, kind, nombre, onApplied }) {
 
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const mostrar = (v) => (typeof v === 'boolean' ? (v ? 'Sí' : 'No') : typeof v === 'object' && v !== null
-  ? Object.entries(v).map(([k, x]) => `${k}: ${x}`).join(' · ') : String(v))
+  ? Object.entries(v).map(([k, x]) => `${k}: ${x}`).join(' · ') || 'Sin tabla' : String(v))
 
 /* Un dict se edita como lista de pares [clave, valor-en-texto]: el orden de las filas no cambia
    mientras se escribe y una clave a medio teclear no colapsa con otra. */
@@ -230,6 +230,7 @@ function EditorDict({ pares, onChange }) {
 
 function Regla({ regla, client, bloqueado, onSaved }) {
   const esDict = regla.tipo === 'dict'
+  const esInterruptor = regla.nombre === 'presupuestos_activos'
   const [borrador, setBorrador] = useState(esDict ? aPares(regla.valor) : regla.valor)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -249,13 +250,13 @@ function Regla({ regla, client, bloqueado, onSaved }) {
     try {
       await api.setOnboardingReglas(client, { [regla.nombre]: valor })
       toast.success(valor === null ? `${regla.etiqueta}: vuelve al valor por defecto` : `${regla.etiqueta} guardada`)
-      onSaved()
+      await onSaved()
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
 
   return (
     <div className="py-3 border-t border-zinc-100 first:border-t-0">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-zinc-800 flex items-center gap-2">
             {regla.etiqueta}
@@ -265,16 +266,28 @@ function Regla({ regla, client, bloqueado, onSaved }) {
           <div className="text-xs text-zinc-400 mt-0.5">Por defecto: {mostrar(regla.default)}</div>
         </div>
         <div className="shrink-0 flex flex-col items-end gap-2">
-          {regla.tipo === 'bool' ? (
+          {esInterruptor ? (
+            <button type="button" role="switch" aria-label={regla.etiqueta} aria-checked={regla.valor}
+              disabled={bloqueado || busy} onClick={() => guardar(!regla.valor)}
+              className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium disabled:opacity-60">
+              <span aria-hidden="true" className={cn('flex w-10 rounded-full p-0.5',
+                regla.valor ? 'justify-end bg-gold-deep' : 'justify-start bg-zinc-400')}>
+                <span className="h-4 w-4 rounded-full bg-white" />
+              </span>
+              {busy ? 'Guardando…' : regla.valor ? 'Activado' : 'Desactivado'}
+            </button>
+          ) : regla.tipo === 'bool' ? (
             <Select value={borrador ? 'si' : 'no'} disabled={bloqueado} onChange={(e) => setBorrador(e.target.value === 'si')}>
               <option value="si">Sí</option><option value="no">No</option>
             </Select>
+          ) : esDict && bloqueado ? (
+            <div className="text-sm text-zinc-700">{mostrar(regla.valor)}</div>
           ) : esDict ? (
             <EditorDict pares={borrador} onChange={setBorrador} />
           ) : (
             <Input type="number" value={borrador} disabled={bloqueado} onChange={(e) => setBorrador(e.target.value)} className="w-36 text-right" />
           )}
-          {!bloqueado && (
+          {!bloqueado && !esInterruptor && (
             <div className="flex gap-2">
               {regla.sobrescrita && <Button variant="ghost" disabled={busy} onClick={() => guardar(null)}>Volver al default</Button>}
               <Button variant="soft" disabled={busy || !cambiado || duplicada} onClick={() => guardar(aEnviar)}>Guardar</Button>
@@ -302,7 +315,7 @@ function Reglas({ client }) {
     <div>
       {q.data.bloqueado && <p className="text-sm text-zinc-500 mb-2">Este negocio tiene su agente afinado a mano: sus reglas no se editan desde aquí.</p>}
       {q.data.reglas.map((r) => (
-        <Regla key={r.nombre} regla={r} client={client} bloqueado={q.data.bloqueado}
+        <Regla key={`${client}-${r.nombre}`} regla={r} client={client} bloqueado={q.data.bloqueado}
           onSaved={() => qc.invalidateQueries({ queryKey: ['onboarding-reglas', client] })} />
       ))}
     </div>

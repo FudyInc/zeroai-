@@ -40,7 +40,7 @@ def memory_cruda(cid, reglas):
 
 class ReglasTest(unittest.TestCase):
     def test_sin_sobrescritura_es_la_constante_de_config(self):
-        data = client_data(SessionMemory(None), POOL)
+        data = client_data(SessionMemory(None), "nuevo")
         for nombre, constante in config.REGLAS_CLIENTE_DEFAULT.items():
             with self.subTest(regla=nombre):
                 self.assertEqual(data.regla(nombre), getattr(config, constante))
@@ -56,8 +56,7 @@ class ReglasTest(unittest.TestCase):
         memory = memory_with(acme={"abono_clp": 25000})
         self.assertEqual(client_data(memory, "acme").regla("abono_clp"), 25000)
         self.assertEqual(client_data(memory, POOL).regla("abono_clp"), config.LOSETASCHILE_DEPOSIT_CLP)
-        self.assertEqual(client_data(memory, "acme").regla("flete_clp_por_km"),
-                         config.LOSETASCHILE_FLETE_CLP_PER_KM)
+        self.assertEqual(client_data(memory, "acme").regla("flete_clp_por_km"), 0)
 
     def test_tipo_invalido_usa_default_y_avisa(self):
         malas = {"abono_clp": "diez mil", "flete_clp_por_km": True, "horas_chat_abierto": None,
@@ -73,7 +72,7 @@ class ReglasTest(unittest.TestCase):
     def test_reglas_corruptas_no_rompen(self):
         memory = SessionMemory(None)
         memory.clients["acme"] = {"reglas": ["no", "es", "dict"]}
-        self.assertEqual(client_data(memory, "acme").regla("abono_clp"), config.LOSETASCHILE_DEPOSIT_CLP)
+        self.assertEqual(client_data(memory, "acme").regla("abono_clp"), 0)
 
     def test_nombre_desconocido(self):
         with self.assertRaises(KeyError):
@@ -92,7 +91,7 @@ class ReglasTest(unittest.TestCase):
 
 class ValidacionTest(unittest.TestCase):
     def test_numeros_no_finitos_cero_y_negativos(self):
-        for nombre in ("flete_clp_por_km", "horas_estado_revision", "horas_chat_abierto"):
+        for nombre in ("horas_estado_revision", "horas_chat_abierto"):
             for malo in (float("nan"), float("inf"), float("-inf"), 0, -1, -0.5):
                 with self.subTest(regla=nombre, valor=malo):
                     memory = memory_cruda("acme", {nombre: malo})
@@ -104,7 +103,7 @@ class ValidacionTest(unittest.TestCase):
         self.assertEqual(client_data(memory_with(acme={"abono_clp": 0}), "acme").regla("abono_clp"), 0)
         with self.assertLogs("zero.client_data", level="WARNING"):
             valor = client_data(memory_cruda("acme", {"abono_clp": -1}), "acme").regla("abono_clp")
-        self.assertEqual(valor, config.LOSETASCHILE_DEPOSIT_CLP)
+        self.assertEqual(valor, 0)
 
     def test_valores_del_dict_y_dict_vacio(self):
         for malo in ({"p": 0}, {"p": -4}, {"p": float("nan")}, {}):
