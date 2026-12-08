@@ -1,6 +1,14 @@
 # Diseño: presupuestos genéricos para clientes nuevos
 
-> Estado: **propuesta para decidir** (2026-12-08). No hay código cambiado.
+> **Seguimiento del PR 1, verificado en código local el 2026-12-08.** El onboarding permite preparar
+> las reglas de cada cliente genérico con el interruptor apagado. Para activarlo requiere catálogo,
+> grupo de revisión y, si hay abono, datos de transferencia en la ficha. Los valores propios de
+> PoolEdge conservan el abono de $10.000 y el flete de $2.000/km. Su onboarding sigue en solo lectura.
+> El interruptor guarda la configuración. El motor de borradores y la aprobación corresponden a los
+> PR 2 y 3. Quedan para integración el default manual del motor (R7) y la normalización conjunta del
+> nombre del grupo en la publicación y la recepción de respuestas (R10).
+>
+> El resto del documento conserva la propuesta original del 2026-12-08.
 > Base: `origin/main` en `15490ae`. Toda referencia `archivo:línea` se verificó con grep/lectura
 > sobre esa base. Lo que no se pudo confirmar dice **no determinado**.
 
