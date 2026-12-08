@@ -342,6 +342,10 @@ LOSETASCHILE_DISCOUNT_MAX_PCT = 30
 # PoolEdge (id `losetaschile`; "pooledge" nunca fue un cliente real) requiere dirección completa y despacho revisado por una persona antes
 # de emitir un total final (ficha confirmada el 2026-09-29). El cotizador genérico
 # solo suma productos e IVA; no debe enviar ese subtotal como presupuesto final.
+# Decisión de Diego (08-12): un cliente sin perfil guardado cotiza en MANUAL (antes el motor
+# asumía "automatic" mientras el dashboard mostraba "manual"). El modo de RESPUESTA no cambia:
+# el número de ZeroAI no tiene perfil guardado y dejaría de contestar.
+QUOTE_MODE_DEFAULT = "manual"
 QUOTE_REVIEW_REQUIRED_CLIENT_IDS = frozenset({"losetaschile"})
 
 # Nombre que el dashboard muestra para un cliente cuando no coincide con su id.
@@ -1358,6 +1362,8 @@ CRM_RETENIDO_SUFIJO = "-retenido"
 RESPALDO_ARCHIVOS = (".env", "state.json", "crm.json", "crm-retenido.json", "users.json",
                      "agent_activity.json")
 RESPALDO_DIRECTORIOS = (".runtime",)
+RESPALDO_SESIONES_WEB = "whatsapp-web-bridge/.session-*"
+RESPALDO_SESION_EXCLUIR = ("Cache", "Code Cache", "GPUCache", "Service Worker/CacheStorage")
 RESPALDO_SQLITE = ("whatsapp-web-events.sqlite3",)
 RESPALDO_RETENER = 14          # cuántos respaldos diarios se conservan en el destino
 RESPALDO_PBKDF2_ITER = 200_000

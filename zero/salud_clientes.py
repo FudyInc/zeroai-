@@ -63,8 +63,6 @@ def revisar_clientes(memory, *, ahora=None):
     actividad = _actividad(memory, ahora or datetime.now(timezone.utc))
     for cliente in sorted(memory.clients):
         perfil = memory.get_client_agent_profile(cliente)
-        if perfil.get("response_mode") == "manual":
-            continue
         if not (cliente == config.DEFAULT_INBOUND_CLIENT_ID or cliente in puertos
                 or perfil.get("whatsapp_number") or configured(cliente, "whatsapp")):
             continue
@@ -76,6 +74,8 @@ def revisar_clientes(memory, *, ahora=None):
             if problema:
                 fallas.append(aviso_cliente(memory, cliente, problema))
 
+        if perfil.get("response_mode") == "manual":
+            continue
         eventos = actividad[cliente]
         derivados = eventos["whatsapp_review_required"]
         errores = derivados + eventos["pipeline_error"]
