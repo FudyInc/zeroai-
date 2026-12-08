@@ -27,7 +27,7 @@ import unicodedata
 from typing import Any, Dict, List, Optional
 
 from . import config
-from .quotes import (_PRICE_INTENT_RE, _fold, _money, _name_pattern, compute_quote,
+from .quotes import (_PRICE_INTENT_RE, _QTY_WORDS, _fold, _money, _name_pattern, compute_quote,
                      extract_request)
 
 log = logging.getLogger("zero.presupuestos")
@@ -87,26 +87,56 @@ def _skus(data: Any) -> Dict[str, str]:
     return out
 
 
-def _alias(pricing: Dict[str, Any], skus: Dict[str, str]) -> List[Dict[str, Any]]:
-    """Nombres por los que se reconoce cada ítem, en orden de preferencia: nombre completo,
-    SKU, y prefijos del nombre que aparecen en UN solo ítem del catálogo («taladro» si hay un
-    solo taladro). Un prefijo ambiguo («martillo» con dos martillos) no matchea nada."""
+def _raiz(palabra: str) -> str:
+    """Singular aproximado, como el plural simple que acepta `_name_pattern`."""
+    if len(palabra) > 4 and palabra.endswith("es"):
+        return palabra[:-2]
+    return palabra[:-1] if len(palabra) > 3 and palabra.endswith("s") else palabra
+
+
+_ALIAS_CACHE: Dict[Any, Any] = {}
+_ALIAS_CACHE_MAX = 32
+# Prefijos únicos que se guardan por ítem (los más cortos): bastan para «un taladro».
+_CORTOS_POR_ITEM = 2
+
+
+def _alias(pricing: Dict[str, Any], skus: Dict[str, str]) -> Any:
+    """(principales, cortos): nombre completo y SKU de cada ítem; y prefijos del nombre que
+    aparecen en UN solo ítem del catálogo («taladro» si hay un solo taladro). Un prefijo
+    ambiguo («martillo» con dos martillos) no matchea nada. Se calcula una vez por catálogo:
+    O(ítems × palabras²) con un diccionario, sin regex."""
     items = pricing.get("items") or []
-    folded = [_fold(it["name"]).lower() for it in items]
-    full = [{"id": it["id"], "name": it["name"]} for it in items]
-    by_sku = [{"id": it["id"], "name": skus[it["name"]]} for it in items if skus.get(it["name"])]
-    short: List[Dict[str, Any]] = []
+    clave = (tuple((it["id"], it["name"]) for it in items), tuple(sorted(skus.items())))
+    if clave in _ALIAS_CACHE:
+        return _ALIAS_CACHE[clave]
+    contiene: Dict[tuple, set] = {}
+    palabras = {}
     for it in items:
-        words = it["name"].split()
-        for n in range(len(words) - 1, 0, -1):
-            prefix = " ".join(words[:n])
-            last = _fold(words[n - 1]).lower()
-            if len(_fold(prefix)) < 4 or last in _RELLENO:
+        w = [_raiz(x) for x in _fold(it["name"]).lower().split()]
+        palabras[it["id"]] = w
+        for i in range(len(w)):
+            for j in range(i + 1, len(w) + 1):
+                contiene.setdefault(tuple(w[i:j]), set()).add(it["id"])
+    principales = ([{"id": it["id"], "name": it["name"]} for it in items] +
+                   [{"id": it["id"], "name": skus[it["name"]]} for it in items if skus.get(it["name"])])
+    cortos: List[Dict[str, Any]] = []
+    for it in items:
+        words, w = it["name"].split(), palabras[it["id"]]
+        if len(words) != len(w):
+            continue
+        guardados = 0
+        for n in range(1, len(words)):
+            if guardados >= _CORTOS_POR_ITEM:
+                break
+            if len("".join(w[:n])) < 4 or w[n - 1] in _RELLENO:
                 continue
-            pattern = _name_pattern(prefix)
-            if sum(1 for name in folded if pattern.search(name)) == 1:
-                short.append({"id": it["id"], "name": prefix})
-    return full + by_sku + short
+            if contiene.get(tuple(w[:n])) == {it["id"]}:
+                cortos.append({"id": it["id"], "name": " ".join(words[:n])})
+                guardados += 1
+    if len(_ALIAS_CACHE) >= _ALIAS_CACHE_MAX:
+        _ALIAS_CACHE.pop(next(iter(_ALIAS_CACHE)))
+    _ALIAS_CACHE[clave] = (principales, cortos)
+    return principales, cortos
 
 
 # Palabras que no cierran un nombre corto («Martillo de» no es un nombre).
@@ -156,81 +186,112 @@ _NO_COMUNA = {"por", "porfa", "porfavor", "pf", "plis", "gracias", "y", "con", "
               "hoy", "manana", "urgente", "cuanto", "cuanta", "cual", "que", "si", "o"}
 
 
-def _entrega(textos: List[str], tabla: Dict[str, Any]) -> Dict[str, Optional[str]]:
-    """Retiro o despacho, y la comuna. Lee del más reciente al más antiguo: lo último que
-    dijo el cliente manda. La comuna se reconoce contra la tabla (sin tildes ni mayúsculas);
-    sin tabla, se toma la frase «despacho a X» solo para mostrarla (el monto queda por
-    confirmar)."""
-    tipo: Optional[str] = None
-    comuna: Optional[str] = None
+def _afirma(regex: re.Pattern, t: str) -> bool:
+    """¿Alguna mención sin negar? «no retiro», «sin despacho», «ni envío» no cuentan."""
+    return any(not {"no", "sin", "ni"} & set(t[:m.start()].split()[-3:]) for m in regex.finditer(t))
+
+
+def _comuna_en(t: str, visible: str, claves: List[Any]) -> Optional[str]:
+    for folded, original in claves:
+        if folded and re.search(r"\b" + re.escape(folded) + r"\b", t):
+            return original
+    m = _COMUNA_LIBRE_RE.search(t)
+    palabras = []
+    for palabra in (visible[m.start(1):m.end(1)].split() if m else []):
+        if _fold(palabra) in _NO_COMUNA:
+            break
+        palabras.append(palabra)
+    if palabras and not _RETIRO_RE.search(_fold(" ".join(palabras))):
+        return " ".join(palabras).title()
+    return None
+
+
+def _entrega(textos: List[str], tabla: Dict[str, Any]) -> Dict[str, Any]:
+    """Retiro o despacho, y la comuna. Manda el mensaje más reciente que habla de la entrega.
+    Si ese mensaje es ambiguo («retiro o despachan?») o niega sin elegir («no quiero
+    despacho»), queda sin dato: el dueño lo confirma. La comuna se reconoce contra la tabla
+    (sin tildes ni mayúsculas); sin tabla, «despacho a X» solo se muestra (monto por
+    confirmar). `del_historial`: algo salió de un mensaje anterior, no del actual."""
     claves = sorted(((_fold(c).lower().strip(), c) for c in tabla), key=lambda kc: -len(kc[0]))
-    for texto in reversed(textos):
+    vistos = []
+    for texto in textos:
         original = unicodedata.normalize("NFC", texto or "").lower()
         t = _fold(original)
         # Mismo largo ⇒ los índices calzan y la comuna se muestra con su tilde/ñ.
-        visible = original if len(original) == len(t) else t
-        if comuna is None:
-            for folded, original in claves:
-                if folded and re.search(r"\b" + re.escape(folded) + r"\b", t):
-                    comuna = original
+        vistos.append((t, original if len(original) == len(t) else t))
+    for k in range(len(vistos) - 1, -1, -1):
+        t, visible = vistos[k]
+        retiro, despacho = _afirma(_RETIRO_RE, t), _afirma(_ENTREGA_RE, t)
+        comuna = None if retiro else _comuna_en(t, visible, claves)
+        if not (retiro or despacho or comuna or _RETIRO_RE.search(t) or _ENTREGA_RE.search(t)):
+            continue                                    # este mensaje no habla de la entrega
+        del_historial = k != len(vistos) - 1
+        if retiro and (despacho or comuna):
+            return {"tipo": None, "comuna": None, "del_historial": del_historial}
+        if retiro:
+            return {"tipo": "retiro", "comuna": None, "del_historial": del_historial}
+        if not (despacho or comuna):                     # solo negaciones: no eligió
+            return {"tipo": None, "comuna": None, "del_historial": del_historial}
+        if comuna is None:                               # «con despacho»: la comuna, de antes
+            for j in range(k - 1, -1, -1):
+                comuna = _comuna_en(vistos[j][0], vistos[j][1], claves)
+                if comuna:
+                    del_historial = True
                     break
-        if comuna is None:
-            m = _COMUNA_LIBRE_RE.search(t)
-            palabras = []
-            for palabra in (visible[m.start(1):m.end(1)].split() if m else []):
-                if _fold(palabra) in _NO_COMUNA:
-                    break
-                palabras.append(palabra)
-            if palabras and not _RETIRO_RE.search(_fold(" ".join(palabras))):
-                comuna = " ".join(palabras).title()
-        if tipo is None:
-            if _RETIRO_RE.search(t):
-                tipo = "retiro"
-            elif _ENTREGA_RE.search(t) or comuna:
-                tipo = "despacho"
-        if tipo and (comuna or tipo == "retiro"):
-            break
-    if tipo == "retiro":
-        comuna = None
-    elif comuna and tipo is None:
-        tipo = "despacho"
-    return {"tipo": tipo, "comuna": comuna}
+        return {"tipo": "despacho", "comuna": comuna, "del_historial": del_historial}
+    return {"tipo": None, "comuna": None, "del_historial": False}
+
+
+_HAY_CANTIDAD_RE = re.compile(r"\d|\b(?:" + "|".join(_QTY_WORDS) + r")\b")
 
 
 def extraer(data: Any, message: str) -> Dict[str, Any]:
     """{"pedido": [{"id","qty"}], "unmatched": [texto]} del mensaje, contra el catálogo:
     nombre completo, SKU y nombre corto único. Mismo gate que `extract_request`: cantidad
     explícita o intención de precio; una mención suelta no es un pedido."""
+    vacio = {"pedido": [], "unmatched": []}
+    msg = _fold(message or "").lower()
+    # Barato primero: sin número, cantidad en palabras ni intención de precio no hay pedido
+    # («hola» no recorre el catálogo).
+    if not msg.strip() or not (_HAY_CANTIDAD_RE.search(msg) or _PRICE_INTENT_RE.search(msg)):
+        return vacio
     pricing = data.price()
     if not pricing.get("items"):
-        return {"pedido": [], "unmatched": []}
-    aliases = {"items": _alias(pricing, _skus(data))}
-    msg = _fold(message or "").lower()
-    if not msg.strip():
-        return {"pedido": [], "unmatched": []}
+        return vacio
+    principales, cortos = _alias(pricing, _skus(data))
+    P, C = {"items": principales}, {"items": cortos}
     # Por segmento («2 TAL-001, 3 DES-002»): sobre el mensaje entero `extract_request` toma
     # el número más a la izquierda que cierre la expresión, y un SKU con dígitos («001»)
-    # pasaba por cantidad. «precio» solo abre el gate en el segmento; el gate real es abajo.
+    # pasaba por cantidad. «precio» solo abre el gate del segmento; el gate real es abajo.
+    # Un nombre corto no cuenta si el nombre completo del mismo ítem está en el segmento:
+    # en «pernos 1/2 x 3 pulgadas», el «x 3» es parte del nombre, no una cantidad.
     explicito = False
     candidatos: List[Dict[str, Any]] = []
     for seg in _SEGMENTOS.split(msg):
-        encontrados = extract_request(seg, aliases)
-        explicito = explicito or bool(encontrados)
-        candidatos += encontrados or extract_request("precio " + seg, aliases)
-    candidatos += extract_request(msg, aliases) or extract_request("precio " + msg, aliases)
+        prim = extract_request(seg, P)
+        prim_todos = prim or extract_request("precio " + seg, P)
+        ids = {r["id"] for r in prim_todos}
+        cort = [r for r in extract_request(seg, C) if r["id"] not in ids]
+        explicito = explicito or bool(prim or cort)
+        candidatos += prim_todos + (cort or [r for r in extract_request("precio " + seg, C)
+                                             if r["id"] not in ids])
+    candidatos += extract_request("precio " + msg, {"items": principales + cortos})
     if not explicito and not _PRICE_INTENT_RE.search(msg):
-        return {"pedido": [], "unmatched": []}
+        return vacio
     pedido: List[Dict[str, Any]] = []
     vistos = set()
     for req in candidatos:
         if req["id"] not in vistos:     # segmento antes que mensaje entero; alias específico antes
             vistos.add(req["id"])
             pedido.append(req)
-    return {"pedido": pedido, "unmatched": _no_encontrado(message, aliases["items"]) if pedido else []}
+    return {"pedido": pedido,
+            "unmatched": _no_encontrado(message, principales + cortos) if pedido else []}
 
 
 # --- cálculo (puro) -----------------------------------------------------------------
 
+# Turnos del cliente que se miran para la entrega (retiro/comuna) del pedido en curso.
+_TURNOS_ENTREGA = 8
 _AGOTADO_RE = re.compile(r"^(?:0+|agotad[oa]s?|sin stock|no hay|no disponible)$")
 
 
@@ -278,7 +339,10 @@ def armar(data: Any, pedido: List[Dict[str, Any]], *, unmatched: Optional[List[s
         despacho = {"estado": "retiro", "clp": 0}
     elif entrega.get("tipo") is None:
         despacho = {"estado": "sin_dato", "clp": None}
-    elif gratis_desde and total_productos >= gratis_desde:
+    elif (gratis_desde and total_productos >= gratis_desde and
+          (not tabla or entrega.get("comuna") in tabla)):
+        # Gratis solo dentro de la cobertura: con tabla, una comuna fuera de ella (o sin
+        # comuna) queda por confirmar; el umbral no promete despacho a cualquier parte.
         despacho = {"estado": "gratis", "clp": 0}
     elif entrega.get("comuna") in tabla and _clp(tabla[entrega["comuna"]]) > 0:
         despacho = {"estado": "tabla", "clp": _clp(tabla[entrega["comuna"]])}
@@ -294,6 +358,8 @@ def armar(data: Any, pedido: List[Dict[str, Any]], *, unmatched: Optional[List[s
         faltan.append("entrega")
     elif despacho["estado"] == "por_confirmar":
         faltan.append("despacho")
+    if entrega.get("del_historial") and despacho["estado"] != "sin_dato":
+        faltan.append("entrega_historial")
     if any(l["stock_estado"] != "ok" for l in lineas):
         faltan.append("stock")
     if unmatched:
@@ -319,7 +385,12 @@ def desde_mensaje(data: Any, message: str,
     pedido = extraer(data, message)
     if not pedido["pedido"]:
         return None
-    textos = [str(t.get("text") or "") for t in (history or [])[-8:] if t.get("role") == "lead"]
+    turnos = list(history or [])
+    # Solo el pedido en curso: lo anterior al último acuse ya fue otro presupuesto.
+    corte = max((i for i, t in enumerate(turnos) if t.get("role") == "agent" and
+                 str(t.get("text") or "").strip() == config.PRESUPUESTO_ACUSE_CLIENTE), default=-1)
+    textos = [str(t.get("text") or "") for t in turnos[corte + 1:][-_TURNOS_ENTREGA:]
+              if t.get("role") == "lead"]
     tabla = _regla(data, "despacho_por_comuna") or {}
     return armar(data, pedido["pedido"], unmatched=pedido["unmatched"],
                  entrega=_entrega([*textos, message], tabla))
@@ -414,12 +485,17 @@ def enviar_a_revision(memory: Any, client_id: str, presupuesto: Dict[str, Any], 
     firmas = memory.clients.setdefault(client_id, {}).setdefault(_FIRMAS, {})
     if firmas.get(lead_key) == firma:
         return {"status": "duplicate", "text": texto}
+    if firmas.get(lead_key) == "?" + firma:
+        # Se publicó «sin confirmación»: no se repite en el grupo, pero tampoco se da por
+        # visto; el pedido repetido vuelve a Atención para que alguien lo mire.
+        return {"status": "error", "text": texto, "motivo": config.PRESUPUESTO_ENVIO_FALLIDO_MOTIVO.format(
+            error=config.REVIEW_GROUP_UNCONFIRMED_MARK)}
     try:
         from .whatsapp_web import send_group_text
         enviado = send_group_text(client_id, to_phone_id, group_id, texto)
     except (RuntimeError, ValueError) as exc:
         if config.REVIEW_GROUP_UNCONFIRMED_MARK in str(exc):
-            firmas[lead_key] = firma    # pudo llegar: no se repite sin que alguien lo mire
+            firmas[lead_key] = "?" + firma    # pudo llegar: no se repite sin que alguien lo mire
         return {"status": "error", "text": texto,
                 "motivo": config.PRESUPUESTO_ENVIO_FALLIDO_MOTIVO.format(error=str(exc)[:160])}
     firmas[lead_key] = firma

@@ -165,6 +165,36 @@ class CalculoTest(unittest.TestCase):
         self.assertIsNone(presupuesto("hola, ¿tienen martillos?"))   # mención suelta, ambigua
 
 
+class RevisorTest(unittest.TestCase):
+    """Hallazgos del revisor: ninguno puede dar un total firme equivocado."""
+    T = {"Maipú": 4990}
+
+    def test_negacion_y_ambiguedad_de_entrega(self):
+        p = presupuesto("2 TAL-001, no retiro, mejor despacho a Maipu", despacho_por_comuna=self.T)
+        self.assertEqual(p["despacho"]["estado"], "tabla")
+        self.assertEqual(presupuesto("2 TAL-001, retiro en tienda o despachan?")["despacho"]["estado"],
+                         "sin_dato")
+        self.assertEqual(presupuesto("2 TAL-001, no quiero despacho")["despacho"]["estado"], "sin_dato")
+
+    def test_entrega_del_historial_se_marca_y_no_cruza_pedidos(self):
+        historia = [{"role": "lead", "text": "despacho a Maipú"}]
+        p = presupuesto("2 TAL-001", history=historia, despacho_por_comuna=self.T)
+        self.assertIn("entrega_historial", p["faltan"])
+        viejo = historia + [{"role": "agent", "text": config.PRESUPUESTO_ACUSE_CLIENTE}]
+        self.assertEqual(presupuesto("2 TAL-001", history=viejo, despacho_por_comuna=self.T)
+                         ["despacho"]["estado"], "sin_dato")
+
+    def test_gratis_no_aplica_fuera_de_la_tabla(self):
+        p = presupuesto("2 TAL-001, despacho a Rancagua", despacho_por_comuna=self.T,
+                        despacho_gratis_desde_clp=10000)
+        self.assertEqual(p["despacho"]["estado"], "por_confirmar")
+
+    def test_saludo_no_recorre_el_catalogo(self):
+        with mock.patch.object(presupuestos, "_alias") as alias:
+            self.assertIsNone(presupuesto("hola, buenas tardes"))
+        alias.assert_not_called()
+
+
 class MatchTest(unittest.TestCase):
     def test_match_por_sku(self):
         p = presupuesto("cotización: 2 TAL-001 y 3 des-002")

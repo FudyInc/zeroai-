@@ -2719,6 +2719,9 @@ class Zero:
                     client_id, text, review["motivo"], chat_id=whatsapp_chat_id or key,
                     contacto=rec.get("name") or rec.get("phone") or "", lead_key=key, tipo="pedido")
             else:
+                # El borrador y su firma quedan en disco ANTES del acuse: si el acuse se cae,
+                # el reintento no repite el borrador en el grupo y el PR 3 lo encuentra.
+                self.memory.save()
                 try:
                     customer_ack = self._deliver(
                         client_id, key, rec.get("phone") or from_contact,
@@ -2736,6 +2739,10 @@ class Zero:
                 self.crm.log(client_id, key, "awaiting_human",
                              "Presupuesto en el grupo de revisión" if review["status"] != "error"
                              else review["motivo"][:200])
+                if customer_ack:
+                    self.crm.log(client_id, key,
+                                 "auto_reply_accepted" if customer_ack["status"] == "sent"
+                                 else "auto_reply_failed", PRESUPUESTO_ACUSE_CLIENTE[:140])
                 self.crm.save()
             return {"matched": True, "manual_review": review["status"] != "error",
                     "intent": "pricing", "company": rec.get("company"),

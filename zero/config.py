@@ -153,6 +153,7 @@ PRESUPUESTO_FALTA = {
     "stock": "stock de {nombres}",
     "no_encontrado": "lo que no se identificó en el catálogo",
     "minimo": "la compra mínima",
+    "entrega_historial": "la entrega (salió de un mensaje anterior)",
 }
 PRESUPUESTO_BORRADOR_PIE = ("Responde citando este mensaje: «ok» para enviarlo así, o corrige: "
                             "«Despacho $6.000», «Retiro», «Fecha: 12/12».")
