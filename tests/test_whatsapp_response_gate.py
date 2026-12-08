@@ -43,6 +43,8 @@ class WhatsAppResponseGateTest(unittest.TestCase):
             "currency": "CLP", "iva_rate": 0.19,
             "items": [{"id": "sitio-web", "name": "sitio web", "unit_price": 12000}],
         }))
+        # Cotización automática solo con el modo activado (QUOTE_MODE_DEFAULT = "manual", 08-12).
+        self.memory.set_client_agent_profile("acme", {"quote_mode": "automatic"})
         with mock.patch.object(self.zero, "dispatch", return_value=self.response(
                 "Te comparto el presupuesto calculado.")) as dispatch:
             result = self.zero.converse_result("acme", "precio de dos sitio web")

@@ -115,6 +115,10 @@ def _client_ports() -> Dict[str, int]:
         raise RuntimeError("WHATSAPP_WEB_CLIENT_PORTS inválido") from exc
 
 
+def has_client_bridge(client_id: str) -> bool:
+    return client_id == config.DEFAULT_INBOUND_CLIENT_ID or client_id in _client_ports()
+
+
 def _terminate_bridge_group(process: subprocess.Popen) -> None:
     """Stop Node and any Chromium children before reusing the browser profile."""
     try:

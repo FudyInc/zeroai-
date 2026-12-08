@@ -75,6 +75,29 @@ class RespaldoTest(unittest.TestCase):
         with _descifrar(Path(r["archivo"]), self.clave) as tar:
             self.assertTrue(any(n.endswith("fuera/scripts/sync.py") for n in tar.getnames()))
 
+    def test_incluye_sesiones_de_cada_cliente_sin_caches_de_chromium(self):
+        puente = self.raiz / "whatsapp-web-bridge"
+        for cliente in ("uno", "dos"):
+            perfil = puente / f".session-{cliente}" / "session" / "Default"
+            for directorio in ("IndexedDB", "Cache", "Code Cache", "GPUCache",
+                               "Service Worker/CacheStorage", "Service Worker/Database"):
+                carpeta = perfil / directorio
+                carpeta.mkdir(parents=True)
+                (carpeta / "datos").write_text(cliente)
+        (puente / "index.js").write_text("javascript")
+        r = rd.respaldar(self.raiz, self.destino, self.clave, extra=[])
+        with _descifrar(Path(r["archivo"]), self.clave) as tar:
+            esperados = set()
+            for cliente in ("uno", "dos"):
+                sesion = f"whatsapp-web-bridge/.session-{cliente}"
+                self.assertIn(sesion + "/", r["incluidos"])
+                for directorio in ("IndexedDB", "Service Worker/Database"):
+                    nombre = f"repo/{sesion}/session/Default/{directorio}/datos"
+                    self.assertEqual(tar.extractfile(nombre).read(), cliente.encode())
+                    esperados.add(nombre)
+            self.assertEqual({n for n in tar.getnames() if n.startswith("repo/whatsapp-web-bridge/")},
+                             esperados)
+
     def test_clave_equivocada_no_descifra(self):
         r = rd.respaldar(self.raiz, self.destino, self.clave, extra=[])
         otra = Path(self.tmp.name) / "otra"; otra.write_text("o" * 48)

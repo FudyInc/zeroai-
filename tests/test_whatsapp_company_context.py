@@ -73,6 +73,9 @@ class CompanyContextTest(unittest.TestCase):
             "items": [{"id": "sitio-web", "name": "sitio web",
                        "unit_price": 12000}],
         }))
+        # Desde el 08-12 un cliente sin perfil cotiza en manual (QUOTE_MODE_DEFAULT): la
+        # cotización automática solo con el modo activado explícitamente.
+        self.memory.set_client_agent_profile("acme", {"quote_mode": "automatic"})
         result = self.zero.converse_result("acme", "precio de dos sitio web")
         self.assertEqual(result["quote"]["lines"][0]["qty"], 2)
         self.assertIn("$", result["reply"])

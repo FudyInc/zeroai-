@@ -389,7 +389,7 @@ function ProfileCard({ client, profileQ, vendor }) {
   useEffect(() => {
     setProfile({ tone: profileQ.data?.profile?.tone || '', instructions: profileQ.data?.profile?.instructions || '',
       whatsapp_number: profileQ.data?.profile?.whatsapp_number || '',
-      quote_mode: profileQ.data?.profile?.quote_mode || (client === 'zeroai' ? 'automatic' : 'manual'),
+      quote_mode: profileQ.data?.profile?.quote_mode || 'manual',
       response_mode: profileQ.data?.profile?.response_mode || (client === 'zeroai' ? 'automatic' : 'manual') })
   }, [client, profileQ.data])
 
@@ -405,7 +405,7 @@ function ProfileCard({ client, profileQ, vendor }) {
   const saved = profileQ.data?.profile || {}
   const dirty = profile.tone !== (saved.tone || '') || profile.instructions !== (saved.instructions || '') ||
     profile.whatsapp_number !== (saved.whatsapp_number || '') ||
-    profile.quote_mode !== (saved.quote_mode || 'automatic') ||
+    profile.quote_mode !== (saved.quote_mode || 'manual') ||
     profile.response_mode !== (saved.response_mode || 'automatic')
 
   return (

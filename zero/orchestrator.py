@@ -24,7 +24,7 @@ from .config import (LOSETASCHILE_AGENT, PRESUPUESTO_ACUSE_CLIENTE, REVIEW_GROUP
                      REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
                      REVIEW_GROUP_NOTICE_RETRY_MINUTES, REVIEW_GROUP_NOTICE_TEMPLATE,
                      REVIEW_GROUP_UNCONFIRMED_MARK,
-                     WHATSAPP_UNREADABLE_HANDOFF_HOURS,
+                     QUOTE_MODE_DEFAULT, WHATSAPP_UNREADABLE_HANDOFF_HOURS,
     LOSETASCHILE_CHOICE_STYLE,
     LOSETASCHILE_PAVER_PRICE_IDS,
     LOSETASCHILE_FULGET_REPLY, LOSETASCHILE_GREETING_TAIL,
@@ -1915,7 +1915,7 @@ class Zero:
             return {"reply": ("Para preparar su presupuesto necesito confirmar "
                               "productos, cantidades y la dirección completa de entrega. "
                               "¿Me comparte esos datos?"), "intent": "pricing"}
-        quote_mode = profile.get("quote_mode") or "automatic"
+        quote_mode = profile.get("quote_mode") or QUOTE_MODE_DEFAULT
         # Presupuestos genéricos (zero/presupuestos.py): con `presupuestos_activos` el código
         # arma el presupuesto desde el catálogo y va al grupo del dueño (handle_inbound); al
         # cliente, solo el acuse. Nunca un presupuesto sin revisión, ni el modelo con montos.

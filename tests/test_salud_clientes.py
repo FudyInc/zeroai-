@@ -61,13 +61,18 @@ class SaludClientes(unittest.TestCase):
         self.assertNotIn(self.consulta, aviso)
         return aviso
 
-    def test_puente_caido_o_con_qr_aunque_el_estado_diga_ready(self):
-        for caido in (True, False):
-            with self.subTest(caido=caido):
-                self.puente.side_effect = OSError(self.telefono) if caido else None
-                self.puente.return_value = {"state": "ready", "qr": self.consulta}
-                self.aviso()
-                self.puente.assert_called_with("/status", client_id=self.cliente)
+    def test_puente_caido_o_con_qr_en_automatico_y_manual(self):
+        for modo in ("automatic", "manual"):
+            self.registrar(self.cliente, self.telefono, modo=modo)
+            if modo == "manual":
+                self.accion("pipeline_error")  # Solo el puente debe generar un aviso.
+            for caido in (True, False):
+                with self.subTest(modo=modo, caido=caido):
+                    self.puente.side_effect = OSError(self.telefono) if caido else None
+                    self.puente.return_value = {"state": "ready", "qr": self.consulta}
+                    aviso = self.aviso()
+                    self.assertIn("verificar el puente" if caido else "QR", aviso)
+                    self.puente.assert_called_with("/status", client_id=self.cliente)
 
     def test_fallos_del_motor_sobre_el_umbral_en_la_ventana_del_cliente(self):
         self.registrar("otro", "56900000002")
