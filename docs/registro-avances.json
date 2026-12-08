@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-06-config-llaves",
+      "date": "2026-12-06",
+      "type": "change",
+      "title": "Llaves y conexiones en Configuración",
+      "origin": "Pedido de Diego para ingresar llaves desde el dashboard",
+      "summary": "El administrador guarda llaves en campos ocultos, ve solo su terminación y puede probar seis conexiones con consultas de lectura. El panel indica si el respaldo en la nube tuvo éxito.",
+      "status": "verificado en código local",
+      "scope": "Dashboard y API locales",
+      "evidence": "tests/test_config_llaves.py cubre permisos, limpieza y enmascaramiento con proveedores y persistencia simulados. Suite Python completa de 2288 pruebas y compilación del frontend correctas.",
+      "pending": "Verificar con una sesión admin, proveedores y respaldo reales después del despliegue."
+    },
+    {
       "id": "2026-11-20-precios-catalogo-excel-pooledge",
       "date": "2026-11-20",
       "type": "change",

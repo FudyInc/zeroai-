@@ -231,6 +231,13 @@ export const api = {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave }),
     }),
   config: () => req('/api/config'),
+  configLlaves: () => req('/api/config/llaves'),
+  guardarLlave: (nombre, valor) => req('/api/config/llaves', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre, valor }),
+  }),
+  probarLlave: (nombre) => req('/api/config/llaves/probar', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre }),
+  }),
   clientIntegrations: (c) => req('/api/integrations?client=' + q(c)),
   setClientIntegration: (c, channel, values) =>
     req('/api/integrations?client=' + q(c) + '&channel=' + q(channel), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values }) }),
