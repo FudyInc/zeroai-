@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Search, ArrowRight, Building2, User, CornerDownLeft, Loader2 } from 'lucide-react'
+import { ArrowRight, Building2, User, CornerDownLeft, Loader2 } from 'lucide-react'
 import { api } from '../lib/api'
-import { cn } from '../lib/util'
+import { CommandDialog, Command, CommandInput, CommandList, CommandEmpty, CommandItem, CommandShortcut } from './ui/command'
 import { useClientLabel } from '../lib/clientLabels'
 
 const MIN_LEAD_QUERY = 2
@@ -10,8 +9,9 @@ const DEBOUNCE_MS = 300
 
 /* Buscador rápido (Cmd/Ctrl+K): salta entre páginas, cambia de cliente, y —si
    el texto no matchea ninguna página/cliente conocido— busca leads del
-   cliente seleccionado vía GET /api/leads/search (debounced). Mismo patrón
-   visual que el resto de los modales (backdrop + spring). */
+   cliente seleccionado vía GET /api/leads/search (debounced). La cáscara es
+   CommandDialog (components/ui/command: Radix Dialog + glass-strong, con foco
+   atrapado y Esc); la lógica de filtrado y teclado sigue siendo la de aquí. */
 export default function CommandPalette({ open, onClose, pages, clients, currentClient, onNavigate, onSelectClient, onOpenLead, scoped = false }) {
   const clientLabel = useClientLabel()
   const [q, setQ] = useState('')
@@ -86,65 +86,49 @@ export default function CommandPalette({ open, onClose, pages, clients, currentC
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-start justify-center p-4 pt-[12vh]"
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-          <motion.div className="bg-white dark:bg-zinc-50 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl"
-            initial={{ opacity: 0, scale: 0.96, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 12 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-2.5 px-4 border-b border-zinc-100">
-              <Search size={16} className="text-zinc-400 shrink-0" />
-              <input
-                ref={inputRef}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={onKeyDown}
-                placeholder={scoped ? 'Ir a una página o buscar un lead…' : 'Ir a una página, cambiar de cliente o buscar un lead…'}
-                className="flex-1 py-3.5 text-sm outline-none placeholder:text-zinc-400"
-              />
-              {leadSearching
-                ? <Loader2 size={14} className="text-zinc-400 shrink-0 animate-spin" />
-                : <kbd className="text-[10px] text-zinc-400 border border-zinc-200 rounded px-1.5 py-0.5 shrink-0">esc</kbd>}
-            </div>
+    <CommandDialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <Command>
+        <CommandInput
+          ref={inputRef}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={onKeyDown}
+          aria-label="Buscar"
+          placeholder={scoped ? 'Ir a una página o buscar un lead…' : 'Ir a una página, cambiar de cliente o buscar un lead…'}
+          trailing={leadSearching
+            ? <Loader2 size={14} className="text-zinc-400 shrink-0 animate-spin" />
+            : <CommandShortcut>esc</CommandShortcut>}
+        />
 
-            <div className="max-h-80 overflow-y-auto p-2">
-              {items.length === 0 && !leadSearching && (
-                <div className="text-sm text-zinc-400 text-center py-8">
-                  {shouldSearchLeads ? 'Ningún lead coincide.' : 'Sin resultados.'}
-                </div>
+        <CommandList>
+          {items.length === 0 && !leadSearching && (
+            <CommandEmpty>{shouldSearchLeads ? 'Ningún lead coincide.' : 'Sin resultados.'}</CommandEmpty>
+          )}
+          {items.map((item, i) => (
+            <CommandItem
+              key={item.key}
+              active={i === active}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(item)}
+            >
+              {item.kind === 'page' && <ArrowRight size={15} className={i === active ? 'text-gold-deep' : 'text-zinc-400'} />}
+              {item.kind === 'client' && <Building2 size={15} className={i === active ? 'text-gold-deep' : 'text-zinc-400'} />}
+              {item.kind === 'lead' && <User size={15} className={i === active ? 'text-gold-deep' : 'text-zinc-400'} />}
+              <span className="flex-1 min-w-0">
+                <span className="block truncate capitalize">{item.label}</span>
+                {item.kind === 'lead' && item.sub && <span className="block text-xs text-zinc-400 truncate normal-case">{item.sub}</span>}
+              </span>
+              {item.kind === 'client' && item.id === currentClient && (
+                <span className="text-[10px] font-semibold text-gold-deep bg-accent/25 px-1.5 py-0.5 rounded-full shrink-0">actual</span>
               )}
-              {items.map((item, i) => (
-                <button
-                  key={item.key}
-                  onMouseEnter={() => setActive(i)}
-                  onClick={() => choose(item)}
-                  className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left transition-colors',
-                    i === active ? 'bg-champagne/25 text-brand' : 'text-zinc-600 hover:bg-zinc-50',
-                  )}
-                >
-                  {item.kind === 'page' && <ArrowRight size={15} className={i === active ? 'text-gold-deep' : 'text-zinc-400'} />}
-                  {item.kind === 'client' && <Building2 size={15} className={i === active ? 'text-gold-deep' : 'text-zinc-400'} />}
-                  {item.kind === 'lead' && <User size={15} className={i === active ? 'text-gold-deep' : 'text-zinc-400'} />}
-                  <span className="flex-1 min-w-0">
-                    <span className="block truncate capitalize">{item.label}</span>
-                    {item.kind === 'lead' && item.sub && <span className="block text-xs text-zinc-400 truncate normal-case">{item.sub}</span>}
-                  </span>
-                  {item.kind === 'client' && item.id === currentClient && (
-                    <span className="text-[10px] font-semibold text-gold-deep bg-champagne/40 px-1.5 py-0.5 rounded-full shrink-0">actual</span>
-                  )}
-                  {item.kind === 'lead' && !scoped && (
-                    <span className="text-[10px] font-semibold text-pewter bg-pewter/10 px-1.5 py-0.5 rounded-full shrink-0 capitalize">{clientLabel(item.clientId)}</span>
-                  )}
-                  {i === active && <CornerDownLeft size={13} className="text-zinc-300 shrink-0" />}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+              {item.kind === 'lead' && !scoped && (
+                <span className="text-[10px] font-semibold text-pewter bg-pewter/10 px-1.5 py-0.5 rounded-full shrink-0 capitalize">{clientLabel(item.clientId)}</span>
+              )}
+              {i === active && <CornerDownLeft size={13} className="text-zinc-300 shrink-0" />}
+            </CommandItem>
+          ))}
+        </CommandList>
+      </Command>
+    </CommandDialog>
   )
 }

@@ -1,0 +1,17 @@
+[Unit]
+Description=ZeroAI - respaldo diario cifrado: local y subido con rclone (oneshot, disparado por zero-respaldo.timer)
+After=network-online.target
+ConditionPathExists=/srv/zero/zeroai/.env
+
+[Service]
+Type=oneshot
+User=zero
+WorkingDirectory=/srv/zero/zeroai
+EnvironmentFile=/srv/zero/zeroai/.env
+ExecStart=/srv/zero/venv/bin/python scripts/respaldo_diario.py
+# Sube la carpeta RESPALDO_DESTINO a RESPALDO_RCLONE_REMOTO; si esta vacio, no hace nada.
+ExecStartPost=/usr/bin/env bash /srv/zero/zeroai/deploy/servidor/subir-respaldo.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/zero

@@ -167,17 +167,18 @@ export default function App() {
 
   return (
     <AppCtx.Provider value={{ client, setClient, clients, openLead: setLeadKey, openRun: () => setRunOpen(true), runId, setRunId, scoped, role }}>
-      <div className="min-h-screen flex text-zinc-900 bg-[radial-gradient(120%_120%_at_100%_0%,#f2f1ec_0%,#f4f4f4_45%,#f6f5f2_100%)] dark:bg-[radial-gradient(120%_120%_at_100%_0%,#121214_0%,#0B0B0C_45%,#08080A_100%)]">
+      {/* Fondo: --surface en <body> (index.css): degradado suave + grano. */}
+      <div className="min-h-screen flex text-zinc-900">
         <Sidebar client={client} mobileOpen={navOpen} onClose={() => setNavOpen(false)} username={username} fullName={fullName} role={role} authEnabled={authEnabled} />
         <div className="flex-1 min-w-0">
-          <header className="h-[68px] sticky top-0 z-20 bg-white/80 dark:bg-zinc-50/80 backdrop-blur border-b border-zinc-200 flex items-center px-4 md:px-8 gap-3">
+          <header className="glass h-[68px] sticky top-0 z-20 rounded-none border-0 border-b flex items-center px-4 md:px-8 gap-3">
             <button onClick={() => setNavOpen(true)} aria-label="Abrir menú"
-              className="md:hidden p-2 -ml-1 rounded-lg text-zinc-600 hover:bg-zinc-100">
+              className="focus-ring md:hidden p-2 -ml-1 rounded-control text-zinc-600 hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06]">
               <Menu size={20} />
             </button>
             {pathname !== '/' && (
               <button onClick={() => nav(-1)} aria-label="Volver" title="Volver"
-                className="p-2 rounded-lg text-zinc-600 hover:bg-zinc-100 shrink-0 -ml-1 md:ml-0">
+                className="focus-ring p-2 rounded-control text-zinc-600 hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] shrink-0 -ml-1 md:ml-0">
                 <ArrowLeft size={18} />
               </button>
             )}
@@ -186,13 +187,13 @@ export default function App() {
                 El subtítulo es contexto, no navegación, así que desaparece
                 primero y el título recupera el ancho. */}
             <div className="min-w-0 flex-1">
-              <div className="font-display text-lg font-bold leading-tight truncate">{title}</div>
+              <div className="font-display text-lg font-bold tracking-tight leading-tight truncate text-brand">{title}</div>
               <div className="text-xs text-zinc-500 truncate max-sm:hidden">{sub}</div>
             </div>
             <div className="ml-auto flex items-center gap-2">
               <ThemeToggle />
               <button onClick={() => setPaletteOpen(true)} title="Buscar (⌘K)"
-                className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-400 border border-zinc-200 rounded-lg px-2.5 py-1.5 hover:bg-zinc-50 hover:text-zinc-600 transition-colors">
+                className="focus-ring hairline hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-500 rounded-control px-2.5 py-1.5 hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.05] hover:text-zinc-700 transition-colors">
                 <Search size={13} /> <kbd className="font-sans">⌘K</kbd>
               </button>
               {(scoped ? clients.length > 1 : (clients.length > 0 || canAddBusiness)) && (
@@ -260,8 +261,8 @@ export default function App() {
               nav(canSeePage('/whatsapp', role, authEnabled) ? '/whatsapp' : '/clientes')
             }} />
         ) : (
-          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm grid place-items-center p-4" onClick={() => setNewBusinessOpen(false)}>
-            <Card className="w-full max-w-sm p-6 text-center" onClick={(e) => e.stopPropagation()}>
+          <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[3px] grid place-items-center p-4" onClick={() => setNewBusinessOpen(false)}>
+            <Card className="glass-strong w-full max-w-sm p-6 text-center" onClick={(e) => e.stopPropagation()}>
               {businessAccountsError ? <>
                 <p className="text-sm font-medium">No se pudieron cargar los planes.</p>
                 <Button variant="soft" className="mt-4" onClick={() => retryBusinessAccounts()}>Reintentar</Button>
@@ -283,7 +284,7 @@ export default function App() {
           onOpenLead={setLeadKey}
           scoped={scoped}
         />
-        <Toaster richColors position="top-right" toastOptions={{ style: { borderRadius: '12px' } }} />
+        <Toaster richColors position="top-right" offset={{ top: 84, right: 24 }} toastOptions={{ style: { borderRadius: '12px' } }} />
         <WhatsAppAttentionWatcher client={client} enabled={canSeePage('/whatsapp', role, authEnabled)}
           onOpen={(chatId, forClient) => nav('/whatsapp', { state: chatId ? { waChat: chatId, client: forClient } : undefined })} />
       </div>
@@ -312,22 +313,22 @@ function BusinessSwitcher({ clients, client, onSelect, canAdd, onAdd }) {
     <div className="relative shrink-0" ref={root}>
       <button type="button" aria-label="Seleccionar negocio" aria-expanded={open} aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex max-w-[10rem] max-sm:max-w-[7rem] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-300 bg-white dark:bg-zinc-50 px-3 max-sm:px-2 py-2 text-sm text-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-100 focus:outline-none focus:ring-4 focus:ring-champagne/40">
+        className="focus-ring hairline inline-flex max-w-[10rem] max-sm:max-w-[7rem] items-center gap-1.5 rounded-control bg-white/70 dark:bg-white/[0.04] px-3 max-sm:px-2 py-2 text-sm text-zinc-900 hover:bg-white dark:hover:bg-white/[0.07] transition-colors">
         <span className="truncate">{client ? clientLabel(client) : 'Negocios'}</span><ChevronDown size={14} className="shrink-0 text-zinc-500" />
       </button>
       {open && (
-        <div role="menu" aria-label="Negocios" className="absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-200 dark:border-zinc-300 bg-white dark:bg-zinc-50 p-1.5 shadow-lg z-30 max-h-[min(70vh,22rem)] overflow-y-auto">
+        <div role="menu" aria-label="Negocios" className="glass-strong animate-pop-in absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-[14px] p-1.5 z-30 max-h-[min(70vh,22rem)] overflow-y-auto">
           {clients.map((name) => (
             <button key={name} type="button" role="menuitemradio" aria-checked={name === client}
               onClick={() => { onSelect(name); setOpen(false) }}
-              className="w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100 focus:bg-zinc-100 focus:outline-none">
+              className="w-full flex items-center justify-between gap-3 rounded-[8px] px-3 py-2 text-left text-sm text-zinc-700 hover:bg-accent/15 focus:bg-accent/15 focus:outline-none">
               <span className="truncate">{clientLabel(name)}</span>{name === client && <Check size={15} className="shrink-0 text-gold-deep" />}
             </button>
           ))}
           {canAdd && <>
-            {clients.length > 0 && <div className="my-1.5 border-t border-zinc-100 dark:border-zinc-300" />}
+            {clients.length > 0 && <div className="-mx-1.5 my-1.5 border-t border-zinc-900/[0.08] dark:border-white/[0.08]" />}
             <button type="button" role="menuitem" onClick={() => { setOpen(false); onAdd() }}
-              className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-gold-deep hover:bg-champagne/20 focus:bg-champagne/20 focus:outline-none">
+              className="w-full flex items-center gap-2 rounded-[8px] px-3 py-2 text-left text-sm font-semibold text-gold-deep hover:bg-accent/15 focus:bg-accent/15 focus:outline-none">
               <Plus size={15} /> Agregar negocio
             </button>
           </>}
@@ -339,7 +340,7 @@ function BusinessSwitcher({ clients, client, onSelect, canAdd, onAdd }) {
 
 function NoClientsScreen({ username, onLogout }) {
   return (
-    <div className="min-h-screen grid place-items-center bg-[radial-gradient(120%_120%_at_100%_0%,#f2f1ec_0%,#f4f4f4_45%,#f6f5f2_100%)] dark:bg-[radial-gradient(120%_120%_at_100%_0%,#121214_0%,#0B0B0C_45%,#08080A_100%)] p-4">
+    <div className="min-h-screen grid place-items-center p-4">
       <Card className="p-8 w-full max-w-sm text-center">
         <div className="font-display font-bold text-lg tracking-tight text-brand mb-2">Sin clientes asignados</div>
         <div className="text-sm text-zinc-500 mb-6">
@@ -353,7 +354,7 @@ function NoClientsScreen({ username, onLogout }) {
 
 function NoRoleScreen({ username, onLogout }) {
   return (
-    <div className="min-h-screen grid place-items-center bg-[radial-gradient(120%_120%_at_100%_0%,#f2f1ec_0%,#f4f4f4_45%,#f6f5f2_100%)] dark:bg-[radial-gradient(120%_120%_at_100%_0%,#121214_0%,#0B0B0C_45%,#08080A_100%)] p-4">
+    <div className="min-h-screen grid place-items-center p-4">
       <Card className="p-8 w-full max-w-sm text-center">
         <div className="font-display font-bold text-lg tracking-tight text-brand mb-2">Cuenta reconocida, sin rol asignado</div>
         <div className="text-sm text-zinc-500 mb-1">
@@ -455,18 +456,18 @@ function RunModal({ open, onClose, onStarted }) {
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+        <motion.div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[3px] flex items-center justify-center p-4"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { if (!starting) onClose() }}>
-          <motion.div className="bg-white dark:bg-zinc-50 rounded-2xl max-w-md w-full p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
-            initial={{ opacity: 0, scale: 0.96, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 12 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+          <motion.div className="glass-strong panel max-w-md w-full p-6 space-y-4 max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-label="Buscar leads"
+            initial={{ opacity: 0, scale: 0.98, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.98, y: 6 }} transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
             onClick={(e) => e.stopPropagation()}>
-            <div className="text-lg font-bold">Buscar leads</div>
+            <div className="font-display text-lg font-bold tracking-tight text-brand">Buscar leads</div>
             <fieldset disabled={starting}>
               <legend className="text-sm font-medium mb-2">¿Qué motor quieres usar?</legend>
               <div className="grid grid-cols-3 gap-2">
                 {[['openai', 'OpenAI', 'API de pago'], ['anthropic', 'Anthropic', 'API de pago'], ['qwen', 'Qwen', 'Modelo local']].map(([value, label, detail]) => (
-                  <label key={value} className={`rounded-xl border p-3 text-center cursor-pointer ${form.provider === value ? 'border-gold bg-gold/10' : 'border-zinc-200'}`}>
+                  <label key={value} className={`rounded-control border p-3 text-center cursor-pointer transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-offset-2 ${form.provider === value ? 'border-accent bg-accent/10' : 'border-zinc-900/[0.10] dark:border-white/10 hover:border-zinc-900/20'}`}>
                     <input type="radio" name="pipeline-provider" value={value} checked={form.provider === value}
                       onChange={() => { setForm(f => ({ ...f, provider: value })); setRunError('') }} className="accent-gold" />
                     <span className="flex items-center justify-center h-10 mt-2" aria-hidden="true">

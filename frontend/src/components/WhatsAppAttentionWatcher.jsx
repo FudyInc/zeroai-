@@ -38,11 +38,11 @@ export default function WhatsAppAttentionWatcher({ client, enabled, onOpen }) {
     enabled: enabled && showsAttentionQueue(client), refetchInterval: 30000, retry: false,
   })
   const account = status.data?.account || ''
-  // Mismo criterio que la bandeja (WhatsAppWebInbox): número exacto. Si la bandeja
+  // Mismo criterio que la bandeja (whatsapp/WhatsAppInbox): número exacto. Si la bandeja
   // bloquea los chats por número distinto, el aviso tampoco debe mostrarlos.
   const ready = enabled && client === 'losetaschile' && !readiness.isError && !status.isError &&
     status.data?.state === 'ready' && !!readiness.data?.number && account === readiness.data.number
-  // Misma clave e intervalo que la bandeja (WhatsAppWebInbox): en /whatsapp ambos
+  // Misma clave e intervalo que la bandeja (whatsapp/WhatsAppInbox): en /whatsapp ambos
   // comparten una sola consulta en vez de golpear el puente dos veces.
   const chats = useQuery({
     queryKey: ['whatsapp-web-chats', client], queryFn: () => api.whatsappWebChats(client),

@@ -13,6 +13,11 @@ SONNET = "claude-sonnet-4-6"  # sub-agentes críticos en la ruta API.
 
 ZERO_MODEL = FABLE
 
+# --- Día autónomo -------------------------------------------------------------
+# El juez sigue en Claude porque es la puerta que aprueba los commits.
+DIA_MOTOR = {"planificador": "opencode", "ejecutor": "opencode", "juez": "claude"}
+DIA_MODELO_OPENCODE = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+
 # --- Vendors -------------------------------------------------------------------
 # Vendedor asignado a un cliente cuando no se elige uno explícitamente. Debe
 # existir en el catálogo semilla (zero/vendors.py::seed_vendors).
@@ -244,6 +249,48 @@ LINEAR_LABEL_PEDIDO = "Feature"
 LINEAR_TIMEOUT_SECONDS = 15
 LINEAR_TITLE_MAX_CHARS = 120
 
+# Credenciales globales del dashboard. Las credenciales propias de cada negocio
+# se gestionan con zero.client_integrations y requieren un client_id.
+LLAVES_CONFIGURABLES = {
+    "ANTHROPIC_API_KEY": {
+        "etiqueta": "Anthropic", "ayuda": "Acceso al motor Claude.",
+        "prefijo": "sk-ant-", "prueba": "https://api.anthropic.com/v1/models",
+    },
+    "LINEAR_API_KEY": {
+        "etiqueta": "Linear", "ayuda": "Crea pedidos en el equipo de Linear.",
+        "prefijo": "lin_api_", "prueba": LINEAR_API_URL,
+    },
+    "OPENROUTER_API_KEY": {
+        "etiqueta": "OpenRouter", "ayuda": "Acceso a los modelos de OpenRouter.",
+        "prefijo": "sk-or-", "prueba": "https://openrouter.ai/api/v1/key",
+    },
+    "NVIDIA_API_KEY": {
+        "etiqueta": "NVIDIA", "ayuda": "Acceso al catálogo de modelos de NVIDIA.",
+        "prefijo": "nvapi-", "prueba": "https://integrate.api.nvidia.com/v1/models",
+    },
+    "GROQ_API_KEY": {
+        "etiqueta": "Groq", "ayuda": "Acceso al motor de respaldo de WhatsApp.",
+        "prefijo": "gsk_", "prueba": "https://api.groq.com/openai/v1/models",
+    },
+    "ELEVENLABS_API_KEY": {
+        "etiqueta": "ElevenLabs", "ayuda": "Acceso al servicio de voz de ElevenLabs.",
+        "prueba": "https://api.elevenlabs.io/v1/user",
+    },
+    "SUPABASE_KEY": {
+        "etiqueta": "Supabase", "ayuda": "Llave de servicio del proyecto de datos de la agencia.",
+    },
+    "WHATSAPP_VERIFY_TOKEN": {
+        "etiqueta": "Verificación de WhatsApp", "ayuda": "Token del webhook global de Meta.",
+    },
+    "WHATSAPP_APP_SECRET": {
+        "etiqueta": "Secreto de WhatsApp", "ayuda": "Verifica la firma del webhook global de Meta.",
+    },
+    "AUTH_PASSWORD": {
+        "etiqueta": "Contraseña de agencia", "ayuda": "Credencial del acceso heredado de la agencia.",
+    },
+}
+
+
 # Datos personales que se enmascaran antes de mandar texto a Linear (servicio externo).
 # Teléfono = 8+ dígitos con +, espacios, guiones o paréntesis (no atrapa "120 m2" ni "$1.250.000").
 LINEAR_PII_MASK = "[dato oculto]"
@@ -303,6 +350,8 @@ LOSETASCHILE_PAVER_PIECE_SIZES = {
 # Catálogos PDF de diseño (frontend/public/catalog/losetaschile/) con los precios
 # impresos en cada uno. Se envía el PDF solo si TODOS coinciden con la lista vigente;
 # si alguno difiere o falta, se envía el catálogo generado con los precios de la lista.
+# Versión del 2026-11-21 (bordes 11 págs., pastelones 16 págs.). Si cambias el PDF,
+# vuelve a leer sus precios y actualiza esta tabla.
 LOSETASCHILE_CATALOG_PDF_PRICES = {
     "bordes": {
         "borde-ballena-50x40": 5500,
@@ -313,10 +362,18 @@ LOSETASCHILE_CATALOG_PDF_PRICES = {
     "pastelones": {
         LOSETASCHILE_PAVER_PRICE_ID: 1600,
         LOSETASCHILE_PRICE_ID_PASTELON_50: 2600,
-        "deck-madera-50x50": 3600,
+        "pastelon-liso-50x50": 2600,
+        "deck-madera-50x50": 3800,
         "extension-borde-piscina": 3800,
     },
 }
+# Diferencias aceptadas por Diego (2026-12-03): el PDF imprime estos precios, la lista
+# cobra otros y el PDF de diseño se envía igual. Solo se omiten estos ids del resguardo;
+# cualquier otro precio impreso que no coincida sigue enviando el catálogo generado.
+LOSETASCHILE_CATALOG_PDF_ACCEPTED_DIFFS = frozenset({
+    "esquina-piscina-50x50",   # PDF $3.600, lista $3.800
+    "pastelon-liso-50x50",     # PDF $2.600, lista $2.800
+})
 # Cuánto dura el estado «pedido de pastelones en revisión» desde el turno que lo informó:
 # pasado ese plazo el chat vuelve al flujo normal.
 LOSETASCHILE_PAVER_REVIEW_STATE_HOURS = 72
@@ -700,6 +757,15 @@ ALERT_THROTTLE_MINUTES = 30
 # El MISMO problema urgente se vuelve a avisar solo pasado este plazo; uno nuevo,
 # al tiro.
 SALUD_REPETIR_MISMO_AVISO_HORAS = 6
+SALUD_CLIENTE_VENTANA_MIN = 60
+SALUD_CLIENTE_PROPORCION_FALLOS = 0.30
+SALUD_CLIENTE_ATENCION_MAX = 10
+# Servicios de sistema que revisar-salud exige activos, y si el dashboard es un servicio
+# de usuario (PC con `vite dev`). En el servidor el dashboard es estático tras Caddy:
+# la unidad lo cambia con ZERO_SALUD_SERVICIOS (lista separada por comas) y
+# ZERO_SALUD_DASHBOARD_USUARIO=0 (ver deploy/servidor/units/zero-salud.service).
+SALUD_SERVICIOS_SISTEMA = ("zero-backend", "zero-tunnel")
+SALUD_DASHBOARD_USUARIO = True
 
 # --- Mercado activo (2026-07-19) -----------------------------------------------
 # ZeroAI prospecta SOLO en Chile por ahora — decisión explícita de Diego mientras

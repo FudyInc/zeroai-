@@ -32,7 +32,10 @@ imperfecta de un LLM real.
 
 ## Cómo encenderlo
 **Opción A — Anthropic (máxima calidad de prueba):**
-1. Dashboard → Configuración → Anthropic → pega tu `sk-ant-...` (o `ANTHROPIC_API_KEY` en `.env`).
+1. Entra como administrador y abre **Configuración → Llaves y conexiones → Anthropic**.
+   Pega la llave en el campo oculto y pulsa **Guardar**. El aviso indica si quedó respaldada
+   en la nube. **Probar** consulta el catálogo de modelos sin generar mensajes.
+   Flujo verificado en código local el 2026-12-06 con el proveedor simulado.
 2. CLI: `python3 main.py --client acme --tier GROWTH --query "fintech LATAM" --live`
 
 **Opción B — modelo local (destino de producción):**

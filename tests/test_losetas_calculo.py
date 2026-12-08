@@ -45,12 +45,25 @@ class ComoElCotizadorTest(unittest.TestCase):
         self.assertEqual(lineas(RECTO, "riñon", 6, 3), {"borde-recto-nariz-50x50": 40})
         self.assertIsNone(lineas(BALLENA, "riñon", 6, 3))
 
-    def test_extension_con_aprovechamiento_de_cortes(self):
+    def test_extension_compra_todo_el_croquis(self):
+        # Desde el 2026-12-03 el cotizador no junta franjas por defecto: se compran las 120
+        # del croquis y las 2 que se ahorrarían quedan como nota.
         self.assertEqual(lineas(BALLENA, "rectangular", 7.3, 3.2, corridas=2),
                          {"borde-ballena-50x40": 44, "esquina-borde-ballena-50x40": 4,
-                          "extension-borde-piscina": 118})
+                          "extension-borde-piscina": 120})
         ext = extension_rectangular(Fraction("7.3"), Fraction("3.2"), Fraction("0.4"), 2)
-        self.assertEqual((ext["piezas"], ext["cortadas"], ext["ahorradas"]), (120, 24, 2))
+        self.assertEqual((ext["piezas"], ext["cortadas"], ext["ahorro_posible"]), (120, 24, 2))
+        r = calcular_bordes(modelo=BALLENA, forma="rectangular", largo_m=7.3, ancho_m=3.2,
+                            corridas_extension=2)
+        self.assertIn("se podrían comprar 118", " ".join(r["notas"]))
+
+    def test_romana_simple(self):
+        # Diego, 2026-12-03: la romana simple lleva 2 esquinas, no 4.
+        self.assertEqual(lineas(BALLENA, "romana simple", 6, 3),
+                         {"borde-ballena-50x40": 26, "esquina-borde-ballena-50x40": 2,
+                          "borde-ballena-curvo-23x40": 16})
+        self.assertEqual(lineas(RECTO, "romana simple", 6, 3),
+                         {"borde-recto-nariz-50x50": 37, "extension-borde-piscina": 2})
 
     def test_extension_recto(self):
         self.assertEqual(lineas(RECTO, "rectangular", 8.5, 3, corridas=1)["extension-borde-piscina"], 58)

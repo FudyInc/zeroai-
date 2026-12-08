@@ -1,0 +1,23 @@
+[Unit]
+Description=ZeroAI backend (uvicorn, api:app) y puente de WhatsApp que este lanza
+After=network-online.target
+Wants=network-online.target
+# No arranca sin .env: sin él no hay claves ni login y el backend quedaría abierto.
+ConditionPathExists=/srv/zero/zeroai/.env
+
+[Service]
+Type=simple
+User=zero
+WorkingDirectory=/srv/zero/zeroai
+EnvironmentFile=/srv/zero/zeroai/.env
+# Solo loopback: lo único público es Caddy (:443). El puente (:8810) lo lanza el backend.
+ExecStart=/srv/zero/venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8800 --log-level warning
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/zero
+
+[Install]
+WantedBy=multi-user.target
