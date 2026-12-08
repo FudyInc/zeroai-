@@ -238,9 +238,33 @@ class AprobacionTest(unittest.TestCase):
         self.assertEqual(self.puente.cliente, [])
         self.assertTrue(any("*Total: $26.970*" in t for t in self.puente.grupo))
 
-    def test_sin_citar_usa_el_unico_pendiente(self):
+    def test_ok_sin_citar_nunca_envia(self):
+        # Revisor 08-12: un «ok» suelto puede ser para otra conversación del grupo.
         self.preparar()
-        self.assertEqual(self.responder("ok", citado=False)["accion"], "enviado")
+        self.assertEqual(self.responder("ok", citado=False)["accion"], "anotado")
+        self.assertEqual(self.puente.cliente, [])
+        self.assertEqual(self.responder("ok")["accion"], "enviado")   # citando, sí envía
+
+    def test_despacho_absurdo_no_se_aplica(self):
+        self.preparar()
+        out = self.responder("Despacho $5.000.000")
+        self.assertEqual(out["accion"], "no_entendido")
+        self.assertEqual(self.puente.cliente, [])
+
+    def test_otro_escritor_ya_lo_marco_enviando_no_reenvia(self):
+        # Si al recargar el borrador ya no está pendiente (otro proceso lo tomó), no envía.
+        self.preparar()
+        real = self.memory.reload if hasattr(self.memory, "reload") else None
+        def recarga():
+            for b in (self.memory.clients[CID].get(presupuestos.BUCKET) or {}).values():
+                b["status"] = "sending"
+        self.memory.reload = recarga
+        try:
+            self.assertEqual(self.responder("ok")["accion"], "incierto")
+        finally:
+            if real:
+                self.memory.reload = real
+        self.assertEqual(self.puente.cliente, [])
 
     def test_sin_citar_con_dos_pendientes_pide_citar(self):
         self.preparar()

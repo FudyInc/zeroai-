@@ -221,6 +221,10 @@ PRESUPUESTO_GRUPO_PREFIJOS = (
     "Ese presupuesto ya se envió", "Hay un borrador más nuevo", "Hay varios presupuestos pendientes",
     "✅ Enviado al cliente", "⚠️ No se pudo enviar al cliente", "⚠️ Hubo mensajes en el chat",
     "⚠️ El envío anterior de este presupuesto", "*Presupuesto · ")
+# Un despacho sobre este monto se toma como error de tipeo (un cero de más) y no se aplica.
+PRESUPUESTO_DESPACHO_MAX_CLP = 500_000
+PRESUPUESTO_GRUPO_DESPACHO_ALTO = ("El despacho {monto} supera el máximo de {maximo}: parece un error de "
+                                   "tipeo. Escríbelo de nuevo citando el borrador. No se envió nada.")
 PRESUPUESTO_GRUPO_VARIOS = ("Hay varios presupuestos pendientes ({n}): responde citando el borrador que "
                             "corresponde. No se envió nada.")
 

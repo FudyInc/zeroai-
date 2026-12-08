@@ -26,11 +26,16 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import threading
 import unicodedata
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from . import config
+
+# Serializa el tramo recargar → comprobar «pendiente» → marcar «enviando» → guardar, para
+# que dos aprobaciones en hilos del mismo proceso no envíen dos veces al cliente.
+_ENVIO_LOCK = threading.Lock()
 from .quotes import (_PRICE_INTENT_RE, _QTY_WORDS, _fold, _money, _name_pattern, compute_quote,
                      extract_request)
 
@@ -801,6 +806,10 @@ def handle_review_message(memory: Any, message: Dict[str, Any], crm: Any = None)
             memory.save()
             return out
         encontrado = pendientes[0]
+        if lectura["ok"]:
+            # Un «ok» sin citar puede ser para otra conversación del grupo: nunca envía al
+            # cliente. Se anota lo que traiga y se pide citar el borrador para aprobar.
+            lectura = dict(lectura, ok=False, ok_fuerte=False)
     borrador_id, borrador = encontrado
     if not isinstance(borrador.get("presupuesto"), dict):
         return out
@@ -874,6 +883,11 @@ def _atender(memory: Any, client_id: str, message: Dict[str, Any], borrador_id: 
             grupo(config.PRESUPUESTO_GRUPO_COMUNA_DESCONOCIDA.format(comuna=lectura["comuna"]))
             return "no_entendido"
         lectura["comuna"] = comuna
+    if lectura["despacho"] and lectura["despacho"] > config.PRESUPUESTO_DESPACHO_MAX_CLP:
+        grupo(config.PRESUPUESTO_GRUPO_DESPACHO_ALTO.format(
+            monto=_money(lectura["despacho"], borrador["presupuesto"].get("currency", "CLP")),
+            maximo=_money(config.PRESUPUESTO_DESPACHO_MAX_CLP, borrador["presupuesto"].get("currency", "CLP"))))
+        return "no_entendido"
     rev = borrador.setdefault("revision", {})
     if lectura["retiro"]:
         rev.update(retiro=True, despacho=None, comuna=None)
@@ -928,11 +942,28 @@ def _atender(memory: Any, client_id: str, message: Dict[str, Any], borrador_id: 
                                                          motivo="chat del cliente inválido"), *a_enviar)
         return "chat_invalido"
 
+    if not lead:
+        grupo(config.PRESUPUESTO_GRUPO_NO_SE_PUDO.format(telefono=telefono or "?",
+                                                         motivo="borrador sin cliente asociado"), *a_enviar)
+        return "chat_invalido"
+
     # El estado «enviando» queda en disco ANTES del puente: un segundo «ok» que llegue
-    # mientras tanto, o tras una caída, no vuelve a enviar.
-    borrador["status"] = _ESTADO_ENVIANDO
-    borrador["total_final"] = ef["total"]
-    memory.save()
+    # mientras tanto, o tras una caída, no vuelve a enviar. Antes se recarga el estado:
+    # otro escritor (un endpoint del dashboard) pudo guardar un snapshot viejo y no debe
+    # devolver a «pendiente» un borrador que ya está saliendo.
+    with _ENVIO_LOCK:
+        if hasattr(memory, "reload"):
+            cambios = {k: borrador[k] for k in ("revision", "visto_hasta") if k in borrador}
+            memory.reload()
+            fresco = (memory.clients.get(client_id, {}).get(BUCKET) or {}).get(borrador_id)
+            if not fresco or fresco.get("status") != _ESTADO_PENDIENTE:
+                grupo(config.PRESUPUESTO_GRUPO_ENVIO_INCIERTO)
+                return "incierto"
+            fresco.update(cambios)
+            borrador = fresco
+        borrador["status"] = _ESTADO_ENVIANDO
+        borrador["total_final"] = ef["total"]
+        memory.save()
     r = _enviar_cliente(client_id, borrador, message.get("to_phone_id", ""), a_enviar)
     for texto in a_enviar[:r["enviados"]]:
         if lead:
