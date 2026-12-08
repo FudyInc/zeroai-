@@ -746,6 +746,9 @@ ALERT_THROTTLE_MINUTES = 30
 # El MISMO problema urgente se vuelve a avisar solo pasado este plazo; uno nuevo,
 # al tiro.
 SALUD_REPETIR_MISMO_AVISO_HORAS = 6
+SALUD_CLIENTE_VENTANA_MIN = 60
+SALUD_CLIENTE_PROPORCION_FALLOS = 0.30
+SALUD_CLIENTE_ATENCION_MAX = 10
 # Servicios de sistema que revisar-salud exige activos, y si el dashboard es un servicio
 # de usuario (PC con `vite dev`). En el servidor el dashboard es estático tras Caddy:
 # la unidad lo cambia con ZERO_SALUD_SERVICIOS (lista separada por comas) y
