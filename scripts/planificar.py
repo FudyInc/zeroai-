@@ -25,11 +25,13 @@ que entra acá ya está escrito en alguna parte del repo por una persona.
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +39,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from zero.motor_agente import INSTRUCCION_PRIVACIDAD, correr_agente, motor_para
 from zero import tasks              # noqa: E402
 from zero._env import load_env      # noqa: E402
 
@@ -323,28 +326,30 @@ def planificar(objetivos: List[str], senales: Dict[str, List[str]], cupo: int,
                      for t in tasks.listar(abiertas=True)],
         "cupo": cupo,
     }
-    cmd = ["claude", "-p", json.dumps(task, ensure_ascii=False),
-           "--model", modelo, "--append-system-prompt", prompt]
-    # `error` distingue "el planificador no pudo correr" de "corrió y no propuso nada".
-    # Sin esa distinción los dos casos imprimían una salida casi igual y ambos salían
-    # con 0: el 2026-08-30 el OAuth caducado se veía idéntico a un día sin trabajo
-    # pendiente, y el ciclo autónomo siguió "verde" sin planificar nada.
-    try:
-        r = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True, timeout=600)
-        crudo = (r.stdout or "").strip()
-    except Exception as e:   # noqa: BLE001
-        return {"tareas": [], "descartadas": [], "error": f"no se pudo ejecutar: {e}"}
+    # El plan se resuelve con las señales del mensaje. El checkout del timer
+    # contiene el CRM y .env, por lo que opencode arranca en un directorio vacío.
+    motor = motor_para("planificador")
+    contexto = (tempfile.TemporaryDirectory(prefix="zero-plan-")
+                if motor == "opencode" else nullcontext(REPO))
+    with contexto as cwd:
+        ok, crudo, motor = correr_agente(
+            "planificador", json.dumps(task, ensure_ascii=False),
+            sistema=f"{prompt}\n\n{INSTRUCCION_PRIVACIDAD}", cwd=cwd,
+            modelo_claude=modelo, timeout=600,
+        )
+    print(f"planificador ({motor}): {'ok' if ok else 'falló'}")
+    fallo = {"tareas": [], "descartadas": [], "motor": motor}
+    if not ok:
+        return {**fallo, "error": f"{motor}: {crudo}"}
 
     inicio, fin = crudo.find("{"), crudo.rfind("}")
     if inicio == -1:
-        # Corrió, pero no devolvió JSON: la sesión caducada, el binario pidiendo login,
-        # una cuota agotada. Todo eso sale por acá, y ninguno es "no había trabajo".
-        detalle = (r.stderr or "").strip() or crudo or "sin salida"
-        return {"tareas": [], "descartadas": [], "error": f"no devolvió JSON: {detalle[:300]}"}
+        return {**fallo, "error": f"{motor} no devolvió JSON: {crudo[:300]}"}
     try:
         plan = json.loads(crudo[inicio:fin + 1])
     except json.JSONDecodeError as e:
-        return {"tareas": [], "descartadas": [], "error": f"JSON inválido: {e}"}
+        return {**fallo, "error": f"{motor} devolvió JSON inválido: {e}"}
+    plan["motor"] = motor
     plan.setdefault("error", None)
     return plan
 
