@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Users, GitBranch, Trophy, Plus, Rocket, Bell, CheckCircle2 } from 'lucide-react'
+import { Users, GitBranch, Trophy, Plus, Rocket, Bell, CheckCircle2, ChevronDown, MessageCircle } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell, Tooltip } from 'recharts'
 import { api } from '../lib/api'
+import { canSeePage } from '../lib/roles'
 import { STAGES, repliedRecently } from '../lib/util'
 import { Card, CountUp, Skeleton, Button, pageState, Eyebrow, SectionTitle } from '../components/ui'
+import DashboardToday from '../components/DashboardToday'
 import { Segmented } from '../components/Segmented'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { useApp } from '../App'
@@ -23,14 +25,49 @@ const CHART_GROUPS = [
 
 export default function Dashboard() {
   const clientLabel = useClientLabel()
-  const { client, clients, setClient } = useApp()
+  const { client, clients, setClient, role } = useApp()
+  const [salesOpen, setSalesOpen] = useState(false)
+  if (!client) return <NoClient />
+  const hasWhatsApp = canSeePage('/whatsapp', role, Boolean(role))
+
+  return (
+    <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
+      <section className="workspace-section">
+        <WorkspaceHero eyebrow={clientLabel(client)} title="Hoy" icon={MessageCircle}
+          description={hasWhatsApp ? 'Atención, conexión de WhatsApp y borradores por aprobar.' : 'Revisa los borradores de tu equipo.'} />
+        <DashboardToday client={client} role={role} />
+      </section>
+      <Card className="p-5">
+        <h2>
+          <button type="button" className="flex w-full items-center justify-between text-left font-display text-xl font-bold text-brand"
+            aria-expanded={salesOpen} aria-controls="ventas-y-leads" onClick={() => setSalesOpen(!salesOpen)}>
+            Ventas y leads
+            <ChevronDown aria-hidden="true" size={20} className={salesOpen ? 'rotate-180' : ''} />
+          </button>
+        </h2>
+        <div id="ventas-y-leads" hidden={!salesOpen}>
+          {salesOpen && <div className="workspace-page mt-6">
+            <NeedsAttention clients={clients} setClient={setClient} />
+            <SalesMetrics client={client} />
+          </div>}
+        </div>
+      </Card>
+    </motion.div>
+  )
+}
+
+function SalesMetrics({ client }) {
   const [chartG, setChartG] = useState('todas')
   const kpisQ = useQuery({ queryKey: ['kpis', client], queryFn: () => api.kpis(client), enabled: !!client })
   const boardQ = useQuery({ queryKey: ['board', client], queryFn: () => api.board(client), enabled: !!client })
   const kpis = kpisQ.data, board = boardQ.data
 
-  if (!client) return <NoClient />
-  const gate = pageState({ error: kpisQ.error || boardQ.error, onRetry: () => { kpisQ.refetch(); boardQ.refetch() } })
+  const gate = pageState({
+    isLoading: kpisQ.isLoading || boardQ.isLoading,
+    skeleton: <Skeleton className="h-36 w-full" />,
+    error: kpisQ.error || boardQ.error,
+    onRetry: () => { kpisQ.refetch(); boardQ.refetch() },
+  })
   if (gate) return gate
 
   // Monocromo-marca: un solo acento en champagne gold — la métrica primaria — y
@@ -51,24 +88,9 @@ export default function Dashboard() {
   const pct = total ? Math.round((100 * (total - disq)) / total) : 0
 
   return (
-    <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
-      <motion.div variants={fade}>
-        <WorkspaceHero eyebrow="Vista general" title={`Resumen de ${clientLabel(client)}`}
-          description="Consulta el estado de tus leads, las respuestas que requieren atención y el avance del embudo."
-          icon={Users}
-          aside={!kpisQ.isLoading && kpis ? { label: 'Leads en pipeline', value: (kpis.in_pipeline ?? 0).toLocaleString('es-CL'), detail: 'Datos del cliente seleccionado' } : undefined} />
-      </motion.div>
-
+    <>
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="01 / Seguimiento" title="Pendientes de respuesta"
-          description="Respuestas recientes de tus clientes que esperan una acción humana." />
-        <motion.div variants={fade}>
-          <NeedsAttention clients={clients} setClient={setClient} />
-        </motion.div>
-      </section>
-
-      <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="02 / Indicadores" title="Rendimiento comercial"
+        <WorkspaceSectionHeading title="Rendimiento comercial"
           description="Una vista rápida del volumen y el resultado de tu pipeline." />
       <motion.div className="grid grid-cols-1 sm:grid-cols-3 gap-5" variants={stagger()} initial="hidden" animate="show">
         {cards.map((c) => {
@@ -81,7 +103,7 @@ export default function Dashboard() {
                 <div className="min-w-0">
                   <Eyebrow>{c.label}</Eyebrow>
                   <div className="text-[32px] leading-none font-display font-extrabold tracking-tight text-brand mt-2.5 tabular-nums">
-                    {kpisQ.isLoading ? <Skeleton className="h-8 w-20 mt-1" /> : <CountUp value={c.value ?? 0} />}
+                    {Number.isFinite(c.value) ? <CountUp value={c.value} /> : '—'}
                   </div>
                 </div>
                 <div className={'w-10 h-10 rounded-xl grid place-items-center border shrink-0 ' + chip}>
@@ -95,7 +117,7 @@ export default function Dashboard() {
       </section>
 
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="03 / Embudo" title="Distribución y salud"
+        <WorkspaceSectionHeading title="Distribución y salud"
           description="Compara las etapas del CRM y revisa cuántos leads pasaron el filtro." />
       <motion.div className="grid grid-cols-1 lg:grid-cols-3 gap-5" variants={stagger()} initial="hidden" animate="show">
         <motion.div className="lg:col-span-2" variants={surface}>
@@ -108,9 +130,6 @@ export default function Dashboard() {
               <Segmented options={CHART_GROUPS} value={chartG} onChange={setChartG} />
             </div>
             <div className="h-52">
-              {boardQ.isLoading ? (
-                <Skeleton className="h-full w-full" />
-              ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                     {/* Colores vía var(--color-zinc-*) en vez de hex fijo: son props
@@ -131,7 +150,6 @@ export default function Dashboard() {
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
-              )}
             </div>
           </Card>
         </motion.div>
@@ -142,7 +160,7 @@ export default function Dashboard() {
             <SectionTitle className="mt-0.5">Salud del embudo</SectionTitle>
             <div className="text-xs text-zinc-400 mt-0.5">% de leads que pasó el filtro</div>
             <div className="text-[44px] leading-none font-display font-extrabold text-gold-deep text-center mt-5 tabular-nums tracking-tight">
-              {boardQ.isLoading ? '—' : <CountUp value={pct} />}%
+              <CountUp value={pct} />%
             </div>
             <div className="w-full h-2 bg-zinc-100 rounded-full mt-3 overflow-hidden">
               <motion.div className="h-full bg-gold rounded-full" {...meterFill(pct)} />
@@ -156,7 +174,7 @@ export default function Dashboard() {
         </motion.div>
       </motion.div>
       </section>
-    </motion.div>
+    </>
   )
 }
 
@@ -186,7 +204,13 @@ function NeedsAttention({ clients, setClient }) {
     })),
   })
 
-  const loading = results.some((r) => r.isLoading)
+  const failed = results.filter((r) => r.isError)
+  const gate = pageState({
+    isLoading: results.some((r) => r.isLoading),
+    error: failed[0]?.error,
+    onRetry: () => failed.forEach((r) => r.refetch()),
+    skeleton: <Skeleton className="h-14 w-full" />,
+  })
   const rows = list
     .map((c, i) => ({ client: c, n: repliedRecently(results[i]?.data?.leads, undefined) }))
     .filter((r) => r.n)
@@ -194,19 +218,17 @@ function NeedsAttention({ clients, setClient }) {
 
   const jump = (c) => { setClient(c); nav('/leads') }
 
-  if (loading) {
-    return <Card className="p-5"><Skeleton className="h-14 w-full" /></Card>
-  }
+  if (gate) return gate
 
   return (
     <Card className="p-5">
       <div className="flex items-center gap-2 mb-3">
         <Bell size={16} className="text-gold-deep" />
-        <SectionTitle>Necesita tu atención</SectionTitle>
+        <SectionTitle>Respuestas recientes de leads</SectionTitle>
       </div>
       {rows.length === 0 ? (
         <div className="text-sm text-zinc-400 flex items-center gap-2">
-          <CheckCircle2 size={15} className="text-gold-deep" /> Todo al día — nadie esperando respuesta hace más de 24h.
+          <CheckCircle2 size={15} className="text-gold-deep" /> Sin respuestas pendientes de las últimas 24 horas.
         </div>
       ) : (
         <div className="space-y-1.5">

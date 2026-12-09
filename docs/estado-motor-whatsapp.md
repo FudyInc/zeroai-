@@ -1,5 +1,15 @@
 # Motor del agente de WhatsApp
 
+## Inicio del dashboard
+
+Verificación local del 2026-12-09. En **Hoy** se revisan las conversaciones que
+requieren atención, los borradores por aprobar y la conexión del cliente activo,
+según los permisos de la cuenta. Administración también puede revisar el saldo
+de Claude para PoolEdge. **Ventas y leads** reúne el seguimiento comercial y los
+gráficos del CRM en una sección plegable.
+
+## Historial de verificaciones
+
 **Código activo y pruebas locales:** 2026-10-07. El backend reinició con
 `main` en `5566e10` y respondió a `/api/health`. GitHub recibió el código y
 Vercel informó un despliegue de producción `Ready` el mismo día.
