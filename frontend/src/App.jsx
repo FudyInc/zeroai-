@@ -48,7 +48,7 @@ const TITLES = {
   '/pipeline': ['Pipeline', 'El tablero por etapas'],
   '/agentes': ['Agentes', 'El estado de cada canal de contacto — elige uno para configurarlo'],
   '/llamadas': ['Llamadas', 'Llama a un prospecto con un agente de voz'],
-  '/whatsapp': ['WhatsApp', 'En 3 pasos deja un agente atendiendo: ficha, quién atiende, desplegar — prueba, estado y actividad'],
+  '/whatsapp': ['WhatsApp', 'Bandeja, atención, configuración del agente y pruebas, en pestañas'],
   '/forecast': ['Forecast', 'Proyección de pipeline'],
   '/clientes': ['Clientes', 'Tus cuentas'],
   '/clientes/:id/onboarding': ['Onboarding', 'Deja listo el agente de WhatsApp de un negocio nuevo'],
@@ -287,7 +287,7 @@ export default function App() {
         />
         <Toaster richColors position="top-right" offset={{ top: 84, right: 24 }} toastOptions={{ style: { borderRadius: '12px' } }} />
         <WhatsAppAttentionWatcher client={client} enabled={canSeePage('/whatsapp', role, authEnabled)}
-          onOpen={(chatId, forClient) => nav('/whatsapp', { state: chatId ? { waChat: chatId, client: forClient } : undefined })} />
+          onOpen={(chatId, forClient) => nav('/whatsapp?tab=bandeja#wa-bandeja', { state: chatId ? { waChat: chatId, client: forClient } : undefined })} />
       </div>
     </AppCtx.Provider>
   )

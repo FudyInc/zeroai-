@@ -28,8 +28,8 @@ export default function AttentionCard({ client }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ['whatsapp-attention', client] })
 
   const openChat = (chatId) => {
-    nav('/whatsapp', { state: { waChat: chatId, client } })
-    document.getElementById('wa-bandeja')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // La página WhatsApp abre la pestaña y hace el scroll cuando el ancla es visible.
+    nav('/whatsapp?tab=bandeja#wa-bandeja', { state: { waChat: chatId, client } })
   }
 
   if (attn.isLoading) return <Skeleton className="h-40" />
