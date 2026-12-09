@@ -141,3 +141,34 @@ export function columnas(etapas = [], filtros = {}, ahora = Date.now()) {
 
 export const hayFiltros = ({ q = '', origen = '', soloEstancados = false } = {}) =>
   Boolean(q.trim() || origen || soloEstancados)
+
+/* ── Acciones rápidas de la tarjeta ──────────────────────────────────────────
+   Solo deciden QUÉ ofrecer; mover sigue siendo api.moveStage (crm.set_stage, que es
+   incondicional: por eso "Deshacer" puede volver atrás). */
+
+/* Siguiente paso del camino (LANE). null si el lead ya ganó, salió del camino
+   (descartado/perdido) o trae una etapa desconocida: ahí no hay "siguiente". */
+export function siguienteEtapa(stage) {
+  const i = LANE.indexOf(stage)
+  return i >= 0 && i < LANE.length - 1 ? LANE[i + 1] : null
+}
+
+/* Salida que corresponde al descartar. Antes de contactarlo, el lead no calza:
+   "disqualified" (mismo rango que qualified en zero/crm.py::_ORDER). Desde el primer
+   contacto ya hubo conversación, así que lo que se cierra es una oportunidad:
+   "lost". null si ya está en una salida o ganado (ganado no se descarta de un clic;
+   el selector de etapa sigue permitiéndolo a propósito). */
+export function etapaDescarte(stage) {
+  const i = LANE.indexOf(stage)
+  if (i < 0 || stage === 'won') return null
+  return i < LANE.indexOf('contacted') ? 'disqualified' : 'lost'
+}
+
+/* Chat de WhatsApp del lead, con la forma que usa el puente: "<dígitos>@c.us", los
+   dígitos del teléfono tal cual (la misma coherencia que exige
+   zero/presupuestos.py::_chat_valido). null si el teléfono no da para un número real
+   (8 a 15 dígitos): sin chat posible, la acción no se ofrece. */
+export function chatDeLead(lead) {
+  const d = digitos(lead?.phone)
+  return d.length >= 8 && d.length <= 15 ? `${d}@c.us` : null
+}

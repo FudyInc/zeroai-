@@ -4,6 +4,7 @@ import {
   DIAS_ESTANCADO, ETAPAS_CIERRE, TABLERO, SIN_ORIGEN,
   ultimoMovimiento, diasSinMovimiento, estaEstancado, haceTexto, etiquetaOrigen,
   coincideBusqueda, origenesDisponibles, pasaFiltros, columnas, hayFiltros,
+  siguienteEtapa, etapaDescarte, chatDeLead,
 } from './pipeline-vista.js'
 
 const AHORA = Date.parse('2026-12-09T12:00:00Z')
@@ -130,4 +131,39 @@ test('hay filtros activos', () => {
   assert.equal(hayFiltros({ q: '  ' }), false)
   assert.equal(hayFiltros({ origen: 'meta_ads' }), true)
   assert.equal(hayFiltros({ soloEstancados: true }), true)
+})
+
+test('siguienteEtapa recorre el camino y se detiene en ganado y en las salidas', () => {
+  assert.equal(siguienteEtapa('new'), 'qualified')
+  assert.equal(siguienteEtapa('qualified'), 'contacted')
+  assert.equal(siguienteEtapa('meeting'), 'won')
+  assert.equal(siguienteEtapa('won'), null)
+  assert.equal(siguienteEtapa('disqualified'), null)
+  assert.equal(siguienteEtapa('lost'), null)
+  assert.equal(siguienteEtapa('inventada'), null)
+  assert.equal(siguienteEtapa(undefined), null)
+})
+
+test('etapaDescarte: descalificado antes del contacto, perdido después', () => {
+  assert.equal(etapaDescarte('new'), 'disqualified')
+  assert.equal(etapaDescarte('qualified'), 'disqualified')
+  assert.equal(etapaDescarte('contacted'), 'lost')
+  assert.equal(etapaDescarte('meeting'), 'lost')
+  for (const s of ['won', 'disqualified', 'lost', 'inventada', undefined]) {
+    assert.equal(etapaDescarte(s), null, s)
+  }
+  // Toda salida ofrecida es una columna de cierre real del tablero.
+  for (const s of ['new', 'qualified', 'contacted', 'nurturing', 'replied', 'meeting']) {
+    assert.ok(ETAPAS_CIERRE.includes(etapaDescarte(s)), s)
+  }
+})
+
+test('chatDeLead arma el chat del puente desde el teléfono, o nada', () => {
+  assert.equal(chatDeLead(lead()), '56912345678@c.us')
+  assert.equal(chatDeLead(lead({ phone: '56912345678' })), '56912345678@c.us')
+  assert.equal(chatDeLead(lead({ phone: '' })), null)
+  assert.equal(chatDeLead(lead({ phone: null })), null)
+  assert.equal(chatDeLead(lead({ phone: '1234' })), null)
+  assert.equal(chatDeLead(lead({ phone: '1'.repeat(16) })), null)
+  assert.equal(chatDeLead(null), null)
 })
