@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { showsAttentionQueue, attentionCaseKey, attentionOf, handoffKey, unseenAttentionCases, unseenHumanRequests } from '../lib/whatsapp-attention'
 
-// Lleva a la sección «Atención» de /whatsapp. Si la página aún no montó, reintenta
+// Lleva a la pestaña «Atención» de /whatsapp (?tab=atencion). Si la página aún no montó, reintenta
 // unos instantes hasta que exista el ancla.
 function scrollToAttention() {
   let tries = 0
@@ -64,7 +64,7 @@ export default function WhatsAppAttentionWatcher({ client, enabled, onOpen }) {
     fresh.forEach((item) => attnSeenRef.current.add(attentionCaseKey(item)))
     try { sessionStorage.setItem(`zero-wa-attention-seen:${client}`, JSON.stringify([...attnSeenRef.current].slice(-100))) }
     catch { /* El contador del menú sigue mostrando los casos abiertos. */ }
-    const respond = { label: 'Responder', onClick: () => { nav('/whatsapp'); scrollToAttention() } }
+    const respond = { label: 'Responder', onClick: () => { nav('/whatsapp?tab=atencion'); scrollToAttention() } }
     fresh.slice(0, 2).forEach((item) => toast.warning('El agente necesita ayuda', {
       id: `attention:${client}:${attentionCaseKey(item)}`,
       className: 'wa-attention-toast',
