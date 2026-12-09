@@ -1,29 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
-import { Columns3, RefreshCw } from 'lucide-react'
+import { ChevronsLeftRight, Clock, Columns3, RefreshCw, Search, X } from 'lucide-react'
 import { api } from '../lib/api'
-import { STAGES, LANE, scoreColor } from '../lib/util'
-import { Button, Skeleton, pageState, StageSelect } from '../components/ui'
+import { STAGES, scoreColor } from '../lib/util'
+import { Button, Input, Select, Skeleton, pageState, StageSelect } from '../components/ui'
 import { leadIdentity } from '../lib/leadIdentity'
 import { Segmented } from '../components/Segmented'
 import { useApp } from '../App'
 import { NoClient } from './Dashboard'
 import { rise, fade, surface, stagger, staggerDense } from '../lib/motion'
 import LeadRoute from '../components/LeadRoute'
-import IncomeBadge from '../components/IncomeBadge'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import PipelineRun from '../components/PipelineRun'
 import PoolEdgeExcelReview from '../components/PoolEdgeExcelReview'
 import { useClientLabel } from '../lib/clientLabels'
-
-/* Columnas del tablero: el camino del lead (LANE) y, al final, las dos salidas. ORDER
-   ponía "Descartados" en tercer lugar, en medio del flujo, y a 1440px el ojo leía una
-   salida como un paso; aquí las salidas quedan juntas a la derecha. Mismas 9 etapas. */
-const BOARD = [...LANE, 'disqualified', 'lost']
+import {
+  DIAS_ESTANCADO, TABLERO, columnas, diasSinMovimiento, estaEstancado, haceTexto,
+  hayFiltros, origenesDisponibles,
+} from '../lib/pipeline-vista'
 
 const DENSITY = [{ value: 'comodo', label: 'Cómodo' }, { value: 'compacto', label: 'Compacto' }]
+const FILTROS_VACIOS = { q: '', origen: '', soloEstancados: false }
 
 export default function Pipeline() {
   const clientLabel = useClientLabel()
@@ -34,9 +33,37 @@ export default function Pipeline() {
     refetchOnWindowFocus: 'always',
   })
   const drag = useRef(null)           // { key, from }
+  const [arrastrando, setArrastrando] = useState(false)
   const [over, setOver] = useState(null)
   const [dense, setDense] = useState('comodo')
   const compact = dense === 'compacto'
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS)
+  /* Columnas de cierre que el usuario desplegó. Arrancan plegadas para que el tablero
+     respire; plegadas igual reciben lo que se suelta encima. */
+  const [abiertas, setAbiertas] = useState(() => new Set())
+
+  // Los filtros son por cliente: al cambiar de negocio no se arrastra una búsqueda ajena.
+  useEffect(() => { setFiltros(FILTROS_VACIOS) }, [client])
+
+  /* Si la tarjeta arrastrada se desmonta a medio camino (un refetch la cambió de
+     columna), el navegador no emite su dragend: este respaldo a nivel de ventana
+     evita que "Suelta aquí" y el resaltado queden pegados. */
+  useEffect(() => {
+    const limpiar = () => { drag.current = null; setOver(null); setArrastrando(false) }
+    window.addEventListener('dragend', limpiar)
+    window.addEventListener('drop', limpiar)
+    return () => { window.removeEventListener('dragend', limpiar); window.removeEventListener('drop', limpiar) }
+  }, [])
+
+  /* Plegar y desplegar cambia el control que tenía el foco: se lo devolvemos al
+     control equivalente de la misma columna, para no dejar el teclado en <body>. */
+  const plegables = useRef({})
+  const enfocar = useRef(null)
+  useEffect(() => {
+    if (!enfocar.current) return
+    plegables.current[enfocar.current]?.focus()
+    enfocar.current = null
+  }, [abiertas])
 
   /* El operador no pasa por Leads: tras "Buscar leads" aterriza acá, así que el avance de
      la corrida se muestra acá (mismo panel que Leads) y, tras un F5, se reengancha con la
@@ -53,6 +80,13 @@ export default function Pipeline() {
     return () => { vivo = false }
   }, [client, scoped])   // eslint-disable-line react-hooks/exhaustive-deps
 
+  const etapas = board?.stages
+  /* Un solo "ahora" por carga de datos: columnas, contadores y tarjetas miden contra
+     el mismo instante, así no se contradicen al cruzar la medianoche. */
+  const ahora = useMemo(() => Date.now(), [etapas])   // eslint-disable-line react-hooks/exhaustive-deps
+  const cols = useMemo(() => columnas(etapas || [], filtros, ahora), [etapas, filtros, ahora])
+  const origenes = useMemo(() => origenesDisponibles(etapas || []), [etapas])
+
   if (!client) return <NoClient />
 
   const move = async (k, s) => {
@@ -62,14 +96,21 @@ export default function Pipeline() {
 
   const onDrop = (stage) => {
     const d = drag.current
-    setOver(null); drag.current = null
+    setOver(null); setArrastrando(false); drag.current = null
     if (d && d.from !== stage) move(d.key, stage)
   }
 
-  // Mapa etapa → leads, y mostramos TODAS las etapas como columnas (para poder
-  // soltar incluso en una vacía). El orden lo da BOARD.
-  const byStage = Object.fromEntries((board?.stages || []).map((s) => [s.stage, s.leads]))
-  const totalLeads = (board?.stages || []).reduce((total, stage) => total + stage.leads.length, 0)
+  const totalLeads = (etapas || []).reduce((total, stage) => total + stage.leads.length, 0)
+  const visibles = cols.reduce((n, c) => n + c.leads.length, 0)
+  const estancadosTotal = (etapas || []).reduce(
+    (n, s) => n + s.leads.filter((l) => estaEstancado(l, ahora)).length, 0)
+  const filtrando = hayFiltros(filtros)
+  const set = (patch) => setFiltros((f) => ({ ...f, ...patch }))
+  const alternar = (stage) => { enfocar.current = stage; setAbiertas((a) => {
+    const n = new Set(a)
+    if (n.has(stage)) n.delete(stage); else n.add(stage)
+    return n
+  }) }
 
   const gate = pageState({
     isLoading, error, onRetry: refetch,
@@ -83,12 +124,14 @@ export default function Pipeline() {
         <WorkspaceHero
           eyebrow="Gestión comercial"
           title="Pipeline"
-          description={`Sigue el avance de los leads de ${clientLabel(client)} y organiza cada oportunidad según su etapa.`}
+          description={`Los leads de ${clientLabel(client)}, ordenados por etapa.`}
           icon={Columns3}
           aside={{
             label: 'Leads en el tablero',
             value: totalLeads.toLocaleString('es-CL'),
-            detail: `Distribuidos en ${BOARD.length} etapas`,
+            detail: estancadosTotal
+              ? `${estancadosTotal.toLocaleString('es-CL')} sin movimiento hace más de ${DIAS_ESTANCADO} días`
+              : `Distribuidos en ${TABLERO.length} etapas`,
           }}
         />
       </motion.div>
@@ -103,81 +146,194 @@ export default function Pipeline() {
 
       <section className="workspace-section" aria-label="Tablero de etapas">
         <WorkspaceSectionHeading
-          eyebrow="01 / Vista Kanban"
-          title="Etapas del pipeline"
-          description="Arrastra una tarjeta a otra columna o usa su menú para cambiarla de etapa. Tócala para ver el detalle."
+          title="Etapas"
+          description="Arrastra una tarjeta a otra columna o cambia su etapa desde la tarjeta. Haz clic para ver el detalle."
         >
           <div className="flex items-center gap-2 flex-wrap">
             <Button variant="soft" onClick={() => refetch()} disabled={isFetching} aria-busy={isFetching}>
               <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
               {isFetching ? 'Actualizando…' : 'Actualizar'}
             </Button>
-            <Segmented options={DENSITY} value={dense} onChange={setDense} />
+            <Segmented options={DENSITY} value={dense} onChange={setDense} label="Densidad de las tarjetas" />
           </div>
         </WorkspaceSectionHeading>
-        <motion.div className="flex min-w-0 w-full gap-3 sm:gap-4 overflow-x-auto rounded-2xl border border-zinc-200/70 bg-zinc-50/60 dark:bg-zinc-100/30 p-2 sm:p-3 pb-3" variants={stagger()} initial="hidden" animate="show">
-        {BOARD.map((stage) => {
+
+        {/* Barra de herramientas: todo filtra en el navegador sobre lo que ya trajo /api/board. */}
+        <div role="search" className="mb-3 flex flex-wrap items-center gap-2">
+          <label className="relative min-w-64 flex-1 max-w-md">
+            <span className="sr-only">Buscar lead</span>
+            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <Input
+              type="search"
+              value={filtros.q}
+              onChange={(e) => set({ q: e.target.value })}
+              placeholder="Buscar por nombre, empresa o teléfono"
+              className="pl-9"
+            />
+          </label>
+          <Select
+            value={filtros.origen}
+            onChange={(e) => set({ origen: e.target.value })}
+            aria-label="Filtrar por origen"
+          >
+            <option value="">Todos los orígenes</option>
+            {origenes.map((o) => (
+              <option key={o.value} value={o.value}>{o.label} ({o.n})</option>
+            ))}
+          </Select>
+          <button
+            type="button"
+            aria-pressed={filtros.soloEstancados}
+            onClick={() => set({ soloEstancados: !filtros.soloEstancados })}
+            title={`Leads abiertos sin movimiento hace más de ${DIAS_ESTANCADO} días`}
+            className={
+              'focus-ring inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ' +
+              (filtros.soloEstancados
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100/70')
+            }
+          >
+            <Clock size={14} aria-hidden="true" />
+            Solo estancados
+            <span className="tabular-nums text-xs opacity-70">{estancadosTotal}</span>
+          </button>
+          {filtrando && (
+            <>
+              <span className="text-xs text-zinc-500 tabular-nums" aria-live="polite">
+                {visibles.toLocaleString('es-CL')} de {totalLeads.toLocaleString('es-CL')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFiltros(FILTROS_VACIOS)}
+                className="focus-ring inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-zinc-500 hover:text-zinc-800"
+              >
+                <X size={12} aria-hidden="true" /> Limpiar
+              </button>
+            </>
+          )}
+        </div>
+
+        <motion.div className="flex min-w-0 w-full gap-3 overflow-x-auto rounded-2xl border border-zinc-200/70 bg-zinc-50/60 dark:bg-zinc-100/30 p-2 sm:p-3 pb-3" variants={stagger()} initial="hidden" animate="show">
+        {cols.map(({ stage, leads, total, estancados, cierre }) => {
           const m = STAGES[stage] || { l: stage, c: '#94a3b8' }
-          const leads = byStage[stage] || []
           const isOver = over === stage
+          const plegada = cierre && !abiertas.has(stage)
+          const dropProps = {
+            onDragOver: (e) => { e.preventDefault(); if (over !== stage) setOver(stage) },
+            onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver((s) => (s === stage ? null : s)) },
+            onDrop: (e) => { e.preventDefault(); onDrop(stage) },
+          }
+          const fondo = isOver ? 'bg-champagne/20 ring-2 ring-gold/40' : 'bg-zinc-100/70 dark:bg-zinc-50/70'
+
+          if (plegada) {
+            return (
+              <motion.button
+                key={stage}
+                type="button"
+                variants={fade}
+                {...dropProps}
+                ref={(el) => { plegables.current[stage] = el }}
+                onClick={() => alternar(stage)}
+                aria-expanded={false}
+                aria-label={`${m.l}: ${filtrando && leads.length !== total ? `${leads.length} de ${total}` : leads.length} leads. Desplegar columna`}
+                title={`Desplegar ${m.l}`}
+                className={'focus-ring shrink-0 w-12 rounded-xl py-3 flex flex-col items-center gap-3 transition-colors hover:bg-zinc-200/60 ' + fondo}
+              >
+                <span className="w-2 h-2 rounded-full" style={{ background: m.c }} />
+                <span className="bg-white dark:bg-zinc-100 text-zinc-500 rounded-full px-1.5 py-0.5 text-[11px] tabular-nums">{leads.length}</span>
+                <span className="text-xs font-semibold uppercase tracking-wide [writing-mode:vertical-rl] rotate-180" style={{ color: m.c }}>{m.l}</span>
+              </motion.button>
+            )
+          }
+
           return (
             <motion.div
               key={stage}
               variants={fade}
-              onDragOver={(e) => { e.preventDefault(); if (over !== stage) setOver(stage) }}
-              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver((s) => (s === stage ? null : s)) }}
-              onDrop={(e) => { e.preventDefault(); onDrop(stage) }}
-              className={
-                'flex-1 rounded-xl p-3 transition-colors ' + (compact ? 'min-w-52 ' : 'min-w-60 ') +
-                (isOver ? 'bg-champagne/20 ring-2 ring-gold/40' : 'bg-zinc-100/70 dark:bg-zinc-50/70')
-              }
+              {...dropProps}
+              className={'flex-1 rounded-xl p-3 transition-colors ' + (compact ? 'min-w-52 ' : 'min-w-60 ') + fondo}
             >
               <div className="flex items-center gap-2 mb-3 px-1 text-xs font-semibold uppercase tracking-wide" style={{ color: m.c }}>
-                <span className="w-2 h-2 rounded-full" style={{ background: m.c }} />{m.l}
-                <span className="ml-auto bg-white dark:bg-zinc-100 text-zinc-500 rounded-full px-2 py-0.5 text-[11px]">{leads.length}</span>
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: m.c }} />
+                <span className="truncate">{m.l}</span>
+                <span className="ml-auto flex items-center gap-1.5">
+                  {estancados > 0 && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[11px] normal-case tracking-normal text-amber-700 dark:text-amber-300 tabular-nums"
+                      title={`${estancados} sin movimiento hace más de ${DIAS_ESTANCADO} días`}
+                    >
+                      <Clock size={11} aria-hidden="true" />{estancados}
+                      <span className="sr-only"> estancados</span>
+                    </span>
+                  )}
+                  <span
+                    className="bg-white dark:bg-zinc-100 text-zinc-500 rounded-full px-2 py-0.5 text-[11px] tabular-nums"
+                    title={filtrando && leads.length !== total ? `${leads.length} de ${total} con los filtros actuales` : undefined}
+                  >
+                    {filtrando && leads.length !== total ? `${leads.length}/${total}` : leads.length}
+                  </span>
+                  {cierre && (
+                    <button
+                      type="button"
+                      ref={(el) => { plegables.current[stage] = el }}
+                      onClick={() => alternar(stage)}
+                      aria-expanded
+                      aria-label={`Plegar ${m.l}`}
+                      title={`Plegar ${m.l}`}
+                      className="focus-ring rounded-full p-0.5 text-zinc-400 hover:text-zinc-700"
+                    >
+                      <ChevronsLeftRight size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </span>
               </div>
-              <motion.div className="space-y-2.5 min-h-[60px]" variants={staggerDense()}>
+              <motion.div className="space-y-2 min-h-[60px]" variants={staggerDense()}>
                 {leads.map((r) => {
                   const identity = leadIdentity(r)
+                  const dias = diasSinMovimiento(r, ahora)
+                  const quieto = estaEstancado(r, ahora)
+                  const linea = [identity.company, identity.phone].filter(Boolean).join(' · ')
                   return (
                   <motion.div
                     key={r.key}
                     layout
                     variants={surface}
                     draggable
-                    onDragStart={() => { drag.current = { key: r.key, from: stage } }}
-                    onDragEnd={() => { drag.current = null; setOver(null) }}
+                    onDragStart={() => { drag.current = { key: r.key, from: stage }; setArrastrando(true) }}
+                    onDragEnd={() => { drag.current = null; setOver(null); setArrastrando(false) }}
                     onClick={() => openLead(r.key)}
-                    className={'cursor-grab active:cursor-grabbing bg-white dark:bg-zinc-50 border border-champagne/50 dark:border-zinc-700/40 rounded-xl shadow-[0_1px_2px_rgba(44,53,41,0.04)] hover:shadow-[0_14px_34px_-18px_rgba(44,53,41,0.20)] hover:-translate-y-0.5 dark:hover:border-zinc-600/60 transition-all ' + (compact ? 'p-3' : 'p-4')}
+                    className={'cursor-grab active:cursor-grabbing bg-white dark:bg-zinc-50 border border-champagne/50 dark:border-zinc-700/40 rounded-xl shadow-[0_1px_2px_rgba(44,53,41,0.04)] hover:shadow-[0_14px_34px_-18px_rgba(44,53,41,0.20)] hover:-translate-y-0.5 dark:hover:border-zinc-600/60 transition-all ' + (compact ? 'p-3' : 'p-3.5')}
                   >
                     <div className="flex justify-between items-start gap-2">
-                      <div className={'min-w-0 break-words font-semibold ' + (compact ? 'text-sm' : '')}>{identity.title}</div>
-                      <span className="font-extrabold tabular-nums" style={{ color: scoreColor(r.score) }}>{r.score ?? '—'}</span>
+                      <div className={'min-w-0 break-words font-semibold leading-snug ' + (compact ? 'text-sm' : '')}>{identity.title}</div>
+                      <span className="font-extrabold tabular-nums" style={{ color: scoreColor(r.score) }} title="Puntaje">{r.score ?? '—'}</span>
                     </div>
-                    {identity.company && <div className="text-xs text-zinc-500 mt-1 break-words">{identity.company}</div>}
-                    {identity.phone && <div className="text-xs text-zinc-500 mt-1 break-words">{identity.phone}</div>}
+                    {linea && <div className="text-xs text-zinc-500 mt-1 break-words">{linea}</div>}
                     {/* Va en ambas densidades: son 4px y en compacto es lo único que
                         queda del recorrido, que es justo cuando más se agradece. */}
                     <LeadRoute lead={r} compact />
-                    {!compact && (
-                      <>
-                        <div className="text-xs text-zinc-500 mt-2">{r.role || '—'}</div>
-                        {identity.email && <div className="text-xs text-zinc-400 break-words">{identity.email}</div>}
-                        {r.source === 'instagram_ads' && r.income_range && (
-                          <div className="text-xs text-zinc-600 mt-2 flex items-center gap-1.5 flex-wrap">
-                            <span><span className="font-medium">Renta:</span> {r.income_range}</span>
-                            <IncomeBadge ok={r.income_ok} />
-                          </div>
-                        )}
-                        <StageSelect value={r.stage} onClick={(e) => e.stopPropagation()} onChange={(e) => move(r.key, e.target.value)}
-                          aria-label={`Etapa de ${identity.title}`} className="mt-3" />
-                      </>
-                    )}
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      {dias != null ? (
+                        <span
+                          className={'inline-flex items-center gap-1 text-[11px] tabular-nums ' + (quieto ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-zinc-400')}
+                          title={quieto ? `Sin movimiento hace más de ${DIAS_ESTANCADO} días` : 'Último movimiento'}
+                        >
+                          {quieto && <Clock size={11} aria-hidden="true" />}
+                          {haceTexto(dias)}
+                          {quieto && <span className="sr-only"> (estancado)</span>}
+                        </span>
+                      ) : <span />}
+                      {/* En ambas densidades: el detalle (LeadModal) no cambia la etapa,
+                          y sin esto el teclado no tendría cómo mover un lead. */}
+                      <StageSelect value={r.stage} onClick={(e) => e.stopPropagation()} onChange={(e) => move(r.key, e.target.value)}
+                        draggable={false}
+                        aria-label={`Etapa de ${identity.title}`} className="py-0.5 text-[11px]" />
+                    </div>
                   </motion.div>
                 )})}
-                {leads.length === 0 && (
+                {leads.length === 0 && arrastrando && (
                   <div className="text-[12px] text-zinc-500 text-center py-6 border border-dashed border-zinc-300 rounded-xl">
-                    suelta aquí
+                    Suelta aquí
                   </div>
                 )}
               </motion.div>

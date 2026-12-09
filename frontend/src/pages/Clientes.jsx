@@ -1,19 +1,22 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowRight, Plus, Wallet } from 'lucide-react'
+import { ArrowRight, MessageCircle, Plus, Search, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { useDismiss } from '../hooks/useDismiss'
-import { Card, Skeleton, Select, Input, Button, CountUp, pageState, SectionTitle } from '../components/ui'
+import { Card, Skeleton, Select, Input, Button, Badge, CountUp, pageState, SectionTitle } from '../components/ui'
 import { useApp } from '../App'
 import { canSeePage } from '../lib/roles'
 import { rise, fade, surface, stagger, overlay, dialog } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { useClientLabel } from '../lib/clientLabels'
+import { resumenAgente, textoPasos, mostrarBusqueda, filtrarClientes, rutaOnboarding } from '../lib/clientes-tarjeta'
 
 const clp = (n) => '$' + Math.round(n || 0).toLocaleString('es-CL')
+
+const COLOR_ESTADO = { listo: '#16a34a', falta: '#d97706', desconocido: '#8C929B' }
 
 export default function Clientes() {
   const clientLabel = useClientLabel()
@@ -22,6 +25,8 @@ export default function Clientes() {
   const qc = useQueryClient()
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['accounts'], queryFn: api.accounts })
   const [creating, setCreating] = useState(false)
+  const [consulta, setConsulta] = useState('')
+  const veOnboarding = canSeePage('/clientes/:id/onboarding', role, !!role)
 
   const changePlan = async (client, tier) => {
     try {
@@ -31,17 +36,15 @@ export default function Clientes() {
     } catch (e) { toast.error('No se pudo cambiar el plan: ' + e.message) }
   }
 
-  // Alta real de cliente: registra el plan (mismo POST que changePlan) y de
-  // inmediato lleva a /whatsapp — ahí ya viven ficha/catálogo/vendedor
-  // (KnowledgeCard/PricingCard/VendorPicker/DeployCard), scopeados al cliente
-  // recién creado vía setClient. Sin esto, un cliente no aparecía en ningún
-  // lado hasta tener un lead (fix de CORE: _all_client_ids en api.py).
+  // Alta real de cliente: registra el plan (mismo POST que changePlan) y lleva directo
+  // al paso a paso del onboarding (ficha, catálogo, WhatsApp…), scopeado al cliente
+  // recién creado vía setClient. Sin permiso de onboarding, cae en /whatsapp como antes.
   const afterCreate = (id) => {
     qc.invalidateQueries({ queryKey: ['accounts'] })
     qc.invalidateQueries({ queryKey: ['clients'] })
     setClient(id)
     setCreating(false)
-    nav('/whatsapp?tab=agente')
+    nav(veOnboarding ? rutaOnboarding(id) : '/whatsapp?tab=agente')
   }
 
   const gate = pageState({
@@ -55,12 +58,14 @@ export default function Clientes() {
   })
   if (gate) return gate
   const { accounts, mrr_clp, plans } = data
+  const visibles = filtrarClientes(accounts, consulta, clientLabel)
+  const abrir = (client, ruta) => { setClient(client); nav(ruta) }
 
   return (
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
       <motion.div variants={surface}>
         <WorkspaceHero eyebrow="Cartera de negocios" title="Clientes"
-          description="Administra los negocios, sus planes y el ingreso mensual desde un solo lugar."
+          description="El estado del agente de WhatsApp de cada negocio, y qué le falta para responder solo."
           icon={Wallet}
           aside={{ label: 'Ingreso mensual', value: <span className="tabular-nums">$<CountUp value={mrr_clp} /></span>, detail: `${accounts.length} cliente${accounts.length !== 1 ? 's' : ''}` }}>
           <Button variant="accent" onClick={() => setCreating(true)}><Plus size={15} /> Nuevo cliente</Button>
@@ -68,47 +73,31 @@ export default function Clientes() {
       </motion.div>
 
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="01 / Cartera" title="Negocios activos"
-          description="Consulta cada plan o entra al dashboard de un negocio." />
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <WorkspaceSectionHeading eyebrow="01 / Cartera" title="Negocios activos"
+            description="Cada tarjeta dice si el agente está listo y abre su WhatsApp o su alta." />
+          {mostrarBusqueda(accounts.length) && (
+            <label className="relative w-full max-w-xs">
+              <span className="sr-only">Buscar cliente</span>
+              <Search size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+              <Input type="search" value={consulta} onChange={(e) => setConsulta(e.target.value)} placeholder="Buscar cliente" className="pl-8" />
+            </label>
+          )}
+        </div>
       {accounts.length === 0 ? (
         <motion.div className="py-16 text-center text-zinc-400" variants={fade}>
           Sin clientes aún. Da de alta el primero con <b className="text-zinc-500">"Nuevo cliente"</b>.
         </motion.div>
+      ) : visibles.length === 0 ? (
+        <motion.div className="py-12 text-center text-sm text-zinc-400" variants={fade}>
+          Ningún cliente coincide con «{consulta.trim()}».
+        </motion.div>
       ) : (
         <motion.div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" variants={stagger()} initial="hidden" animate="show">
-          {accounts.map((a) => (
+          {visibles.map((a) => (
             <motion.div key={a.client} variants={surface}>
-              <Card interactive className="p-6 h-full">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <SectionTitle className="capitalize text-base">{clientLabel(a.client)}</SectionTitle>
-                    <div className="text-xs text-zinc-500 mt-1">{a.leads_per_mo ? `${a.leads_per_mo} leads/mes` : 'leads a medida'}</div>
-                  </div>
-                  <div className="text-sm font-extrabold text-gold-deep tabular-nums shrink-0">{a.price_clp ? clp(a.price_clp) : 'Custom'}</div>
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-pewter mb-2">Plan</label>
-                    <Select value={a.tier} onChange={(e) => changePlan(a.client, e.target.value)} className="w-full text-sm">
-                      {Object.entries(plans).map(([k, v]) => (
-                        <option key={k} value={k}>{v.segment} · {v.price_clp ? clp(v.price_clp) : 'Custom'}</option>
-                      ))}
-                    </Select>
-                  </div>
-
-                  <button onClick={() => { setClient(a.client); nav('/') }}
-                    className="w-full text-sm text-gold-deep font-medium flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg hover:bg-champagne/10 transition">
-                    Ver dashboard <ArrowRight size={14} />
-                  </button>
-                  {canSeePage('/clientes/:id/onboarding', role, !!role) && (
-                    <button onClick={() => { setClient(a.client); nav(`/clientes/${encodeURIComponent(a.client)}/onboarding`) }}
-                      className="w-full text-sm text-gold-deep font-medium flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg hover:bg-champagne/10 transition">
-                      Onboarding del agente <ArrowRight size={14} />
-                    </button>
-                  )}
-                </div>
-              </Card>
+              <ClienteCard cuenta={a} plans={plans} nombre={clientLabel(a.client)} veOnboarding={veOnboarding}
+                onPlan={(tier) => changePlan(a.client, tier)} onAbrir={(ruta) => abrir(a.client, ruta)} />
             </motion.div>
           ))}
         </motion.div>
@@ -117,6 +106,70 @@ export default function Clientes() {
 
       {creating && <NewClientModal plans={plans} existingClients={accounts.map((a) => a.client)} onClose={() => setCreating(false)} onCreated={afterCreate} />}
     </motion.div>
+  )
+}
+
+/* Lo que importa para operar arriba (estado del agente, pasos del alta, WhatsApp);
+   plan y leads abajo, en segundo plano. El checklist comparte caché con Onboarding. */
+function ClienteCard({ cuenta: a, plans, nombre, veOnboarding, onPlan, onAbrir }) {
+  const statusQ = useQuery({
+    queryKey: ['onboarding-status', a.client], queryFn: () => api.onboardingStatus(a.client),
+    enabled: veOnboarding, retry: false,
+  })
+  const resumen = resumenAgente(statusQ.data)
+  const cargando = veOnboarding && statusQ.isLoading
+  const pct = resumen.listos == null ? 0 : Math.round((resumen.listos / resumen.total) * 100)
+
+  return (
+    <Card interactive className="p-6 h-full flex flex-col">
+      <div className="flex items-start justify-between gap-3">
+        <SectionTitle className="capitalize text-base min-w-0 truncate">{nombre}</SectionTitle>
+        {cargando ? <Skeleton className="h-5 w-14" />
+          : veOnboarding && <Badge color={COLOR_ESTADO[resumen.estado]} className="shrink-0">{resumen.palabra}</Badge>}
+      </div>
+
+      {veOnboarding && (
+        <div className="mt-3 space-y-2">
+          {cargando ? <Skeleton className="h-4 w-3/4" />
+            : <p className="text-sm text-zinc-600">{resumen.frase}</p>}
+          <Link to={rutaOnboarding(a.client)} onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return // nueva pestaña: que el navegador haga lo suyo
+              e.preventDefault(); onAbrir(rutaOnboarding(a.client))
+            }}
+            className="group block rounded-lg focus-ring">
+            <div className="flex items-center justify-between text-xs text-zinc-500 group-hover:text-gold-deep">
+              <span className="tabular-nums">{cargando ? 'Leyendo pasos…' : textoPasos(resumen)}</span>
+              <span className="inline-flex items-center gap-1 font-medium">{resumen.estado === 'listo' ? 'Ver alta' : 'Continuar alta'} <ArrowRight size={12} /></span>
+            </div>
+            <div className="mt-1.5 h-1 rounded-full bg-zinc-900/[0.06] dark:bg-white/[0.08] overflow-hidden" aria-hidden>
+              <div className="h-full rounded-full bg-gold-deep/70 transition-[width] duration-500" style={{ width: `${pct}%` }} />
+            </div>
+          </Link>
+        </div>
+      )}
+
+      <Button variant="soft" className="mt-4 w-full" onClick={() => onAbrir('/whatsapp')}>
+        <MessageCircle size={14} /> Abrir su WhatsApp
+      </Button>
+
+      <div className="mt-auto pt-5">
+        <div className="border-t border-zinc-200 pt-4 space-y-2">
+          <div className="flex items-center justify-between gap-3 text-xs text-zinc-500">
+            <span>{a.leads_per_mo ? `${a.leads_per_mo} leads/mes` : 'Leads a medida'}</span>
+            <span className="font-semibold text-gold-deep tabular-nums">{a.price_clp ? clp(a.price_clp) : 'Custom'}</span>
+          </div>
+          <Select aria-label={`Plan de ${nombre}`} value={a.tier} onChange={(e) => onPlan(e.target.value)} className="w-full text-sm">
+            {Object.entries(plans).map(([k, v]) => (
+              <option key={k} value={k}>{v.segment} · {v.price_clp ? clp(v.price_clp) : 'Custom'}</option>
+            ))}
+          </Select>
+          <button onClick={() => onAbrir('/')}
+            className="w-full text-xs text-zinc-500 hover:text-gold-deep font-medium flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg transition">
+            Ver dashboard del negocio <ArrowRight size={12} />
+          </button>
+        </div>
+      </div>
+    </Card>
   )
 }
 
