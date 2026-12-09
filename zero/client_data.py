@@ -16,7 +16,7 @@ from typing import Any, Dict, List
 
 from . import config
 from .config import (CLIENT_DISPLAY_NAMES, ONBOARDING_LOCKED_CLIENTS, QUOTE_REVIEW_REQUIRED_CLIENT_IDS,
-                     WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS, WHATSAPP_SILENT_REVIEW_CLIENTS)
+                     WHATSAPP_SILENT_REVIEW_CLIENTS)
 
 log = logging.getLogger("zero.client_data")
 
@@ -129,7 +129,7 @@ class MemoryClientData:
         return {
             "quote_review_required": cid in QUOTE_REVIEW_REQUIRED_CLIENT_IDS,
             "silent_review": cid in WHATSAPP_SILENT_REVIEW_CLIENTS,
-            "owner_phone_handoff": cid in WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS,
+            "owner_phone_handoff": config.owner_phone_handoff_enabled(cid),
             "display_name": CLIENT_DISPLAY_NAMES.get(cid, cid),
             "onboarding_locked": cid in ONBOARDING_LOCKED_CLIENTS,
             "review_group_env": f"{cid.upper()}_REVIEW_GROUP_ID",

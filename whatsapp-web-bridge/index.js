@@ -427,7 +427,7 @@ client.on('message_create', msg => {
 })
 
 // Lo que el dueño escribe desde el teléfono a un cliente: el backend lo agrega al
-// historial y pausa el agente en ese chat sin vencimiento. Lo que envía el propio
+// historial y aplica la pausa configurada para ese chat. Lo que envía el propio
 // puente (respuestas del agente, encuestas, imágenes) nunca se reenvía.
 const ownerSeen = new Set()
 const bridgeSending = new Set()

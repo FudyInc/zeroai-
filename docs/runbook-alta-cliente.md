@@ -268,11 +268,9 @@ liberes en Atención (`api.py:3076-3098`). Si el puente no responde, **no se act
 
 - Pausa manual por chat: desde la bandeja (`POST /api/whatsapp/web/chats/{chat_id}/handoff`, `api.py:2001`);
   funciona aunque el puente esté caído.
-- Pausa porque el equipo escribió desde el teléfono: dura 12 h desde el último mensaje del equipo
-  (`WHATSAPP_OWNER_PHONE_HANDOFF_HOURS`, `zero/config.py:136`; la aplica `zero/memory.py:326-337`).
-  **Hoy esa pausa solo existe para `losetaschile`** (`WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS`,
-  `config.py:129`; `api.py:2293`). Para un cliente nuevo, que el dueño escriba desde el celular **no pausa
-  al agente**. Dile que responda desde la bandeja del dashboard o que use la pausa del chat (hueco 6).
+- Cuando el equipo escribe desde el teléfono vinculado a un puente WhatsApp Web, el agente se pausa
+  en ese chat durante 12 h desde que se registra la pausa. La política se configura en
+  `zero/config.py` y permite excluir clientes. Por defecto se aplica también a las altas nuevas.
 - Otras pausas automáticas: mensaje ilegible (audio, sticker) 2 h (`WHATSAPP_UNREADABLE_HANDOFF_HOURS`,
   `config.py:126`); cliente que pide una persona o está molesto, sin vencimiento.
 
@@ -419,7 +417,7 @@ Se puede prometer, porque existe y está probado en el código:
 
 ---
 
-## Huecos encontrados (no se arreglaron)
+## Estado de los huecos encontrados
 
 1. **La lista de chequeo nunca da "Listo" para un cliente que usa puente web.** El ítem obligatorio
    `whatsapp_conectado` solo se cumple con token y phone ID de la API de Meta
@@ -444,9 +442,8 @@ Se puede prometer, porque existe y está probado en el código:
 5. **El costo de los clientes genéricos no se separa por cliente:** se registra como `whatsapp-general`
    (`zero/backends.py:45`, `:66`, `:92`; `zero/config.py:535`). `scripts/costo_llm.py --cliente <id>` no sirve
    para un cliente nuevo.
-6. **La pausa de 12 h tras un mensaje del equipo solo aplica a `losetaschile`**
-   (`zero/config.py:129`, `zero/client_data.py:128`, `api.py:2293-2294`). El runbook pedía documentarla como
-   regla general; para un cliente nuevo el agente no se pausa cuando el dueño escribe desde el teléfono.
+6. **Resuelto en código local el 2026-12-09.** La pausa por respuesta del equipo desde el teléfono
+   aplica por defecto a todos los clientes del puente WhatsApp Web (paso 5.2).
 7. **`revisar-salud` ignora a los clientes en modo manual** (`zero/salud_clientes.py:66-67`), incluido el puente
    caído o pidiendo QR. Un cliente recién vinculado, en manual, no genera alarmas.
 8. **Las sesiones del puente por cliente (`whatsapp-web-bridge/.session-<id>`, `zero/whatsapp_web.py:141`) no

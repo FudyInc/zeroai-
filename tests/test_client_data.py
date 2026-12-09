@@ -65,14 +65,14 @@ class ClientDataTest(unittest.TestCase):
         self.assertEqual(client_data(m, "acme").price()["iva_rate"], 0.19)
 
     def test_rules_reflejan_config(self):
-        for cid in ({"acme"} | set(config.QUOTE_REVIEW_REQUIRED_CLIENT_IDS)
+        for cid in ({"", "acme"} | set(config.QUOTE_REVIEW_REQUIRED_CLIENT_IDS)
                     | set(config.WHATSAPP_SILENT_REVIEW_CLIENTS)
-                    | set(config.WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS)
+                    | set(config.WHATSAPP_OWNER_PHONE_HANDOFF_EXCLUIDOS)
                     | set(config.ONBOARDING_LOCKED_CLIENTS)):
             r = client_data(SessionMemory(None), cid).rules()
             self.assertEqual(r["quote_review_required"], cid in config.QUOTE_REVIEW_REQUIRED_CLIENT_IDS)
             self.assertEqual(r["silent_review"], cid in config.WHATSAPP_SILENT_REVIEW_CLIENTS)
-            self.assertEqual(r["owner_phone_handoff"], cid in config.WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS)
+            self.assertEqual(r["owner_phone_handoff"], bool(cid) and cid not in config.WHATSAPP_OWNER_PHONE_HANDOFF_EXCLUIDOS)
             self.assertEqual(r["onboarding_locked"], cid in config.ONBOARDING_LOCKED_CLIENTS)
             self.assertEqual(r["display_name"], config.CLIENT_DISPLAY_NAMES.get(cid, cid))
             self.assertEqual(r["review_group_env"], f"{cid.upper()}_REVIEW_GROUP_ID")

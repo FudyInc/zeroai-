@@ -11,6 +11,7 @@ import os
 import unittest
 from unittest import mock
 
+from zero import config
 from zero.agents import build_agents
 from zero.crm import CRM
 from zero.losetas_polls import (MENU_ASIDE_CLOSING, PRODUCT_POLL_QUESTION,
@@ -175,14 +176,13 @@ class OwnerPhoneMessageTest(unittest.TestCase):
         self.assertIsNone(parse_message({**self.PAYLOAD, "chat_id": GROUP}))
         self.assertIsNone(parse_message({**self.PAYLOAD, "to": "abc"}))
 
-    def test_owner_message_pauses_without_expiry_and_enters_the_history(self):
-        # Una pausa de 2 h por un adjunto ilegible ya no vence: Diego tomó el chat.
+    def test_pooledge_owner_message_takes_over_and_enters_the_history(self):
+        # La pausa del equipo sustituye a la del adjunto ilegible.
         self.memory.set_whatsapp_handoff("losetaschile", CHAT, "Mensaje ilegible", ttl_hours=2)
         result = self.process(dict(self.PAYLOAD))
         self.assertTrue(result["stored"])
         handoff = self.memory.get_whatsapp_handoff("losetaschile", CHAT)
         self.assertEqual(handoff["reason"], "El equipo respondió desde el teléfono")
-        self.assertNotIn("expires", handoff)
         turns = self.memory.get_conversation("losetaschile", self.key)
         self.assertEqual(turns[-1], {**turns[-1], "role": "agent",
                                      "text": "Hola, te mando el presupuesto"})
@@ -197,9 +197,27 @@ class OwnerPhoneMessageTest(unittest.TestCase):
         self.assertFalse(result["stored"])
         self.assertTrue(self.memory.get_whatsapp_handoff("losetaschile", CHAT))
 
-    def test_other_businesses_are_left_alone(self):
-        from api import _process_owner_message
-        message = {**parse_message(dict(self.PAYLOAD)), "client": "otra"}
+    def test_new_business_and_pooledge_pause_before_queue_and_in_worker(self):
+        from api import _pause_owner_chat_before_queue, _process_owner_message
+        for client in ("otra", "losetaschile"):
+            with self.subTest(client=client):
+                message = {**parse_message(self.PAYLOAD), "client": client}
+                memory = SessionMemory(None)
+                self.assertTrue(_pause_owner_chat_before_queue(memory, message))
+                self.assertEqual(memory.get_whatsapp_handoff(client, CHAT)["reason"],
+                                 config.WHATSAPP_OWNER_PHONE_HANDOFF_REASON)
+                memory = SessionMemory(None)
+                self.assertTrue(_process_owner_message(memory, self.crm, message)["paused"])
+                self.assertEqual(memory.get_whatsapp_handoff(client, CHAT)["reason"],
+                                 config.WHATSAPP_OWNER_PHONE_HANDOFF_REASON)
+
+    def test_excluded_business_is_ignored_before_queue_and_in_worker(self):
+        from api import _pause_owner_chat_before_queue, _process_owner_message
+        exclusions = config.WHATSAPP_OWNER_PHONE_HANDOFF_EXCLUIDOS
+        self.addCleanup(setattr, config, "WHATSAPP_OWNER_PHONE_HANDOFF_EXCLUIDOS", exclusions)
+        config.WHATSAPP_OWNER_PHONE_HANDOFF_EXCLUIDOS = exclusions | {"otra"}
+        message = {**parse_message(self.PAYLOAD), "client": "otra"}
+        self.assertFalse(_pause_owner_chat_before_queue(self.memory, message))
         self.assertTrue(_process_owner_message(self.memory, self.crm, message)["ignored"])
         self.assertIsNone(self.memory.get_whatsapp_handoff("otra", CHAT))
 
