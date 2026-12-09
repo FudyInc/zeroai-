@@ -41,7 +41,7 @@ const AppCtx = createContext(null)
 export const useApp = () => useContext(AppCtx)
 
 const TITLES = {
-  '/': ['Dashboard', 'Tu embudo de leads B2B en vivo'],
+  '/': ['Inicio', 'Lo que necesita atención hoy'],
   '/vender': ['Vender', 'Envía un pitch con demo a un prospecto'],
   '/campanas': ['Campañas', 'Tus campañas de Meta Ads y su rendimiento'],
   '/leads': ['Leads', 'Todos los leads del cliente'],
