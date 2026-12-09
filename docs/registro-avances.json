@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-09-menu-agente-whatsapp",
+      "date": "2026-12-09",
+      "type": "change",
+      "title": "WhatsApp encabeza el menú del dashboard",
+      "origin": "Brief ux-menu",
+      "summary": "Agente reúne WhatsApp, Por aprobar, Clientes y el Onboarding del negocio activo según el rol. Ventas agrupa las herramientas comerciales. Más recuerda su estado y se abre al entrar a una página interna. Configuración queda al final.",
+      "status": "Verificado en frontend local",
+      "scope": "Menú lateral y paleta de comandos",
+      "evidence": "Build de Vite y 44 pruebas del frontend aprobadas. En Chromium local con datos simulados se verificaron ambos contadores, la persistencia al recargar y el acceso a Preferencias y Onboarding desde la paleta.",
+      "pending": "Pendientes integración, despliegue y verificación en producción."
+    },
+    {
       "id": "2026-12-09-grupos-revision-puente",
       "date": "2026-12-09",
       "type": "change",

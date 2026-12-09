@@ -51,6 +51,7 @@ const TITLES = {
   '/whatsapp': ['WhatsApp', 'En 3 pasos deja un agente atendiendo: ficha, quién atiende, desplegar — prueba, estado y actividad'],
   '/forecast': ['Forecast', 'Proyección de pipeline'],
   '/clientes': ['Clientes', 'Tus cuentas'],
+  '/clientes/:id/onboarding': ['Onboarding', 'Deja listo el agente de WhatsApp de un negocio nuevo'],
   '/finanzas': ['Finanzas', 'Entra, sale y margen de la agencia'],
   '/arquitectura': ['Arquitectura', 'Cómo está armado ZeroAI por dentro'],
   '/config': ['Configuración', 'Ajustes y conexiones'],
@@ -79,7 +80,7 @@ export default function App() {
   const { pathname } = useLocation()
   const nav = useNavigate()
   const qc = useQueryClient()
-  const [title, sub] = TITLES[pathname] || (/^\/clientes\/[^/]+\/onboarding$/.test(pathname) && ['Onboarding', 'Deja listo el agente de WhatsApp de un negocio nuevo']) || ['ZeroAI', '']
+  const [title, sub] = TITLES[pathname] || (/^\/clientes\/[^/]+\/onboarding$/.test(pathname) && TITLES['/clientes/:id/onboarding']) || ['ZeroAI', '']
   const [authed, setAuthed] = useState(null)   // null=checking · false=login · true=in
   const [authError, setAuthError] = useState(null)
   const [username, setUsername] = useState(null)
@@ -275,8 +276,8 @@ export default function App() {
           open={paletteOpen}
           onClose={() => setPaletteOpen(false)}
           pages={Object.entries(TITLES)
-            .filter(([path]) => canSeePage(path, role, authEnabled))
-            .map(([path, [label]]) => ({ path, label }))}
+            .filter(([path]) => canSeePage(path, role, authEnabled) && (client || !path.includes(':id')))
+            .map(([path, [label]]) => ({ path: path.replace(':id', encodeURIComponent(client || '')), label }))}
           clients={clients}
           currentClient={client}
           onNavigate={nav}
