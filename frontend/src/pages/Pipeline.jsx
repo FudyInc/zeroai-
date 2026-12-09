@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { ChevronsLeftRight, Clock, Columns3, RefreshCw, Search, X } from 'lucide-react'
@@ -15,6 +16,7 @@ import LeadRoute from '../components/LeadRoute'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import PipelineRun from '../components/PipelineRun'
 import PoolEdgeExcelReview from '../components/PoolEdgeExcelReview'
+import PipelineCardActions from '../components/PipelineCardActions'
 import { useClientLabel } from '../lib/clientLabels'
 import {
   DIAS_ESTANCADO, TABLERO, columnas, diasSinMovimiento, estaEstancado, haceTexto,
@@ -28,6 +30,7 @@ export default function Pipeline() {
   const clientLabel = useClientLabel()
   const { client, openLead, runId, setRunId, scoped, role } = useApp()
   const qc = useQueryClient()
+  const nav = useNavigate()
   const { data: board, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['board', client], queryFn: () => api.board(client), enabled: !!client,
     refetchOnWindowFocus: 'always',
@@ -41,6 +44,9 @@ export default function Pipeline() {
   /* Columnas de cierre que el usuario desplegó. Arrancan plegadas para que el tablero
      respire; plegadas igual reciben lo que se suelta encima. */
   const [abiertas, setAbiertas] = useState(() => new Set())
+  /* Leads con una acción rápida en vuelo: sus botones de mover se apagan para que un
+     doble clic no avance dos etapas. */
+  const [moviendo, setMoviendo] = useState(() => new Set())
 
   // Los filtros son por cliente: al cambiar de negocio no se arrastra una búsqueda ajena.
   useEffect(() => { setFiltros(FILTROS_VACIOS) }, [client])
@@ -93,6 +99,40 @@ export default function Pipeline() {
     try { await api.moveStage(client, k, s); qc.invalidateQueries(); toast.success('Lead movido a ' + STAGES[s].l) }
     catch (e) { toast.error('No se pudo mover: ' + e.message) }
   }
+
+  const marcar = (k, on) => setMoviendo((m) => {
+    const n = new Set(m)
+    if (on) n.add(k); else n.delete(k)
+    return n
+  })
+
+  /* Acción rápida: mueve como `move`, pero el aviso trae "Deshacer", que devuelve el
+     lead a la etapa que tenía (crm.set_stage es incondicional, así que volver atrás
+     es válido; queda en el historial como un movimiento más). */
+  const moverRapido = async (r, destino) => {
+    const desde = r.stage
+    marcar(r.key, true)
+    try {
+      await api.moveStage(client, r.key, destino)
+      qc.invalidateQueries()
+      toast.success(`${leadIdentity(r).title} pasó a ${STAGES[destino].l}`, {
+        action: {
+          label: 'Deshacer',
+          onClick: async () => {
+            try {
+              await api.moveStage(client, r.key, desde)
+              qc.invalidateQueries()
+              toast.success('Vuelto a ' + STAGES[desde].l)
+            } catch (e) { toast.error('No se pudo deshacer: ' + e.message) }
+          },
+        },
+      })
+    } catch (e) { toast.error('No se pudo mover: ' + e.message) }
+    finally { marcar(r.key, false) }
+  }
+
+  // Mismo camino que el aviso global de WhatsApp (App.jsx / AttentionCard.jsx).
+  const abrirChat = (chatId) => nav('/whatsapp?tab=bandeja#wa-bandeja', { state: { waChat: chatId, client } })
 
   const onDrop = (stage) => {
     const d = drag.current
@@ -147,7 +187,7 @@ export default function Pipeline() {
       <section className="workspace-section" aria-label="Tablero de etapas">
         <WorkspaceSectionHeading
           title="Etapas"
-          description="Arrastra una tarjeta a otra columna o cambia su etapa desde la tarjeta. Haz clic para ver el detalle."
+          description="Arrastra una tarjeta a otra columna o pasa el mouse sobre ella para abrir el chat, avanzarla o descartarla. Haz clic para ver el detalle."
         >
           <div className="flex items-center gap-2 flex-wrap">
             <Button variant="soft" onClick={() => refetch()} disabled={isFetching} aria-busy={isFetching}>
@@ -302,8 +342,16 @@ export default function Pipeline() {
                     onDragStart={() => { drag.current = { key: r.key, from: stage }; setArrastrando(true) }}
                     onDragEnd={() => { drag.current = null; setOver(null); setArrastrando(false) }}
                     onClick={() => openLead(r.key)}
-                    className={'cursor-grab active:cursor-grabbing bg-white dark:bg-zinc-50 border border-champagne/50 dark:border-zinc-700/40 rounded-xl shadow-[0_1px_2px_rgba(44,53,41,0.04)] hover:shadow-[0_14px_34px_-18px_rgba(44,53,41,0.20)] hover:-translate-y-0.5 dark:hover:border-zinc-600/60 transition-all ' + (compact ? 'p-3' : 'p-3.5')}
+                    className={'group relative cursor-grab active:cursor-grabbing bg-white dark:bg-zinc-50 border border-champagne/50 dark:border-zinc-700/40 rounded-xl shadow-[0_1px_2px_rgba(44,53,41,0.04)] hover:shadow-[0_14px_34px_-18px_rgba(44,53,41,0.20)] hover:-translate-y-0.5 dark:hover:border-zinc-600/60 transition-all ' + (compact ? 'p-3' : 'p-3.5')}
                   >
+                    <PipelineCardActions
+                      lead={r}
+                      nombre={identity.title}
+                      ocupado={moviendo.has(r.key)}
+                      onChat={abrirChat}
+                      onMover={(destino) => moverRapido(r, destino)}
+                      onDetalle={() => openLead(r.key)}
+                    />
                     <div className="flex justify-between items-start gap-2">
                       <div className={'min-w-0 break-words font-semibold leading-snug ' + (compact ? 'text-sm' : '')}>{identity.title}</div>
                       <span className="font-extrabold tabular-nums" style={{ color: scoreColor(r.score) }} title="Puntaje">{r.score ?? '—'}</span>
