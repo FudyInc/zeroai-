@@ -19,7 +19,7 @@ export const PASOS = [
 // Las reglas que se ven sin abrir «Más reglas», en este orden. El resto queda plegado.
 export const REGLAS_ESENCIALES = ['presupuestos_activos', 'abono_clp', 'despacho_por_comuna', 'despacho_gratis_desde_clp']
 
-const RESUMEN_REGLAS = 'valores por defecto, ajustables'
+const RESUMEN_REGLAS = 'valores por defecto o los que se ajusten aquí'
 
 /* Una frase: primera letra en mayúscula y punto final. El backend manda la acción en
    minúscula y sin punto («sube el catálogo (plantilla de catálogo)»). */
@@ -38,7 +38,7 @@ export function construirPasos(items = []) {
   return PASOS.map((p, idx) => {
     const item = p.sinItem ? null : porClave[p.clave]
     const ok = p.sinItem ? true : !!item?.ok
-    const obligatorio = p.sinItem ? false : !!item?.obligatorio
+    const obligatorio = p.sinItem ? false : item ? !!item.obligatorio : true
     const detalle = p.sinItem ? RESUMEN_REGLAS : (item?.detalle || '')
     return {
       n: idx + 1,

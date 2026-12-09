@@ -37,9 +37,13 @@ test('reglas cuenta como lista y es opcional', () => {
   assert.equal(reglas.opcional, true)
 })
 
-test('un item que el backend no mandó no se da por listo', () => {
+test('un item que el backend no mandó no se da por listo: queda obligatorio pendiente', () => {
   const pasos = construirPasos([item('ficha', true)])
-  assert.equal(pasos.find((p) => p.clave === 'catalogo').ok, false)
+  const catalogo = pasos.find((p) => p.clave === 'catalogo')
+  assert.equal(catalogo.ok, false)
+  assert.equal(catalogo.estado, 'falta')
+  assert.equal(listoParaActivar(pasos), false)
+  assert.equal(listoParaActivar(construirPasos([])), false)
 })
 
 test('conteo: X de 7 listos', () => {

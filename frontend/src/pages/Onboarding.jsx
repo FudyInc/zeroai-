@@ -13,7 +13,7 @@ import AgentTester from '../components/AgentTester'
 import { useApp } from '../App'
 import { useClientLabel } from '../lib/clientLabels'
 import { rise, surface, stagger } from '../lib/motion'
-import { construirPasos, conteo, siguientePaso, listoParaActivar, pasoInicial, resumenPaso, separarReglas } from '../lib/onboarding-pasos'
+import { construirPasos, conteo, siguientePaso, pasoInicial, resumenPaso, separarReglas } from '../lib/onboarding-pasos'
 
 /* Alta de un negocio nuevo como paso a paso: todo lo que el agente de WhatsApp necesita
    para responder, con un solo paso abierto a la vez. El orden, el siguiente paso y los
@@ -39,7 +39,7 @@ function Paso({ paso, abierto, onToggle, children }) {
   return (
     <motion.div variants={surface} id={`paso-${paso.clave}`} className="scroll-mt-6">
       <Card className={cn('p-0 overflow-hidden', abierto && 'border-gold/40')}>
-        <button type="button" onClick={onToggle} aria-expanded={abierto}
+        <button type="button" id={`paso-${paso.clave}-boton`} onClick={onToggle} aria-expanded={abierto} aria-controls={`paso-${paso.clave}-contenido`}
           className="w-full flex items-center gap-4 px-6 py-4 text-left hover:bg-champagne/10 transition-colors">
           <span aria-hidden="true" className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums',
             paso.ok ? 'bg-gold-deep text-white' : 'border border-zinc-300 text-zinc-500')}>
@@ -55,14 +55,14 @@ function Paso({ paso, abierto, onToggle, children }) {
           <Estado paso={paso} />
           <ChevronDown size={16} aria-hidden="true" className={cn('shrink-0 text-zinc-400 transition-transform', abierto && 'rotate-180')} />
         </button>
-        {abierto && (
-          <div className="px-6 pb-6">
-            {paso.accion
-              ? <p className="text-sm font-medium text-zinc-700">{paso.accion}</p>
-              : paso.detalle && <p className="text-sm text-zinc-500">{paso.detalle}</p>}
-            {children && <div className="mt-4">{children}</div>}
-          </div>
-        )}
+        {/* Cerrado se oculta, no se desmonta: una vista previa o un borrador a medio hacer
+            sobrevive a abrir otro paso. */}
+        <div id={`paso-${paso.clave}-contenido`} hidden={!abierto} className="px-6 pb-6">
+          {paso.accion
+            ? <p className="text-sm font-medium text-zinc-700">{paso.accion}</p>
+            : paso.detalle && <p className="text-sm text-zinc-500">{paso.detalle}</p>}
+          {children && <div className="mt-4">{children}</div>}
+        </div>
       </Card>
     </motion.div>
   )
@@ -92,7 +92,7 @@ function Progreso({ pasos, activo, onIr }) {
           : <Button variant="accent" onClick={() => onIr('activar')}>Listo para activar <ArrowRight size={14} /></Button>}
       </div>
       <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/70" role="progressbar"
-        aria-valuemin={0} aria-valuemax={total} aria-valuenow={listos} aria-label="Pasos listos">
+        aria-valuemin={0} aria-valuemax={total} aria-valuenow={listos} aria-valuetext={`${listos} de ${total} listos`} aria-label="Pasos listos">
         <div className="h-full rounded-full bg-gold-deep transition-[width] duration-500" style={{ width: `${(listos / total) * 100}%` }} />
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -401,7 +401,7 @@ function ListoParaActivar() {
     <motion.div variants={surface} id="paso-activar" className="scroll-mt-6">
       <Card className="p-6 border-gold/40 bg-champagne/15">
         <Eyebrow>Último paso</Eyebrow>
-        <SectionTitle className="mt-1">Listo para activar</SectionTitle>
+        <SectionTitle className="mt-1"><span id="paso-activar-boton" tabIndex={-1} className="outline-none">Listo para activar</span></SectionTitle>
         <p className="text-sm text-zinc-600 mt-2">Lo obligatorio está completo. Pruébalo con casos reales y, si responde bien, actívalo.</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button variant="soft" asChild><Link to="/whatsapp?tab=probar">Probar el agente</Link></Button>
@@ -439,7 +439,10 @@ export default function Onboarding() {
 
   const ir = (clave) => {
     if (clave !== 'activar') setSel({ client: id, clave })
-    requestAnimationFrame(() => document.getElementById(`paso-${clave}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    requestAnimationFrame(() => {
+      document.getElementById(`paso-${clave}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document.getElementById(`paso-${clave}-boton`)?.focus({ preventScroll: true })
+    })
   }
   const alternar = (clave) => setSel({ client: id, clave: activo === clave ? null : clave })
 
@@ -449,7 +452,7 @@ export default function Onboarding() {
   })
   if (gate) return gate
 
-  const listo = listoParaActivar(pasos)
+  const listo = statusQ.data.listo   // lo decide el backend; lib/ solo elige el siguiente paso
   const faltan = pasos.filter((p) => p.estado === 'falta').length
   const contenido = {
     ficha: (
