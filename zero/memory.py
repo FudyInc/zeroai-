@@ -320,8 +320,8 @@ class SessionMemory:
         item = handoffs.get(str(lead_key).lower())
         expires = (item or {}).get("expires")
         if item and not expires:
-            # Calcula el vencimiento desde el registro de la pausa, también para las
-            # pausas del equipo guardadas antes de que existiera este plazo.
+            # La pausa del equipo vence contada desde su último mensaje (`at` se
+            # renueva en cada uno). Cubre también las pausas guardadas sin plazo.
             from .config import (WHATSAPP_OWNER_PHONE_HANDOFF_HOURS as horas,
                                  WHATSAPP_OWNER_PHONE_HANDOFF_REASON as motivo)
             if horas and item.get("reason") == motivo and item.get("at"):
