@@ -234,18 +234,22 @@ PRESUPUESTO_GRUPO_VARIOS = ("Hay varios presupuestos pendientes ({n}): responde 
 # pausa el chat para no contestar a ciegas, pero solo por este plazo: sin él, el
 # chat quedaba silenciado para siempre y nadie se enteraba. Pasado el plazo, el
 # siguiente mensaje legible del cliente se atiende normal. Los traspasos pedidos por
-# el cliente, por enojo, por foto de piscina o por el equipo no vencen.
+# el cliente, por enojo, por foto de piscina o desde el dashboard no vencen.
 WHATSAPP_UNREADABLE_HANDOFF_HOURS = 2
-# Empresas donde un mensaje escrito por el dueño desde el teléfono pausa el agente en
-# ese chat y entra al historial (el agente retoma con contexto).
-WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS = frozenset({"losetaschile"})
+# En WhatsApp Web la intervención del dueño pausa el chat salvo exclusión expresa.
+WHATSAPP_OWNER_PHONE_HANDOFF_EXCLUIDOS = frozenset()
 WHATSAPP_OWNER_PHONE_HANDOFF_REASON = "El equipo respondió desde el teléfono"
-# Esa pausa vence tantas horas después del ÚLTIMO mensaje del equipo (cada mensaje nuevo
-# del equipo la renueva). Antes no vencía y el agente quedaba fuera de cada chat donde
+# Plazo desde que se registra la pausa. Antes no vencía y el agente quedaba fuera de cada chat donde
 # alguien escribió alguna vez: el 02-12 había 31 de 31 chats de PoolEdge pausados.
 # 0 o None = sin vencimiento (comportamiento anterior). Solo aplica a este motivo: las
 # pausas pedidas por el cliente, por enojo o tomadas desde el dashboard no cambian.
 WHATSAPP_OWNER_PHONE_HANDOFF_HOURS = 12
+
+
+def owner_phone_handoff_enabled(client_id: str) -> bool:
+    return bool(client_id) and client_id not in WHATSAPP_OWNER_PHONE_HANDOFF_EXCLUIDOS
+
+
 # Al pasar el agente de manual a automático, cada chat con actividad desde que quedó en
 # manual (y al menos en los últimos N días) queda pausado sin vencimiento: su historial no
 # trae lo que el equipo respondió desde el teléfono. Se libera uno por uno desde Atención.

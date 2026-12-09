@@ -2,6 +2,30 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-09-grupos-revision-puente",
+      "date": "2026-12-09",
+      "type": "change",
+      "title": "Grupos de revisión por cliente en el puente",
+      "origin": "Brief de alta de cliente, hueco 10",
+      "summary": "El puente reúne los grupos configurados por cliente y los de la lista global. El alta solo requiere definir la variable del cliente para su grupo.",
+      "status": "Verificado en código local",
+      "scope": "Puente WhatsApp Web, indicaciones de onboarding y runbook",
+      "evidence": "El test del puente comprueba que los grupos por cliente conviven con los de la lista global y que los duplicados se cuentan una vez.",
+      "pending": "Pendientes despliegue y comprobación del reenvío en grupos reales."
+    },
+    {
+      "id": "2026-12-09-pausa-dueno-puente",
+      "date": "2026-12-09",
+      "type": "change",
+      "title": "Pausa por respuesta del equipo desde el teléfono",
+      "origin": "Brief de alta de cliente, hueco 6",
+      "summary": "El puente WhatsApp Web identifica los envíos del equipo y la API pausa ese chat para cualquier cliente salvo exclusión en la política. PoolEdge conserva su plazo de 12 horas.",
+      "status": "Verificado en código local",
+      "scope": "Recepción de mensajes del dueño y reglas por cliente",
+      "evidence": "Se revisó el filtro de envíos propios del puente. Las pruebas cubren la pausa de PoolEdge, de un cliente nuevo y la exclusión por cliente.",
+      "pending": "Pendientes despliegue y comprobación con un teléfono vinculado en producción."
+    },
+    {
       "id": "2026-12-08-presupuestos-reglas",
       "date": "2026-12-08",
       "type": "change",

@@ -31,6 +31,22 @@ class PausaEquipoTest(unittest.TestCase):
         mem.set_whatsapp_handoff("losetaschile", CHAT, MOTIVO)        # el equipo vuelve a escribir
         self.assertIsNotNone(mem.get_whatsapp_handoff("losetaschile", CHAT))
 
+    def test_el_puente_renueva_la_pausa_en_cada_mensaje_del_equipo(self):
+        import api
+        mem = pausa(SessionMemory(None), MOTIVO, HORAS - 1)          # vencería en 1 h
+        mem.save = lambda: None
+        api._pause_owner_chat_before_queue(mem, {"client": "losetaschile", "chat_id": CHAT})
+        at = datetime.fromisoformat(mem.clients["losetaschile"]["whatsapp_handoffs"][CHAT]["at"])
+        self.assertLess(datetime.now(timezone.utc) - at, timedelta(minutes=1))
+
+    def test_el_mensaje_del_equipo_no_pisa_una_pausa_del_dashboard(self):
+        import api
+        mem = pausa(SessionMemory(None), "El equipo tomó la conversación", 1)
+        mem.save = lambda: None
+        api._pause_owner_chat_before_queue(mem, {"client": "losetaschile", "chat_id": CHAT})
+        item = mem.clients["losetaschile"]["whatsapp_handoffs"][CHAT]
+        self.assertEqual(item["reason"], "El equipo tomó la conversación")
+
     def test_pausa_guardada_antes_sin_vencimiento_tambien_vence(self):
         mem = SessionMemory(None)
         viejo = (datetime.now(timezone.utc) - timedelta(hours=HORAS + 5)).isoformat()

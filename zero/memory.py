@@ -320,9 +320,8 @@ class SessionMemory:
         item = handoffs.get(str(lead_key).lower())
         expires = (item or {}).get("expires")
         if item and not expires:
-            # La pausa por mensaje del equipo vence contada desde su último mensaje
-            # (`at` se renueva en cada uno). Cubre también las pausas guardadas antes,
-            # que no traían vencimiento.
+            # La pausa del equipo vence contada desde su último mensaje (`at` se
+            # renueva en cada uno). Cubre también las pausas guardadas sin plazo.
             from .config import (WHATSAPP_OWNER_PHONE_HANDOFF_HOURS as horas,
                                  WHATSAPP_OWNER_PHONE_HANDOFF_REASON as motivo)
             if horas and item.get("reason") == motivo and item.get("at"):
@@ -341,7 +340,7 @@ class SessionMemory:
 
     def set_whatsapp_handoff(self, client_id: str, lead_key: str, reason: str,
                              ttl_hours: Optional[float] = None) -> Dict[str, str]:
-        """Pausa el agente en un chat. Sin `ttl_hours` la pausa no vence."""
+        """Pausa el agente en un chat. El motivo del equipo tiene un plazo por política."""
         handoffs = self.clients.setdefault(client_id, {}).setdefault("whatsapp_handoffs", {})
         item = {"reason": reason[:200], "at": _now()}
         if ttl_hours:

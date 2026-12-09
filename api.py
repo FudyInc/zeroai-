@@ -2266,16 +2266,16 @@ def _process_review_group_message(memory, message: dict, crm=None) -> dict:
 
 
 def _process_owner_message(memory, crm, message: dict) -> dict:
-    """Diego escribió desde el teléfono: el chat queda en manos del equipo, sin vencimiento,
-    y el texto entra al historial para que el agente no repita ni contradiga."""
-    from zero.config import (WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS,
-                             WHATSAPP_OWNER_PHONE_HANDOFF_REASON)
+    """Pausa el chat por el plazo configurado y guarda el texto del equipo en el historial."""
+    from zero.config import WHATSAPP_OWNER_PHONE_HANDOFF_REASON, owner_phone_handoff_enabled
     client = message.get("client") or ""
-    if client not in WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS:
+    if not owner_phone_handoff_enabled(client):
         return {"owner_message": True, "ignored": True}
     chat_id = message["chat_id"]
     current = memory.get_whatsapp_handoff(client, chat_id)
-    if not current or current.get("expires"):
+    if (not current or current.get("expires")
+            or current.get("reason") == WHATSAPP_OWNER_PHONE_HANDOFF_REASON):
+        # Cada mensaje del equipo renueva el plazo de la pausa (cuenta desde el último).
         memory.set_whatsapp_handoff(client, chat_id, WHATSAPP_OWNER_PHONE_HANDOFF_REASON)
     text = (message.get("text") or "").strip()
     stored = False
@@ -2296,16 +2296,17 @@ def _process_owner_message(memory, crm, message: dict) -> dict:
 
 def _pause_owner_chat_before_queue(memory, message: dict) -> bool:
     """Persist the takeover before the serial inbox worker can draft another reply."""
-    from zero.config import (WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS,
-                             WHATSAPP_OWNER_PHONE_HANDOFF_REASON)
+    from zero.config import WHATSAPP_OWNER_PHONE_HANDOFF_REASON, owner_phone_handoff_enabled
     client = message.get("client") or ""
-    if client not in WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS:
+    if not owner_phone_handoff_enabled(client):
         return False
     chat_id = str(message.get("chat_id") or "")
     if not chat_id:
         return False
     current = memory.get_whatsapp_handoff(client, chat_id)
-    if not current or current.get("expires"):
+    if (not current or current.get("expires")
+            or current.get("reason") == WHATSAPP_OWNER_PHONE_HANDOFF_REASON):
+        # Cada mensaje del equipo renueva el plazo de la pausa (cuenta desde el último).
         memory.set_whatsapp_handoff(client, chat_id, WHATSAPP_OWNER_PHONE_HANDOFF_REASON)
         memory.save()
     return True

@@ -225,11 +225,9 @@ variable no se rompe nada: el caso solo queda en Atención (comentario de `.env.
 3. En `.env` agrega la variable con el id del cliente en mayúsculas:
    `<ID>_REVIEW_GROUP_ID=<id@g.us>` (p. ej. `MARAUSTRAL_REVIEW_GROUP_ID`; el nombre exacto lo muestra el
    ítem "Grupo de revisión" de la lista, `onboarding.py:588`, `client_data.py:131`).
-4. **Agrega ese mismo id a `WHATSAPP_WEB_REVIEW_GROUP_IDS`** (lista separada por comas,
-   `whatsapp-web-bridge/index.js:366`). Esta variable **reemplaza** a `LOSETASCHILE_REVIEW_GROUP_ID`
-   cuando existe (comentario de `.env.example`): si la creas, incluye también el grupo de PoolEdge o dejas de
-   reenviar sus respuestas.
-5. Reinicia el backend.
+4. Reinicia el backend y comprueba que el puente haya arrancado con la configuración actualizada.
+   El puente toma el grupo de cada variable `<ID>_REVIEW_GROUP_ID` y suma los grupos adicionales
+   de la lista opcional `WHATSAPP_WEB_REVIEW_GROUP_IDS` (separada por comas).
 
 **Verificar.** El ítem "Grupo de revisión" de `/clientes/<id>/onboarding` se pone verde (solo mira que la
 variable exista, `onboarding.py:588-608`; **no prueba que el grupo exista ni que el número sea miembro**).
@@ -268,11 +266,9 @@ liberes en Atención (`api.py:3076-3098`). Si el puente no responde, **no se act
 
 - Pausa manual por chat: desde la bandeja (`POST /api/whatsapp/web/chats/{chat_id}/handoff`, `api.py:2001`);
   funciona aunque el puente esté caído.
-- Pausa porque el equipo escribió desde el teléfono: dura 12 h desde el último mensaje del equipo
-  (`WHATSAPP_OWNER_PHONE_HANDOFF_HOURS`, `zero/config.py:136`; la aplica `zero/memory.py:326-337`).
-  **Hoy esa pausa solo existe para `losetaschile`** (`WHATSAPP_OWNER_PHONE_HANDOFF_CLIENTS`,
-  `config.py:129`; `api.py:2293`). Para un cliente nuevo, que el dueño escriba desde el celular **no pausa
-  al agente**. Dile que responda desde la bandeja del dashboard o que use la pausa del chat (hueco 6).
+- Cuando el equipo escribe desde el teléfono vinculado a un puente WhatsApp Web, el agente se pausa
+  en ese chat durante 12 h desde que se registra la pausa. La política se configura en
+  `zero/config.py` y permite excluir clientes. Por defecto se aplica también a las altas nuevas.
 - Otras pausas automáticas: mensaje ilegible (audio, sticker) 2 h (`WHATSAPP_UNREADABLE_HANDOFF_HOURS`,
   `config.py:126`); cliente que pide una persona o está molesto, sin vencimiento.
 
@@ -384,8 +380,8 @@ disco habría que volver a escanear el QR; no verificado si `RESPALDO_EXTRA`, qu
 - [ ] Ficha escrita a mano, catálogo y FAQ aplicados; `/clientes/<id>/onboarding` en "Listo para salir"
       (ver hueco 1 sobre el ítem de WhatsApp).
 - [ ] Número dedicado vinculado, estado `ready`, y coincide con el número guardado (paso 3).
-- [ ] `<ID>_REVIEW_GROUP_ID` y `WHATSAPP_WEB_REVIEW_GROUP_IDS` definidos; el número del agente es miembro del
-      grupo; backend reiniciado (paso 4).
+- [ ] `<ID>_REVIEW_GROUP_ID` definido, número del agente en el grupo y puente reiniciado con la
+      configuración actualizada (paso 4).
 - [ ] **Cotización en MANUAL** ("Revisión humana") y guardada (paso 0 y 5.1). Comprobado con
       `GET /api/whatsapp/readiness?client=<id>` (`api.py:1935`): `quote_mode` = `manual`.
 - [ ] Respuestas en manual hasta terminar el paso 6; luego pasar a automático y revisar los chats pausados
@@ -419,7 +415,7 @@ Se puede prometer, porque existe y está probado en el código:
 
 ---
 
-## Huecos encontrados (no se arreglaron)
+## Estado de los huecos encontrados
 
 1. **La lista de chequeo nunca da "Listo" para un cliente que usa puente web.** El ítem obligatorio
    `whatsapp_conectado` solo se cumple con token y phone ID de la API de Meta
@@ -444,9 +440,8 @@ Se puede prometer, porque existe y está probado en el código:
 5. **El costo de los clientes genéricos no se separa por cliente:** se registra como `whatsapp-general`
    (`zero/backends.py:45`, `:66`, `:92`; `zero/config.py:535`). `scripts/costo_llm.py --cliente <id>` no sirve
    para un cliente nuevo.
-6. **La pausa de 12 h tras un mensaje del equipo solo aplica a `losetaschile`**
-   (`zero/config.py:129`, `zero/client_data.py:128`, `api.py:2293-2294`). El runbook pedía documentarla como
-   regla general; para un cliente nuevo el agente no se pausa cuando el dueño escribe desde el teléfono.
+6. **Resuelto en código local el 2026-12-09.** La pausa por respuesta del equipo desde el teléfono
+   aplica por defecto a todos los clientes del puente WhatsApp Web (paso 5.2).
 7. **`revisar-salud` ignora a los clientes en modo manual** (`zero/salud_clientes.py:66-67`), incluido el puente
    caído o pidiendo QR. Un cliente recién vinculado, en manual, no genera alarmas.
 8. **Las sesiones del puente por cliente (`whatsapp-web-bridge/.session-<id>`, `zero/whatsapp_web.py:141`) no
@@ -456,10 +451,8 @@ Se puede prometer, porque existe y está probado en el código:
    `GET /api/whatsapp/web/chats` (`api.py:1974`; el puente lo entrega en `whatsapp-web-bridge/index.js:690-700`).
    La lista de chequeo no comprueba que el grupo exista ni que el agente sea miembro (`zero/onboarding.py:605-608`,
    solo mira que la variable exista).
-10. **`WHATSAPP_WEB_REVIEW_GROUP_IDS` reemplaza a `LOSETASCHILE_REVIEW_GROUP_ID`** (`whatsapp-web-bridge/index.js:366`;
-    comentario en `.env.example`). Al sumar un cliente hay que acordarse de listar también el grupo de PoolEdge;
-    si no, se pierden las respuestas del grupo de PoolEdge. Y el puente de cada cliente lee la misma variable
-    global (`whatsapp_web.py:143-146` copia todo `os.environ`).
+10. **Resuelto en código local el 2026-12-09.** El puente combina los grupos configurados por
+    cliente y la lista global. Cada ID se incluye una sola vez (paso 4).
 11. **No existe regla de "horario hábil" en el código** (grep en `zero/` y `api.py`: no hay
     ninguna regla de horario de atención; la idea solo está en las notas de trabajo). El paso 6 lo trata como disciplina operativa.
 12. **Los planes (`TIERS`, `zero/config.py:791-820`) siguen describiendo el producto de leads** y se publican en
