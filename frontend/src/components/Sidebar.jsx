@@ -15,6 +15,7 @@ const MORE_KEY = 'zero-sidebar-more-open'
 const SECTIONS = [
   {
     title: 'Agente', items: [
+      { to: '/', label: 'Inicio', icon: LayoutDashboard, end: true },
       { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
       { to: '/aprobar', label: 'Por aprobar', icon: CheckCheck },
       { to: '/clientes', label: 'Clientes', icon: Briefcase, end: true },
@@ -23,7 +24,6 @@ const SECTIONS = [
   },
   {
     title: 'Ventas', items: [
-      { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/leads', label: 'Leads', icon: Users },
       { to: '/pipeline', label: 'Pipeline', icon: GitBranch },
       { to: '/forecast', label: 'Forecast', icon: TrendingUp },
