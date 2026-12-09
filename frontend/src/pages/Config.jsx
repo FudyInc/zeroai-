@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -41,13 +41,24 @@ export default function Config() {
   // decide eso, no se abre ninguna (no mostrar Conexiones y saltar a Sistema).
   const [params, setParams] = useSearchParams()
   const pend = pendientes({ client, integraciones: integracionesQ.data, marketing: marketingQ.data, cfg })
-  const cargando = isLoading || (!!client && (integracionesQ.isLoading || marketingQ.isLoading))
+  // Una query que falló no se espera: sin su dato, `pendientes` la trata como «sin datos».
+  const esperando = (q) => q.isPending && q.fetchStatus === 'fetching' && q.failureCount === 0
+  // Al entrar, App elige el negocio después de leer la lista: hasta que la lista llegue
+  // (y, si trae negocios, App elija uno) no hay con qué juzgar lo del negocio. Se lee la
+  // caché y no `clients` del contexto: la caché se llena un render antes que el contexto.
+  const negocios = qc.getQueryState(['clients'])
+  const eligiendoNegocio = !client && negocios?.status !== 'error' && (negocios?.status !== 'success' || (negocios.data || []).length > 0)
+  const cargando = isLoading || eligiendoNegocio || (!!client && (esperando(integracionesQ) || esperando(marketingQ)))
   const tab = seccionInicial(params.get('tab'), pend, cargando)
   const irA = (next) => setParams((prev) => {
     const p = new URLSearchParams(prev)
     p.set('tab', next)
     return p
   }, { replace: true })
+  // La pendiente solo decide la apertura: al resolverla se fija en la URL, así guardar
+  // una credencial (que apaga lo pendiente) no cambia la pestaña bajo los pies.
+  useEffect(() => { if (tab && !params.get('tab')) irA(tab) }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [canalAbierto, setCanalAbierto] = useState(null)
 
   return (
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
@@ -61,8 +72,7 @@ export default function Config() {
           description="Cada tarjeta dice arriba si está lista y qué hacer en una frase." />
       {/* Carga y error dentro de la sección: el hero se ve siempre, así la página nunca
           queda sin título mientras la configuración llega o falla. */}
-      {isLoading ? <div className="max-w-xl space-y-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 w-full" />)}</div>
-      : error ? <div className="max-w-xl py-10"><p className="text-rose-600 font-medium">No se pudo cargar la configuración.</p><p className="text-xs text-zinc-500 mt-1">{error.message}</p><Button variant="soft" className="mt-3" onClick={() => refetch()}>Reintentar</Button></div>
+      {!tab ? <div className="max-w-xl space-y-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 w-full" />)}</div>
       : (
         <Tabs value={tab} onValueChange={irA} className="w-full max-w-xl">
           <TabsList aria-label="Secciones de configuración">
@@ -71,22 +81,30 @@ export default function Config() {
               return (
                 <TabsTrigger key={clave} value={clave}>
                   <Icono size={14} aria-hidden /> {titulo}
-                  {pend[clave] === true && <span className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="tiene algo pendiente" />}
+                  {pend[clave] === true && <><span className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden /><span className="sr-only"> (pendiente)</span></>}
                 </TabsTrigger>
               )
             })}
           </TabsList>
 
-          <TabsContent value="conexiones" className="mt-6 space-y-4">
-            <motion.div variants={surface}><ClientChannelsCard key={client || 'sin-cliente'} client={client} /></motion.div>
+          <TabsContent value="conexiones" forceMount className="mt-6 space-y-4 data-[state=inactive]:hidden">
+            <motion.div variants={surface}><ClientChannelsCard key={client || 'sin-cliente'} client={client} canalAbierto={canalAbierto} /></motion.div>
             <motion.div variants={surface}><LlavesConfigurables /></motion.div>
           </TabsContent>
 
-          <TabsContent value="anuncios" className="mt-6 space-y-4">
+          <TabsContent value="anuncios" forceMount className="mt-6 space-y-4 data-[state=inactive]:hidden">
             <motion.div variants={surface}><MetaAdsCard key={client || 'sin-cliente'} client={client} /></motion.div>
           </TabsContent>
 
-          <TabsContent value="sistema" className="mt-6 space-y-4">
+          <TabsContent value="sistema" forceMount className="mt-6 space-y-4 data-[state=inactive]:hidden">
+            {error && (
+              <Card role="alert" className="p-6">
+                <p className="text-rose-600 font-medium">No se pudo cargar la configuración del sistema.</p>
+                <p className="text-xs text-zinc-500 mt-1">{error.message}</p>
+                <Button variant="soft" className="mt-3" onClick={() => refetch()}>Reintentar</Button>
+              </Card>
+            )}
+            {!error && <>
             <motion.div variants={surface}>
               <IntegrationCard title="Respaldo en la nube" ok={!!cfg?.supabase}
                 accion={cfg?.supabase ? 'Las llaves se respaldan en Supabase y sobreviven a los redeploys.' : 'Conecta Supabase para que las llaves no se borren en cada redeploy.'}
@@ -103,7 +121,7 @@ export default function Config() {
             </motion.div>
 
             <motion.div variants={surface}>
-              <TestEmailCard client={client} integraciones={integracionesQ.data} onIr={() => irA('conexiones')} />
+              <TestEmailCard client={client} integraciones={integracionesQ.data} onIr={() => { setCanalAbierto('email'); irA('conexiones') }} />
             </motion.div>
 
             <motion.div variants={surface}>
@@ -119,6 +137,7 @@ export default function Config() {
                 </Button>
               </Card>
             </motion.div>
+            </>}
 
             <motion.div variants={fade}>
               <AgentTester />
@@ -239,7 +258,7 @@ const CHANNEL_FIELDS = {
   ],
 }
 
-function ClientChannelsCard({ client }) {
+function ClientChannelsCard({ client, canalAbierto }) {
   const clientLabel = useClientLabel()
   const qc = useQueryClient()
   const { data: status } = useQuery({ queryKey: ['integrations', client], queryFn: () => api.clientIntegrations(client), enabled: !!client })
@@ -276,7 +295,7 @@ function ClientChannelsCard({ client }) {
       </div>
       {canal('whatsapp')}
       {['email', 'vapi'].map((channel) => (
-        <details key={channel} className="group border-t border-zinc-200 pt-4">
+        <details key={channel} open={canalAbierto === channel || undefined} className="group border-t border-zinc-200 pt-4">
           <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-2 focus-ring rounded">
             <strong className="text-sm">{CHANNEL_NAMES[channel]} <span className="font-normal text-zinc-400">· opcional</span></strong>
             <EstadoCanal channel={channel} status={status} />

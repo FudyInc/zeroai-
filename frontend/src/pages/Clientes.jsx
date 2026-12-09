@@ -132,7 +132,10 @@ function ClienteCard({ cuenta: a, plans, nombre, veOnboarding, onPlan, onAbrir }
         <div className="mt-3 space-y-2">
           {cargando ? <Skeleton className="h-4 w-3/4" />
             : <p className="text-sm text-zinc-600">{resumen.frase}</p>}
-          <Link to={rutaOnboarding(a.client)} onClick={(e) => { e.preventDefault(); onAbrir(rutaOnboarding(a.client)) }}
+          <Link to={rutaOnboarding(a.client)} onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return // nueva pestaña: que el navegador haga lo suyo
+              e.preventDefault(); onAbrir(rutaOnboarding(a.client))
+            }}
             className="group block rounded-lg focus-ring">
             <div className="flex items-center justify-between text-xs text-zinc-500 group-hover:text-gold-deep">
               <span className="tabular-nums">{cargando ? 'Leyendo pasos…' : textoPasos(resumen)}</span>
