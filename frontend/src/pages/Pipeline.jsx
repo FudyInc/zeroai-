@@ -114,11 +114,20 @@ export default function Pipeline() {
     marcar(r.key, true)
     try {
       await api.moveStage(client, r.key, destino)
-      qc.invalidateQueries()
+      // Se espera el refresco: así los botones no se reactivan con la etapa vieja.
+      await qc.invalidateQueries()
       toast.success(`${leadIdentity(r).title} pasó a ${STAGES[destino].l}`, {
         action: {
           label: 'Deshacer',
           onClick: async () => {
+            /* Si el lead se movió otra vez después (otra acción, arrastre, detalle),
+               deshacer pisaría ese cambio: mejor avisar y no tocarlo. */
+            const actual = qc.getQueryData(['board', client])?.stages
+              ?.find((s) => s.leads?.some((l) => l.key === r.key))?.stage
+            if (actual && actual !== destino) {
+              toast.info('El lead ya cambió de etapa; no se deshizo.')
+              return
+            }
             try {
               await api.moveStage(client, r.key, desde)
               qc.invalidateQueries()
