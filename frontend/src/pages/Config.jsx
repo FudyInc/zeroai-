@@ -1,21 +1,29 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { CheckCircle2, AlertCircle, WifiOff, Settings2, Lock } from 'lucide-react'
+import { CheckCircle2, AlertCircle, WifiOff, Settings2, Lock, Plug, Megaphone, Server } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { Card, Button, Input, Select, Skeleton, Badge, SectionTitle } from '../components/ui'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import AgentTester from '../components/AgentTester'
 import { useApp } from '../App'
 import { rise, fade, surface } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { useClientLabel } from '../lib/clientLabels'
+import { SECCIONES, pendientes, seccionInicial, palabraEstado, whatsappConectado, conteoLlaves } from '../lib/config-secciones'
+
+const ICONO_SECCION = { conexiones: Plug, anuncios: Megaphone, sistema: Server }
+const COLOR_TONO = { listo: '#16a34a', falta: '#d97706', desconocido: '#8C929B', error: '#e11d48' }
 
 export default function Config() {
   const { client } = useApp()
   const qc = useQueryClient()
   const { data: cfg, isLoading, error, refetch } = useQuery({ queryKey: ['config'], queryFn: api.config })
+  // Mismas claves que las tarjetas: react-query comparte la respuesta, no se pide dos veces.
+  const integracionesQ = useQuery({ queryKey: ['integrations', client], queryFn: () => api.clientIntegrations(client), enabled: !!client })
+  const marketingQ = useQuery({ queryKey: ['marketing', client], queryFn: () => api.marketing(client), enabled: !!client })
   const [vals, setVals] = useState({})
   const set = (k, v) => setVals((s) => ({ ...s, [k]: v }))
 
@@ -29,83 +37,120 @@ export default function Config() {
     } catch (e) { toast.error('No se pudo guardar: ' + e.message) }
   }
 
+  // Pestaña en ?tab=; sin ella, la primera con algo pendiente. Mientras carga lo que
+  // decide eso, no se abre ninguna (no mostrar Conexiones y saltar a Sistema).
+  const [params, setParams] = useSearchParams()
+  const pend = pendientes({ client, integraciones: integracionesQ.data, marketing: marketingQ.data, cfg })
+  const cargando = isLoading || (!!client && (integracionesQ.isLoading || marketingQ.isLoading))
+  const tab = seccionInicial(params.get('tab'), pend, cargando)
+  const irA = (next) => setParams((prev) => {
+    const p = new URLSearchParams(prev)
+    p.set('tab', next)
+    return p
+  }, { replace: true })
 
   return (
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
       <motion.div variants={surface}>
         <WorkspaceHero eyebrow="Administración" title="Configuración"
-          description="Conecta los servicios de la agencia y las integraciones del negocio seleccionado. Revisa el respaldo antes de guardar credenciales."
+          description="Conexiones del agente, anuncios y sistema. Se abre en lo que tenga algo pendiente."
           icon={Settings2} />
       </motion.div>
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="01 / Conexiones" title="Accesos e integraciones"
-          description="Gestiona credenciales, prueba conexiones y controla el envío real." />
+        <WorkspaceSectionHeading eyebrow="01 / Ajustes" title="Qué falta y dónde"
+          description="Cada tarjeta dice arriba si está lista y qué hacer en una frase." />
       {/* Carga y error dentro de la sección: el hero se ve siempre, así la página nunca
           queda sin título mientras la configuración llega o falla. */}
       {isLoading ? <div className="max-w-xl space-y-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 w-full" />)}</div>
       : error ? <div className="max-w-xl py-10"><p className="text-rose-600 font-medium">No se pudo cargar la configuración.</p><p className="text-xs text-zinc-500 mt-1">{error.message}</p><Button variant="soft" className="mt-3" onClick={() => refetch()}>Reintentar</Button></div>
-      : <div className="w-full max-w-xl space-y-4">
-      <motion.div variants={fade}>
-        <CloudBackupBanner backedUp={cfg?.backed_up || []} supabase={cfg?.supabase} />
-      </motion.div>
+      : (
+        <Tabs value={tab} onValueChange={irA} className="w-full max-w-xl">
+          <TabsList aria-label="Secciones de configuración">
+            {SECCIONES.map(({ clave, titulo }) => {
+              const Icono = ICONO_SECCION[clave]
+              return (
+                <TabsTrigger key={clave} value={clave}>
+                  <Icono size={14} aria-hidden /> {titulo}
+                  {pend[clave] === true && <span className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="tiene algo pendiente" />}
+                </TabsTrigger>
+              )
+            })}
+          </TabsList>
 
-      <motion.div variants={surface}>
-        <LlavesConfigurables />
-      </motion.div>
+          <TabsContent value="conexiones" className="mt-6 space-y-4">
+            <motion.div variants={surface}><ClientChannelsCard key={client || 'sin-cliente'} client={client} /></motion.div>
+            <motion.div variants={surface}><LlavesConfigurables /></motion.div>
+          </TabsContent>
 
-      <motion.div variants={surface}>
-        <ClientChannelsCard key={client || 'sin-cliente'} client={client} />
-      </motion.div>
+          <TabsContent value="anuncios" className="mt-6 space-y-4">
+            <motion.div variants={surface}><MetaAdsCard key={client || 'sin-cliente'} client={client} /></motion.div>
+          </TabsContent>
 
-      <motion.div variants={surface}>
-          <IntegrationCard title="Supabase (datos en la nube · equipo)" ok={cfg?.supabase} hint="al conectarlo, el CRM pasa de archivos locales a Postgres compartido">
-          <div className="space-y-2">
-            <Input placeholder="Project URL (https://xxxx.supabase.co)" value={vals.su || ''} onChange={(e) => set('su', e.target.value)} />
-            <Input type="password" autoComplete="off" aria-label="Llave de servicio de Supabase" placeholder="service_role key" value={vals.sk || ''} onChange={(e) => set('sk', e.target.value)} />
-            <Button onClick={() => save({
-              ...(vals.su && { supabase_url: vals.su }),
-              ...(vals.sk && { supabase_key: vals.sk }),
-            }, ['su', 'sk'])}>Conectar Supabase</Button>
-          </div>
-        </IntegrationCard>
-      </motion.div>
+          <TabsContent value="sistema" className="mt-6 space-y-4">
+            <motion.div variants={surface}>
+              <IntegrationCard title="Respaldo en la nube" ok={!!cfg?.supabase}
+                accion={cfg?.supabase ? 'Las llaves se respaldan en Supabase y sobreviven a los redeploys.' : 'Conecta Supabase para que las llaves no se borren en cada redeploy.'}
+                detalles={<CloudBackupDetail backedUp={cfg?.backed_up || []} supabase={cfg?.supabase} />}>
+                <div className="space-y-2">
+                  <Input placeholder="Project URL (https://xxxx.supabase.co)" value={vals.su || ''} onChange={(e) => set('su', e.target.value)} />
+                  <Input type="password" autoComplete="off" aria-label="Llave de servicio de Supabase" placeholder="service_role key" value={vals.sk || ''} onChange={(e) => set('sk', e.target.value)} />
+                  <Button onClick={() => save({
+                    ...(vals.su && { supabase_url: vals.su }),
+                    ...(vals.sk && { supabase_key: vals.sk }),
+                  }, ['su', 'sk'])}>Conectar Supabase</Button>
+                </div>
+              </IntegrationCard>
+            </motion.div>
 
-      <motion.div variants={surface}>
-        <MetaAdsCard key={client || 'sin-cliente'} client={client} />
-      </motion.div>
+            <motion.div variants={surface}>
+              <TestEmailCard client={client} integraciones={integracionesQ.data} onIr={() => irA('conexiones')} />
+            </motion.div>
 
-      <motion.div variants={fade}>
-        <AgentTester />
-      </motion.div>
+            <motion.div variants={surface}>
+              <Card className="p-6">
+                <CabeceraTarjeta titulo="Envío real"
+                  estado={cfg?.outbox_live ? { palabra: 'Activo', tono: 'listo' } : { palabra: 'Pausado', tono: 'desconocido' }}
+                  accion={cfg?.outbox_live
+                    ? 'Los mensajes se ENVÍAN de verdad por los canales conectados.'
+                    : 'Los mensajes se registran pero no llegan a los leads. Actívalo solo para enviar de verdad.'} />
+                <Button className="mt-4" variant={cfg?.outbox_live ? 'soft' : 'accent'}
+                  onClick={() => save({ outbox_live: !cfg?.outbox_live }, [])}>
+                  {cfg?.outbox_live ? 'Pausar envío' : 'Activar envío real'}
+                </Button>
+              </Card>
+            </motion.div>
 
-      <motion.div variants={surface}>
-        <Card className="p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <SectionTitle className="flex items-center gap-2">
-                Envío real
-                {cfg?.outbox_live && (
-                  <span className="text-sm text-gold-deep font-medium flex items-center gap-1">
-                    <CheckCircle2 size={16} /> Activado
-                  </span>
-                )}
-              </SectionTitle>
-              <div className="text-xs text-zinc-400 mt-0.5">
-                {cfg?.outbox_live
-                  ? 'Los mensajes se ENVÍAN de verdad por los canales conectados.'
-                  : 'Envío pausado: los mensajes se registran pero no llegan a los leads. Actívalo solo cuando quieras enviar de verdad.'}
-              </div>
-            </div>
-            <Button variant={cfg?.outbox_live ? 'soft' : 'accent'}
-              onClick={() => save({ outbox_live: !cfg?.outbox_live }, [])}>
-              {cfg?.outbox_live ? 'Pausar envío' : 'Activar envío real'}
-            </Button>
-          </div>
-        </Card>
-      </motion.div>
-      </div>}
+            <motion.div variants={fade}>
+              <AgentTester />
+            </motion.div>
+          </TabsContent>
+        </Tabs>
+      )}
       </section>
     </motion.div>
+  )
+}
+
+/* Cabecera común: título, estado en una palabra y la acción en una frase. */
+function CabeceraTarjeta({ titulo, estado, accion }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <SectionTitle>{titulo}</SectionTitle>
+        {estado && <Badge color={COLOR_TONO[estado.tono]} className="shrink-0">{estado.palabra}</Badge>}
+      </div>
+      {accion && <p className="text-sm text-zinc-600 mt-1">{accion}</p>}
+    </div>
+  )
+}
+
+/* Texto de ayuda largo, plegado. */
+function MasDetalles({ children, className = '' }) {
+  return (
+    <details className={'group text-xs text-zinc-500 ' + className}>
+      <summary className="cursor-pointer select-none font-medium text-zinc-500 hover:text-gold-deep focus-ring rounded w-fit">Más detalles</summary>
+      <div className="mt-2 space-y-1.5">{children}</div>
+    </details>
   )
 }
 
@@ -113,9 +158,16 @@ function LlavesConfigurables() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['config', 'llaves'], queryFn: api.configLlaves,
   })
+  const n = conteoLlaves(data)
+  const estado = error ? palabraEstado(null) : n ? palabraEstado(n.listas === n.total) : null
   return (
     <Card className="p-6 space-y-4">
-      <SectionTitle>Llaves y conexiones</SectionTitle>
+      <CabeceraTarjeta titulo="Llaves y conexiones" estado={estado}
+        accion={n ? (n.listas === n.total ? 'Todas las llaves de la agencia están cargadas.' : `${n.listas} de ${n.total} cargadas. Carga solo las de los servicios que uses.`) : null} />
+      <MasDetalles>
+        <p>Llaves globales de la agencia (motores, Linear, voz). Se guardan enmascaradas: aquí solo se ven los últimos cuatro caracteres.</p>
+        <p>«Probar» verifica la llave guardada contra el servicio; para probar una nueva, guárdala primero.</p>
+      </MasDetalles>
       {isLoading && <Skeleton className="h-20 w-full" />}
       {error && <div role="alert" className="space-y-2">
         <p className="text-sm text-rose-600">{error.message}</p>
@@ -206,26 +258,59 @@ function ClientChannelsCard({ client }) {
     } catch (error) { toast.error(error.message) }
     finally { setBusy('') }
   }
+  const wa = client ? whatsappConectado(status) : null
+  const canal = (channel) => <Canal key={channel} channel={channel} fields={CHANNEL_FIELDS[channel]} status={status}
+    client={client} busy={busy} values={values} setValues={setValues} onSave={() => save(channel)} />
   return (
     <Card className="p-6 space-y-5">
-      <div><SectionTitle>Integraciones de {client || 'un negocio'}</SectionTitle>
-        <p className="text-xs text-zinc-500 mt-1">Estas credenciales solo se usan para el negocio seleccionado.</p></div>
-      {Object.entries(CHANNEL_FIELDS).map(([channel, fields]) => (
-        <div key={channel} className="border-t border-zinc-200 pt-4 space-y-2">
-          <div className="flex justify-between items-center gap-2"><strong className="text-sm">{channel === 'email' ? 'Email SMTP' : channel === 'vapi' ? 'Llamadas Vapi' : 'WhatsApp Cloud API'}</strong>
-            <Badge color={(channel === 'whatsapp' ? (status?.whatsapp_provider === 'web' ? status?.whatsapp_number : status?.whatsapp_cloud) : status?.[channel]) ? '#16a34a' : '#8C929B'}>{(channel === 'whatsapp' ? (status?.whatsapp_provider === 'web' ? status?.whatsapp_number : status?.whatsapp_cloud) : status?.[channel]) ? 'Configurado' : 'Sin conectar'}</Badge></div>
-          {channel === 'whatsapp' && <Select aria-label="Proveedor de WhatsApp" value={values.WHATSAPP_PROVIDER || status?.whatsapp_provider || 'meta'} onChange={(event) => setValues((old) => ({ ...old, WHATSAPP_PROVIDER: event.target.value }))} disabled={!client || !!busy}>
-            <option value="web">WhatsApp Web (sesión propia)</option><option value="meta">Meta Cloud API</option>
-          </Select>}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {fields.map(([key, label, secret]) => <Input key={key} type={secret ? 'password' : 'text'} autoComplete="off" aria-label={label} placeholder={label} value={values[key] || ''} onChange={(event) => setValues((old) => ({ ...old, [key]: event.target.value }))} disabled={!client || !!busy} />)}
-          </div>
-          <Button variant="soft" onClick={() => save(channel)} disabled={!client || !!busy}>Guardar {channel}</Button>
-          {channel === 'email' && status?.email && <TestEmailRow client={client} />}
-        </div>
+      <div className="space-y-2">
+        <CabeceraTarjeta titulo={`Integraciones de ${client ? clientLabel(client) : 'un negocio'}`}
+          estado={client ? palabraEstado(wa) : null}
+          accion={!client ? 'Elige un negocio en el encabezado para ver sus conexiones.'
+            : wa ? 'WhatsApp está conectado. Correo y llamadas son opcionales.'
+            : wa === false ? `Conecta el WhatsApp de ${clientLabel(client)} para que el agente responda.` : null} />
+        <MasDetalles>
+          <p>Estas credenciales solo se usan para el negocio seleccionado.</p>
+          <p>WhatsApp Web se vincula por negocio desde la sección WhatsApp; con Meta Cloud API se cargan aquí el token, el Phone Number ID y los datos del webhook.</p>
+        </MasDetalles>
+      </div>
+      {canal('whatsapp')}
+      {['email', 'vapi'].map((channel) => (
+        <details key={channel} className="group border-t border-zinc-200 pt-4">
+          <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-2 focus-ring rounded">
+            <strong className="text-sm">{CHANNEL_NAMES[channel]} <span className="font-normal text-zinc-400">· opcional</span></strong>
+            <EstadoCanal channel={channel} status={status} />
+          </summary>
+          <div className="mt-3">{canal(channel)}</div>
+        </details>
       ))}
-      <p className="text-xs text-zinc-500">WhatsApp Web se vincula por negocio desde la sección WhatsApp.</p>
     </Card>
+  )
+}
+
+const CHANNEL_NAMES = { email: 'Email SMTP', vapi: 'Llamadas Vapi', whatsapp: 'WhatsApp Cloud API' }
+
+function canalConfigurado(channel, status) {
+  return channel === 'whatsapp' ? whatsappConectado(status) : status?.[channel]
+}
+
+function EstadoCanal({ channel, status }) {
+  const ok = canalConfigurado(channel, status)
+  return <Badge color={ok ? '#16a34a' : '#8C929B'}>{ok ? 'Configurado' : 'Sin conectar'}</Badge>
+}
+
+function Canal({ channel, fields, status, client, busy, values, setValues, onSave }) {
+  return (
+    <div className={channel === 'whatsapp' ? 'border-t border-zinc-200 pt-4 space-y-2' : 'space-y-2'}>
+      {channel === 'whatsapp' && <div className="flex justify-between items-center gap-2"><strong className="text-sm">WhatsApp</strong><EstadoCanal channel={channel} status={status} /></div>}
+      {channel === 'whatsapp' && <Select aria-label="Proveedor de WhatsApp" value={values.WHATSAPP_PROVIDER || status?.whatsapp_provider || 'meta'} onChange={(event) => setValues((old) => ({ ...old, WHATSAPP_PROVIDER: event.target.value }))} disabled={!client || !!busy}>
+        <option value="web">WhatsApp Web (sesión propia)</option><option value="meta">Meta Cloud API</option>
+      </Select>}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {fields.map(([key, label, secret]) => <Input key={key} type={secret ? 'password' : 'text'} autoComplete="off" aria-label={label} placeholder={label} value={values[key] || ''} onChange={(event) => setValues((old) => ({ ...old, [key]: event.target.value }))} disabled={!client || !!busy} />)}
+      </div>
+      <Button variant="soft" onClick={onSave} disabled={!client || !!busy}>Guardar {channel}</Button>
+    </div>
   )
 }
 
@@ -241,12 +326,12 @@ function MetaAdsCard({ client }) {
   const [busy, setBusy] = useState(false)
   const connected = !!marketing?.metaads_connected
   const status = probe?.ok === false
-    ? { label: 'Error de acceso', color: '#e11d48', icon: AlertCircle }
+    ? { palabra: 'Falta', label: 'error de acceso', color: COLOR_TONO.error, icon: AlertCircle }
     : probe?.ok && probe.check && !probe.check.ready
-      ? { label: 'Cuenta por revisar', color: '#d97706', icon: AlertCircle }
+      ? { palabra: 'Falta', label: 'la cuenta asignada está por revisar', color: COLOR_TONO.falta, icon: AlertCircle }
       : connected
-      ? { label: 'Configurado', color: '#16a34a', icon: CheckCircle2 }
-      : { label: 'Sin conectar', color: '#8C929B', icon: WifiOff }
+      ? { palabra: 'Listo', label: 'configurado', color: COLOR_TONO.listo, icon: CheckCircle2 }
+      : { palabra: 'Falta', label: 'sin conectar', color: COLOR_TONO.desconocido, icon: WifiOff }
 
   const testConnection = async () => {
     setBusy(true)
@@ -281,13 +366,17 @@ function MetaAdsCard({ client }) {
 
   return (
     <Card className="p-6">
-      <div className="flex items-center justify-between">
-        <SectionTitle>Meta Ads · {client || 'elige un negocio'}</SectionTitle>
-        <Badge color={status.color} className="inline-flex items-center gap-1">
-          <status.icon size={12} /> {status.label}
+      <div className="flex items-center justify-between gap-3">
+        <SectionTitle>Meta Ads · {client ? clientLabel(client) : 'elige un negocio'}</SectionTitle>
+        <Badge color={status.color} className="inline-flex items-center gap-1 shrink-0">
+          <status.icon size={12} /> {status.palabra}
         </Badge>
       </div>
-      <p className="text-xs text-zinc-500 mt-1 mb-3">La credencial se guarda solo para este negocio. La cuenta publicitaria se asigna en <Link to="/campanas" className="text-gold-deep underline">Campañas</Link>.</p>
+      <p className="text-sm text-zinc-600 mt-1">{!client ? 'Elige un negocio en el encabezado.' : connected ? 'Token guardado. Prueba la conexión si cambiaste algo.' : 'Guarda el token de Meta Ads del negocio y prueba la conexión.'}</p>
+      <MasDetalles className="mt-2 mb-3">
+        <p>La credencial se guarda solo para este negocio. La cuenta publicitaria se asigna en <Link to="/campanas" className="text-gold-deep underline">Campañas</Link>.</p>
+        <p>Estado del token: {status.label}.</p>
+      </MasDetalles>
       {isError && <p className="text-xs text-rose-600 mb-2">No se pudo leer la configuración de este negocio.</p>}
       {marketing?.config?.ad_account && <p className="text-xs text-zinc-500 mb-3">Cuenta asignada: <code>{marketing.config.ad_account}</code></p>}
 
@@ -328,6 +417,22 @@ function MetaAdsCard({ client }) {
   )
 }
 
+/* Correo de prueba (Sistema): solo tiene sentido con el SMTP del negocio cargado. */
+function TestEmailCard({ client, integraciones, onIr }) {
+  const clientLabel = useClientLabel()
+  const ok = client && integraciones ? !!integraciones.email : null
+  return (
+    <Card className="p-6 space-y-4">
+      <CabeceraTarjeta titulo="Correo de prueba" estado={client ? palabraEstado(ok) : null}
+        accion={!client ? 'Elige un negocio en el encabezado.'
+          : ok ? `Envía un correo de prueba con el SMTP de ${clientLabel(client)}.`
+          : ok === false ? 'Falta configurar el correo SMTP del negocio.' : null} />
+      {ok && <TestEmailRow client={client} />}
+      {ok === false && <Button variant="soft" onClick={onIr}>Ir a Conexiones</Button>}
+    </Card>
+  )
+}
+
 /* Manda un correo de prueba a tu propia dirección para verificar que el SMTP envía. */
 function TestEmailRow({ client }) {
   const [to, setTo] = useState('')
@@ -342,13 +447,13 @@ function TestEmailRow({ client }) {
     finally { setBusy(false) }
   }
   return (
-    <Card className="p-4 -mt-2 border-dashed">
-      <div className="text-xs text-zinc-500 mb-2">Probar envío — te llega un correo a esta dirección</div>
+    <div>
+      <div className="text-xs text-zinc-500 mb-2">Te llega un correo a esta dirección (revisa también spam).</div>
       <div className="flex flex-col sm:flex-row gap-2">
         <Input type="email" placeholder="tu-correo@gmail.com" value={to} onChange={(e) => setTo(e.target.value)} />
         <Button variant="soft" onClick={send} disabled={busy}>{busy ? 'Enviando…' : 'Probar envío'}</Button>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -358,51 +463,24 @@ const _NAMES = {
   VAPI: 'Vapi', SMTP: 'Email', ELEVENLABS: 'ElevenLabs', META: 'Meta Ads',
   WHATSAPP: 'WhatsApp', ANTHROPIC: 'Anthropic', AUTH: 'Login', OUTBOX: 'Envío real', SUPABASE: 'Supabase',
 }
-function CloudBackupBanner({ backedUp, supabase }) {
+function CloudBackupDetail({ backedUp, supabase }) {
   const names = [...new Set(backedUp.map((k) => _NAMES[k.split('_')[0]] || k))]
-  if (!supabase) return (
-    <Card className="p-4 border-amber-200 bg-amber-50/70 text-sm text-amber-800">
-      <AlertCircle className="inline w-3.5 h-3.5 mr-1.5 -mt-0.5" aria-hidden /><b>Sin Supabase conectado, las keys no se respaldan</b> y se borran en cada redeploy. Conéctalo abajo (tarjeta Supabase) para protegerlas.
-    </Card>
-  )
-  if (names.length === 0) return (
-    <Card className="p-4 border-zinc-200 bg-zinc-50 text-sm text-zinc-600">
-      <Lock className="inline w-3.5 h-3.5 mr-1.5 -mt-0.5" aria-hidden /> Las keys que guardes aquí quedan <b>respaldadas en la nube</b> y sobreviven a los redeploys. Aún no hay ninguna guardada.
-    </Card>
-  )
-  return (
-    <Card className="p-4 border-champagne bg-champagne/30 text-sm text-brand">
-      <Lock className="inline w-3.5 h-3.5 mr-1.5 -mt-0.5" aria-hidden /><b>Respaldado en la nube — sobrevive a cualquier redeploy.</b>
-      <div className="text-xs text-gold-deep mt-1">Protegido: {names.join(' · ')}</div>
-    </Card>
-  )
+  if (!supabase) return <p><AlertCircle className="inline w-3.5 h-3.5 mr-1 -mt-0.5" aria-hidden />Sin Supabase conectado, las llaves no se respaldan y se borran en cada redeploy. Al conectarlo, el CRM también pasa de archivos locales a Postgres compartido.</p>
+  if (names.length === 0) return <p><Lock className="inline w-3.5 h-3.5 mr-1 -mt-0.5" aria-hidden />Las llaves que guardes quedan respaldadas en la nube. Aún no hay ninguna guardada.</p>
+  return <p><Lock className="inline w-3.5 h-3.5 mr-1 -mt-0.5" aria-hidden />Protegido en la nube: {names.join(' · ')}.</p>
 }
 
 /* Si ya está conectado, se colapsa a "Conectado ✓" y oculta el input
    (con opción de reconfigurar). Si no, muestra los campos. */
-function IntegrationCard({ title, ok, hint, children }) {
+function IntegrationCard({ title, ok, accion, detalles, children }) {
   const [editing, setEditing] = useState(false)
   return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between">
-        <SectionTitle>{title}</SectionTitle>
-        {ok && (
-          <span className="text-sm text-gold-deep font-medium flex items-center gap-1">
-            <CheckCircle2 size={16} /> Conectado
-          </span>
-        )}
-      </div>
+    <Card className="p-6 space-y-3">
+      <CabeceraTarjeta titulo={title} estado={palabraEstado(ok)} accion={accion} />
+      {detalles && <MasDetalles>{detalles}</MasDetalles>}
       {ok && !editing ? (
-        <div className="text-xs text-zinc-400 mt-1">
-          Listo, no hay nada que hacer.{' '}
-          <button onClick={() => setEditing(true)} className="text-gold-deep hover:underline">Reconfigurar</button>
-        </div>
-      ) : (
-        <>
-          {hint && <div className="text-xs text-zinc-400 mt-0.5 mb-3">{hint}</div>}
-          {children}
-        </>
-      )}
+        <button onClick={() => setEditing(true)} className="text-xs text-gold-deep hover:underline">Reconfigurar</button>
+      ) : children}
     </Card>
   )
 }
