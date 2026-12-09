@@ -121,8 +121,8 @@ class ChecklistGrupoRevisionTest(unittest.TestCase):
         item = self.checklist({})[0]["grupo_revision"]
         self.assertFalse(item["ok"])
         self.assertIn("ACME_REVIEW_GROUP_ID", item["detalle"])
-        self.assertIn("WHATSAPP_WEB_REVIEW_GROUP_IDS", item["detalle"])
-        self.assertTrue(item["accion"])
+        self.assertIn("ACME_REVIEW_GROUP_ID", item["accion"])
+        self.assertNotIn("WHATSAPP_WEB_REVIEW_GROUP_IDS", item["detalle"] + item["accion"])
 
     def test_con_grupo_esta_ok(self):
         item = self.checklist({"ACME_REVIEW_GROUP_ID": "123@g.us"})[0]["grupo_revision"]

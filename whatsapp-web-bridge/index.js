@@ -46,6 +46,7 @@ const { recentInbound } = require('./recovery')
 const { CATALOGS, makeCatalogPdf } = require('./catalog-document')
 const { actsFor } = require('./account-scope')
 const { sendInboxReply } = require('./inbox-reply')
+const { configuredReviewGroupIds } = require('./review-groups')
 
 const host = '127.0.0.1'
 const port = Number(process.env.WHATSAPP_WEB_BRIDGE_PORT || 8810)
@@ -362,9 +363,7 @@ client.on('message', msg => {
 
 // Grupo interno de revisión de presupuestos: se reenvían sus mensajes de texto
 // (recibidos y los escritos desde la cuenta vinculada). Sin ids, no hace nada.
-const reviewGroupIds = new Set(
-  (process.env.WHATSAPP_WEB_REVIEW_GROUP_IDS || process.env.LOSETASCHILE_REVIEW_GROUP_ID || '')
-    .split(',').map(item => item.trim()).filter(Boolean))
+const reviewGroupIds = configuredReviewGroupIds(process.env)
 const reviewSeen = new Set()
 const bridgeSent = new Set()
 const reviewSetLimit = 500

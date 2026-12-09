@@ -621,8 +621,8 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
         _whatsapp_item(client, whatsapp_ok),
         {"clave": "grupo_revision", "ok": bool(grupo),
          "detalle": "grupo de revisión definido" if grupo
-                    else f"Define {env} en .env y en WHATSAPP_WEB_REVIEW_GROUP_IDS",
-         "accion": "" if grupo else f"define {env} con el id del grupo y agrégalo a WHATSAPP_WEB_REVIEW_GROUP_IDS"},
+                    else f"Falta {env} en .env",
+         "accion": "" if grupo else f"define {env} con el id del grupo de revisión"},
         {"clave": "huecos_abiertos", "ok": huecos == 0,
          "detalle": f"{huecos} preguntas que el agente no supo responder",
          "accion": "" if huecos == 0 else "responde los huecos de conocimiento pendientes"},

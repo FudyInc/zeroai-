@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-09-grupos-revision-puente",
+      "date": "2026-12-09",
+      "type": "change",
+      "title": "Grupos de revisión por cliente en el puente",
+      "origin": "Brief de alta de cliente, hueco 10",
+      "summary": "El puente reúne los grupos configurados por cliente y los de la lista global. El alta solo requiere definir la variable del cliente para su grupo.",
+      "status": "Verificado en código local",
+      "scope": "Puente WhatsApp Web, indicaciones de onboarding y runbook",
+      "evidence": "El test del puente comprueba que los grupos por cliente conviven con los de la lista global y que los duplicados se cuentan una vez.",
+      "pending": "Pendientes despliegue y comprobación del reenvío en grupos reales."
+    },
+    {
       "id": "2026-12-09-pausa-dueno-puente",
       "date": "2026-12-09",
       "type": "change",

@@ -225,11 +225,9 @@ variable no se rompe nada: el caso solo queda en Atención (comentario de `.env.
 3. En `.env` agrega la variable con el id del cliente en mayúsculas:
    `<ID>_REVIEW_GROUP_ID=<id@g.us>` (p. ej. `MARAUSTRAL_REVIEW_GROUP_ID`; el nombre exacto lo muestra el
    ítem "Grupo de revisión" de la lista, `onboarding.py:588`, `client_data.py:131`).
-4. **Agrega ese mismo id a `WHATSAPP_WEB_REVIEW_GROUP_IDS`** (lista separada por comas,
-   `whatsapp-web-bridge/index.js:366`). Esta variable **reemplaza** a `LOSETASCHILE_REVIEW_GROUP_ID`
-   cuando existe (comentario de `.env.example`): si la creas, incluye también el grupo de PoolEdge o dejas de
-   reenviar sus respuestas.
-5. Reinicia el backend.
+4. Reinicia el backend y comprueba que el puente haya arrancado con la configuración actualizada.
+   El puente toma el grupo de cada variable `<ID>_REVIEW_GROUP_ID` y suma los grupos adicionales
+   de la lista opcional `WHATSAPP_WEB_REVIEW_GROUP_IDS` (separada por comas).
 
 **Verificar.** El ítem "Grupo de revisión" de `/clientes/<id>/onboarding` se pone verde (solo mira que la
 variable exista, `onboarding.py:588-608`; **no prueba que el grupo exista ni que el número sea miembro**).
@@ -382,8 +380,8 @@ disco habría que volver a escanear el QR; no verificado si `RESPALDO_EXTRA`, qu
 - [ ] Ficha escrita a mano, catálogo y FAQ aplicados; `/clientes/<id>/onboarding` en "Listo para salir"
       (ver hueco 1 sobre el ítem de WhatsApp).
 - [ ] Número dedicado vinculado, estado `ready`, y coincide con el número guardado (paso 3).
-- [ ] `<ID>_REVIEW_GROUP_ID` y `WHATSAPP_WEB_REVIEW_GROUP_IDS` definidos; el número del agente es miembro del
-      grupo; backend reiniciado (paso 4).
+- [ ] `<ID>_REVIEW_GROUP_ID` definido, número del agente en el grupo y puente reiniciado con la
+      configuración actualizada (paso 4).
 - [ ] **Cotización en MANUAL** ("Revisión humana") y guardada (paso 0 y 5.1). Comprobado con
       `GET /api/whatsapp/readiness?client=<id>` (`api.py:1935`): `quote_mode` = `manual`.
 - [ ] Respuestas en manual hasta terminar el paso 6; luego pasar a automático y revisar los chats pausados
@@ -453,10 +451,8 @@ Se puede prometer, porque existe y está probado en el código:
    `GET /api/whatsapp/web/chats` (`api.py:1974`; el puente lo entrega en `whatsapp-web-bridge/index.js:690-700`).
    La lista de chequeo no comprueba que el grupo exista ni que el agente sea miembro (`zero/onboarding.py:605-608`,
    solo mira que la variable exista).
-10. **`WHATSAPP_WEB_REVIEW_GROUP_IDS` reemplaza a `LOSETASCHILE_REVIEW_GROUP_ID`** (`whatsapp-web-bridge/index.js:366`;
-    comentario en `.env.example`). Al sumar un cliente hay que acordarse de listar también el grupo de PoolEdge;
-    si no, se pierden las respuestas del grupo de PoolEdge. Y el puente de cada cliente lee la misma variable
-    global (`whatsapp_web.py:143-146` copia todo `os.environ`).
+10. **Resuelto en código local el 2026-12-09.** El puente combina los grupos configurados por
+    cliente y la lista global. Cada ID se incluye una sola vez (paso 4).
 11. **No existe regla de "horario hábil" en el código** (grep en `zero/` y `api.py`: no hay
     ninguna regla de horario de atención; la idea solo está en las notas de trabajo). El paso 6 lo trata como disciplina operativa.
 12. **Los planes (`TIERS`, `zero/config.py:791-820`) siguen describiendo el producto de leads** y se publican en
