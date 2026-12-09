@@ -359,7 +359,7 @@ export default function Onboarding() {
       <motion.div className="space-y-5 mt-6" variants={stagger()} initial="hidden" animate="show">
         <Paso n={1} titulo="Ficha" item={items.ficha}>
           <div className="space-y-3">
-            <Link to="/whatsapp" className="text-sm text-gold-deep font-medium hover:underline">Editar la ficha en WhatsApp →</Link>
+            <Link to="/whatsapp?tab=agente#wa-ficha" className="text-sm text-gold-deep font-medium hover:underline">Editar la ficha en WhatsApp →</Link>
             <KnowledgeHistory client={id} />
           </div>
         </Paso>
@@ -379,7 +379,7 @@ export default function Onboarding() {
         <Paso n={7} titulo="Probar el agente" item={items.huecos_abiertos}>
           <div className="space-y-3">
             <AgentTester fixedClient={id} />
-            <Link to="/whatsapp" className="text-sm text-gold-deep font-medium hover:underline">Banco de casos de prueba en WhatsApp →</Link>
+            <Link to="/whatsapp?tab=probar#wa-casos" className="text-sm text-gold-deep font-medium hover:underline">Banco de casos de prueba en WhatsApp →</Link>
           </div>
         </Paso>
       </motion.div>

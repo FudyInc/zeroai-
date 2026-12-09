@@ -48,7 +48,7 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
     const wanted = location.state?.waChat
     if (!wanted) return
     if (!location.state.client || location.state.client === client) setSelected(wanted)
-    nav(location.pathname, { replace: true, state: null })
+    nav(location.pathname + location.search, { replace: true, state: null })
   }, [location.key])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const status = useQuery({ queryKey: ['whatsapp-web-status', client], queryFn: () => api.whatsappWebStatus(client), refetchInterval: 5000, retry: false })

@@ -41,16 +41,17 @@ const AppCtx = createContext(null)
 export const useApp = () => useContext(AppCtx)
 
 const TITLES = {
-  '/': ['Dashboard', 'Tu embudo de leads B2B en vivo'],
+  '/': ['Inicio', 'Lo que necesita atención hoy'],
   '/vender': ['Vender', 'Envía un pitch con demo a un prospecto'],
   '/campanas': ['Campañas', 'Tus campañas de Meta Ads y su rendimiento'],
   '/leads': ['Leads', 'Todos los leads del cliente'],
   '/pipeline': ['Pipeline', 'El tablero por etapas'],
   '/agentes': ['Agentes', 'El estado de cada canal de contacto — elige uno para configurarlo'],
   '/llamadas': ['Llamadas', 'Llama a un prospecto con un agente de voz'],
-  '/whatsapp': ['WhatsApp', 'En 3 pasos deja un agente atendiendo: ficha, quién atiende, desplegar — prueba, estado y actividad'],
+  '/whatsapp': ['WhatsApp', 'Bandeja, atención, configuración del agente y pruebas, en pestañas'],
   '/forecast': ['Forecast', 'Proyección de pipeline'],
   '/clientes': ['Clientes', 'Tus cuentas'],
+  '/clientes/:id/onboarding': ['Onboarding', 'Deja listo el agente de WhatsApp de un negocio nuevo'],
   '/finanzas': ['Finanzas', 'Entra, sale y margen de la agencia'],
   '/arquitectura': ['Arquitectura', 'Cómo está armado ZeroAI por dentro'],
   '/config': ['Configuración', 'Ajustes y conexiones'],
@@ -79,7 +80,7 @@ export default function App() {
   const { pathname } = useLocation()
   const nav = useNavigate()
   const qc = useQueryClient()
-  const [title, sub] = TITLES[pathname] || (/^\/clientes\/[^/]+\/onboarding$/.test(pathname) && ['Onboarding', 'Deja listo el agente de WhatsApp de un negocio nuevo']) || ['ZeroAI', '']
+  const [title, sub] = TITLES[pathname] || (/^\/clientes\/[^/]+\/onboarding$/.test(pathname) && TITLES['/clientes/:id/onboarding']) || ['ZeroAI', '']
   const [authed, setAuthed] = useState(null)   // null=checking · false=login · true=in
   const [authError, setAuthError] = useState(null)
   const [username, setUsername] = useState(null)
@@ -275,8 +276,8 @@ export default function App() {
           open={paletteOpen}
           onClose={() => setPaletteOpen(false)}
           pages={Object.entries(TITLES)
-            .filter(([path]) => canSeePage(path, role, authEnabled))
-            .map(([path, [label]]) => ({ path, label }))}
+            .filter(([path]) => canSeePage(path, role, authEnabled) && (client || !path.includes(':id')))
+            .map(([path, [label]]) => ({ path: path.replace(':id', encodeURIComponent(client || '')), label }))}
           clients={clients}
           currentClient={client}
           onNavigate={nav}
@@ -286,7 +287,7 @@ export default function App() {
         />
         <Toaster richColors position="top-right" offset={{ top: 84, right: 24 }} toastOptions={{ style: { borderRadius: '12px' } }} />
         <WhatsAppAttentionWatcher client={client} enabled={canSeePage('/whatsapp', role, authEnabled)}
-          onOpen={(chatId, forClient) => nav('/whatsapp', { state: chatId ? { waChat: chatId, client: forClient } : undefined })} />
+          onOpen={(chatId, forClient) => nav('/whatsapp?tab=bandeja#wa-bandeja', { state: chatId ? { waChat: chatId, client: forClient } : undefined })} />
       </div>
     </AppCtx.Provider>
   )
