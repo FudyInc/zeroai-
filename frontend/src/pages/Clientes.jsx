@@ -41,7 +41,7 @@ export default function Clientes() {
     qc.invalidateQueries({ queryKey: ['clients'] })
     setClient(id)
     setCreating(false)
-    nav('/whatsapp')
+    nav('/whatsapp?tab=agente')
   }
 
   const gate = pageState({

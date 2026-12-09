@@ -15,7 +15,7 @@ import { WebStatusCard, StatusCard } from './ConnectionCards'
    se esté editando. */
 export default function AgentTab({
   client, cfg, knowledgeQ, profileQ, vendorsQ, assignedId, currentId, currentVendor, onPickVendor,
-  deploy, knowledgeSaved, connected, provider, integrationsQ, advancedOpen, onToggleAdvanced,
+  deploy, knowledgeSaved, connected, provider, integrationsQ, advancedOpen, onToggleAdvanced, onOpenAdvanced,
 }) {
   const form = useAgentProfileForm(client, profileQ)
   return (
@@ -38,7 +38,7 @@ export default function AgentTab({
               webhookUrl={`${BASE || window.location.origin}/api/webhooks/whatsapp`}
             />
           )}
-          <AdvancedSummary open={advancedOpen} onToggle={onToggleAdvanced} vendor={currentVendor} />
+          <AdvancedSummary vendor={currentVendor} onOpen={onOpenAdvanced} />
         </div>
       </div>
 
@@ -90,12 +90,14 @@ function useAgentProfileForm(client, profileQ) {
     onError: (e) => toast.error('No se pudo guardar: ' + e.message),
   })
   const saved = profileQ.data?.profile || {}
-  const dirty = profile.tone !== (saved.tone || '') || profile.instructions !== (saved.instructions || '') ||
-    profile.whatsapp_number !== (saved.whatsapp_number || '') ||
-    profile.quote_mode !== (saved.quote_mode || 'manual') ||
+  // Mismo criterio que antes, separado por tarjeta para avisar de lo que no se ve.
+  const dirtyModes = profile.quote_mode !== (saved.quote_mode || 'manual') ||
     profile.response_mode !== (saved.response_mode || 'automatic')
+  const dirtyRules = profile.tone !== (saved.tone || '') || profile.instructions !== (saved.instructions || '') ||
+    profile.whatsapp_number !== (saved.whatsapp_number || '')
+  const dirty = dirtyModes || dirtyRules
   const set = (key) => (e) => setProfile((p) => ({ ...p, [key]: e.target.value }))
-  return { profile, setProfile, set, save, dirty }
+  return { profile, setProfile, set, save, dirty, dirtyModes, dirtyRules }
 }
 
 function SaveProfileButton({ form, profileQ }) {
@@ -135,7 +137,9 @@ function ResponseModesCard({ form, profileQ }) {
         </div>
       </div>
       <div className="flex items-center justify-between mt-4 gap-3">
-        <span className="text-[11px] text-zinc-400">Prueba en «Probar» antes de atender mensajes reales.</span>
+        <span className="text-[11px] text-zinc-400">
+          {form.dirtyRules ? 'Al guardar también se guardan los cambios pendientes de «Opciones avanzadas».' : 'Prueba en «Probar» antes de atender mensajes reales.'}
+        </span>
         <SaveProfileButton form={form} profileQ={profileQ} />
       </div>
     </Card>
@@ -168,7 +172,8 @@ function RulesCard({ client, form, profileQ, vendor }) {
       <Input value={profile.whatsapp_number} onChange={(e) => setProfile((p) => ({ ...p, whatsapp_number: e.target.value.replace(/[^\d]/g, '').slice(0, 15) }))}
         inputMode="tel" placeholder="56912345678" />
       <p className="text-[11px] text-zinc-500 mt-1">Debe coincidir con un número vinculado; los contactos nuevos se asocian por él.</p>
-      <div className="flex justify-end mt-3">
+      <div className="flex items-center justify-between gap-3 mt-3">
+        <span className="text-[11px] text-zinc-400">{form.dirtyModes ? 'También guarda el modo de respuesta y de cotización.' : ''}</span>
         <SaveProfileButton form={form} profileQ={profileQ} />
       </div>
     </Card>
@@ -232,8 +237,8 @@ function KnowledgeCard({ client, knowledgeQ }) {
   )
 }
 
-/* Resumen lateral de lo que hay en avanzadas: quién atiende, y un atajo para abrir. */
-function AdvancedSummary({ open, onToggle, vendor }) {
+/* Resumen lateral de quién atiende, con un atajo que abre avanzadas y lleva hasta ahí. */
+function AdvancedSummary({ vendor, onOpen }) {
   return (
     <Card className="wa-panel p-5">
       <div className="wa-field-kicker">Quién atiende</div>
@@ -245,9 +250,7 @@ function AdvancedSummary({ open, onToggle, vendor }) {
             <div className="text-xs text-zinc-500 truncate capitalize">{vendor?.tone || 'Se elige en opciones avanzadas'}</div>
           </div>
         </div>
-        <Button variant="soft" onClick={onToggle} aria-controls="wa-advanced-body" aria-expanded={open} className="shrink-0">
-          {open ? 'Ocultar avanzadas' : 'Cambiar'}
-        </Button>
+        <Button variant="soft" onClick={onOpen} className="shrink-0">Cambiar quién atiende</Button>
       </div>
     </Card>
   )

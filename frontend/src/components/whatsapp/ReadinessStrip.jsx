@@ -19,13 +19,16 @@ export default function ReadinessStrip({ readinessQ, onAction }) {
   const missing = readinessMissing(readinessQ.data)
   const open = missing || expanded
   return (
-    <div className={'wa-ready-strip' + (missing ? '' : ' is-ready')} aria-label="Estado de preparación">
-      <button type="button" className="wa-ready-title" aria-expanded={open} disabled={missing}
-        onClick={() => setExpanded((v) => !v)}>
-        <span className={'wa-status-dot' + (missing ? '' : ' is-ready')} />
-        {missing ? 'Falta preparar' : 'Preparación completa'}
-        {!missing && <ChevronDown size={14} className={'wa-advanced-chevron' + (expanded ? ' is-open' : '')} />}
-      </button>
+    <div className={'wa-ready-strip' + (missing ? '' : ' is-ready')} role="group" aria-label="Estado de preparación">
+      {missing ? (
+        <span className="wa-ready-title"><span className="wa-status-dot" />Falta preparar</span>
+      ) : (
+        <button type="button" className="wa-ready-title" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+          <span className="wa-status-dot is-ready" />
+          Preparación completa
+          <ChevronDown size={14} className={'wa-advanced-chevron' + (expanded ? ' is-open' : '')} />
+        </button>
+      )}
       {open && (
         <ul className="wa-ready-chips">
           {chips.map((c) => (

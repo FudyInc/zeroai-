@@ -25,7 +25,7 @@ export default function ProbarTab({ client, currentId, currentVendor, connected,
       </div>
       {/* A ancho completo: la comparación pone la respuesta esperada, la de antes y la
           de ahora una al lado de la otra, y eso no entra en media pantalla. */}
-      <div className="wa-card-shell"><CasesLab client={client} vendorId={currentId} /></div>
+      <div id="wa-casos" className="wa-card-shell"><CasesLab client={client} vendorId={currentId} /></div>
     </div>
   )
 }

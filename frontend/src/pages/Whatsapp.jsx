@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
@@ -30,6 +30,8 @@ import { useClientLabel } from '../lib/clientLabels'
    las consultas son las mismas que cuando la página era un solo scroll. */
 
 const TAB_ANCHOR = { knowledge: 'wa-ficha', rules: 'wa-reglas', number: 'wa-reglas', pricing: 'wa-precios' }
+// Anclas que viven dentro de «Opciones avanzadas»: llegar a ellas abre el pliegue.
+const ADVANCED_ANCHORS = new Set(['wa-reglas', 'wa-precios', 'wa-advanced-body'])
 
 export default function Whatsapp() {
   const clientLabel = useClientLabel()
@@ -89,19 +91,47 @@ export default function Whatsapp() {
   const attentionOpen = showQueue ? openAttentionCount(attentionQ.data) : null
 
   const [params, setParams] = useSearchParams()
-  const tab = resolveTab(params.get('tab'), { showQueue, inboxReady })
+  // Sin ?tab=, el defecto depende de si el canal está conectado: mientras eso
+  // carga no se elige ninguna, para no mostrar Agente y saltar luego a Bandeja.
+  const channelLoading = cfgQ.isLoading || integrationsQ.isLoading || readinessQ.isLoading
+  const tab = !params.get('tab') && channelLoading ? '' : resolveTab(params.get('tab'), { showQueue, inboxReady })
   const goTab = (next) => setParams((prev) => {
     const p = new URLSearchParams(prev)
     p.set('tab', next)
     return p
   }, { replace: true })
 
+  // Scroll a un ancla (#wa-ficha, #wa-atencion…) cuando por fin se ve: con
+  // pestañas el elemento existe oculto hasta que su pestaña se activa. Llega por
+  // la URL (enlaces desde otras páginas y avisos) o por un chip de preparación.
+  const location = useLocation()
+  const [pendingAnchor, setPendingAnchor] = useState(null)
+  const goAnchor = (id) => {
+    if (ADVANCED_ANCHORS.has(id)) setAdvancedOpen(true)
+    setPendingAnchor(id)
+  }
+  useEffect(() => {
+    if (location.hash) goAnchor(decodeURIComponent(location.hash.slice(1)))
+  }, [location.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pendingAnchor || channelLoading) return // con la página aún cargando, el alto cambia y el scroll queda corto
+    const el = document.getElementById(pendingAnchor)
+    if (el && el.getClientRects().length) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setPendingAnchor(null)
+      return
+    }
+    // Si el ancla no aparece (p. ej. la bandeja sin canal), se olvida: no debe
+    // saltar la página minutos después.
+    const t = setTimeout(() => setPendingAnchor(null), 3000)
+    return () => clearTimeout(t)
+  })
+
   // Acción de un chip de preparación: abre la pestaña Agente (y avanzadas si hace
   // falta) y lleva a la tarjeta que resuelve lo pendiente.
   const resolveReadiness = (key) => {
     goTab('agente')
-    if (key !== 'knowledge') setAdvancedOpen(true)
-    setTimeout(() => document.getElementById(TAB_ANCHOR[key])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+    goAnchor(TAB_ANCHOR[key])
   }
 
   // Toda la página depende de un cliente elegido; sin uno no hay a quién
@@ -160,14 +190,14 @@ export default function Whatsapp() {
             {showQueue && (
               <TabsTrigger value="atencion">
                 <LifeBuoy size={14} /> Atención
-                {attentionOpen > 0 && <span className="wa-tab-count" aria-label={`${attentionOpen} pendientes`}>{attentionOpen}</span>}
+                {attentionOpen > 0 && <span className="wa-tab-count">{attentionOpen}<span className="sr-only"> pendientes</span></span>}
               </TabsTrigger>
             )}
             <TabsTrigger value="agente"><Bot size={14} /> Agente</TabsTrigger>
             <TabsTrigger value="probar"><FlaskConical size={14} /> Probar</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="bandeja" forceMount className="wa-tab-panel">
+          <TabsContent value="bandeja" forceMount className="wa-tab-panel mt-6">
             <section id="wa-bandeja" className="wa-section">
               <TabHeading title="Bandeja de entrada" sub="Lee los mensajes y toma los chats que necesitan a una persona." />
               {inboxReady ? (
@@ -184,7 +214,7 @@ export default function Whatsapp() {
           </TabsContent>
 
           {showQueue && (
-            <TabsContent value="atencion" forceMount className="wa-tab-panel">
+            <TabsContent value="atencion" forceMount className="wa-tab-panel mt-6">
               <section id="wa-atencion" className="wa-section">
                 <TabHeading title="Lo que el agente no pudo resolver" sub="Casos y mensajes que necesitan al equipo." />
                 <AttentionCard client={client} />
@@ -192,7 +222,7 @@ export default function Whatsapp() {
             </TabsContent>
           )}
 
-          <TabsContent value="agente" forceMount className="wa-tab-panel">
+          <TabsContent value="agente" forceMount className="wa-tab-panel mt-6">
             <section id="wa-configuracion" className="wa-section">
               <TabHeading title="Configuración del agente" sub="Qué sabe, cómo responde y quién atiende a esta empresa." />
               <AgentTab
@@ -200,11 +230,12 @@ export default function Whatsapp() {
                 assignedId={assignedId} currentId={currentId} currentVendor={currentVendor} onPickVendor={setSelected}
                 deploy={deploy} knowledgeSaved={knowledgeSaved} connected={connected} provider={provider}
                 integrationsQ={integrationsQ} advancedOpen={advancedOpen} onToggleAdvanced={() => setAdvancedOpen((v) => !v)}
+                onOpenAdvanced={() => goAnchor('wa-advanced-body')}
               />
             </section>
           </TabsContent>
 
-          <TabsContent value="probar" forceMount className="wa-tab-panel">
+          <TabsContent value="probar" forceMount className="wa-tab-panel mt-6">
             <section id="wa-pruebas" className="wa-section">
               <TabHeading title="Pruebas y actividad" sub="Ensaya y compara respuestas antes de usarlas con clientes reales." />
               <ProbarTab client={client} currentId={currentId} currentVendor={currentVendor}

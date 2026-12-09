@@ -176,7 +176,6 @@
    la inactiva solo se oculta. */
 .wa-tabs-list { height: 42px; }
 .wa-tab-panel[data-state="inactive"] { display: none; }
-.wa-tab-panel { margin-top: 22px; }
 .wa-tab-body { display: grid; gap: 20px; min-width: 0; }
 .wa-tab-count { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: #b45309; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
 .wa-tab-empty { padding: 22px 20px; color: var(--wa-muted); font-size: 13px; }
@@ -186,7 +185,6 @@
 .wa-ready-strip.is-ready { padding: 8px 14px; }
 .wa-ready-strip.is-error { color: #be123c; font-size: 12px; }
 .wa-ready-title { display: inline-flex; align-items: center; gap: 8px; color: var(--wa-text); font-size: 12px; font-weight: 800; }
-.wa-ready-title:disabled { cursor: default; }
 .wa-ready-title .wa-status-dot:not(.is-ready) { background: #c98a26; }
 .wa-ready-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .wa-ready-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 6px 5px 10px; border: 1px solid var(--wa-line); border-radius: 999px; background: var(--wa-soft); color: var(--wa-text); font-size: 12px; font-weight: 600; }
