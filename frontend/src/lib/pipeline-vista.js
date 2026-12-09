@@ -8,7 +8,9 @@ import { LANE } from './util.js'
 
 /* Días sin movimiento a partir de los cuales un lead abierto se marca "estancado".
    Una semana: en un negocio que atiende por WhatsApp, siete días sin novedad ya es
-   una conversación enfriándose. */
+   una conversación enfriándose. Es SOLO de presentación (una marca y un filtro en el
+   tablero): ninguna regla del núcleo lo usa. Si el día de mañana el backend actúa
+   sobre leads quietos, este número se muda a zero/config.py y llega por la API. */
 export const DIAS_ESTANCADO = 7
 
 /* Etapas de cierre: salidas del camino, no pasos (ver LANE en lib/util.js). Van al
@@ -45,13 +47,15 @@ const ms = (ts) => {
   return Number.isNaN(t) ? null : t
 }
 
-/* Último movimiento real del lead: lo más reciente entre `updated`, el último evento
-   del historial y `created`. null si el registro no trae ninguna fecha legible. */
+/* Último movimiento real del lead: el evento más reciente del historial (etapa,
+   contacto, respuesta…); sin historial, `created`. `updated` va solo como último
+   recurso: el CRM lo renueva también cuando un discovery vuelve a ver el lead y
+   refresca sus campos (zero/crm.py::upsert), y eso no es movimiento.
+   null si el registro no trae ninguna fecha legible. */
 export function ultimoMovimiento(lead) {
-  const fechas = [ms(lead?.updated), ms(lead?.created)]
-  for (const h of lead?.history || []) fechas.push(ms(h?.ts))
-  const validas = fechas.filter((t) => t != null)
-  return validas.length ? Math.max(...validas) : null
+  const eventos = (lead?.history || []).map((h) => ms(h?.ts)).filter((t) => t != null)
+  if (eventos.length) return Math.max(...eventos)
+  return ms(lead?.created) ?? ms(lead?.updated)
 }
 
 /* Días enteros desde el último movimiento; null sin fecha. */
@@ -83,11 +87,13 @@ const norm = (v) => String(v ?? '')
 const digitos = (v) => String(v ?? '').replace(/\D/g, '')
 
 /* Coincidencia de búsqueda por nombre, empresa o teléfono. El teléfono se compara
-   por dígitos, así "+56 9 1234" encuentra "56912345678". */
+   por dígitos, así "+56 9 1234" encuentra "56912345678"; solo si lo escrito no trae
+   letras ("Local 123" no busca teléfonos). */
 export function coincideBusqueda(lead, q) {
   const texto = norm(q).trim()
   if (!texto) return true
   if (norm(lead?.name).includes(texto) || norm(lead?.company).includes(texto)) return true
+  if (/\p{L}/u.test(texto)) return false
   const d = digitos(q)
   return d.length >= 3 && digitos(lead?.phone).includes(d)
 }

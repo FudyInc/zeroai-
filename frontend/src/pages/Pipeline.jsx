@@ -45,6 +45,26 @@ export default function Pipeline() {
   // Los filtros son por cliente: al cambiar de negocio no se arrastra una búsqueda ajena.
   useEffect(() => { setFiltros(FILTROS_VACIOS) }, [client])
 
+  /* Si la tarjeta arrastrada se desmonta a medio camino (un refetch la cambió de
+     columna), el navegador no emite su dragend: este respaldo a nivel de ventana
+     evita que "Suelta aquí" y el resaltado queden pegados. */
+  useEffect(() => {
+    const limpiar = () => { drag.current = null; setOver(null); setArrastrando(false) }
+    window.addEventListener('dragend', limpiar)
+    window.addEventListener('drop', limpiar)
+    return () => { window.removeEventListener('dragend', limpiar); window.removeEventListener('drop', limpiar) }
+  }, [])
+
+  /* Plegar y desplegar cambia el control que tenía el foco: se lo devolvemos al
+     control equivalente de la misma columna, para no dejar el teclado en <body>. */
+  const plegables = useRef({})
+  const enfocar = useRef(null)
+  useEffect(() => {
+    if (!enfocar.current) return
+    plegables.current[enfocar.current]?.focus()
+    enfocar.current = null
+  }, [abiertas])
+
   /* El operador no pasa por Leads: tras "Buscar leads" aterriza acá, así que el avance de
      la corrida se muestra acá (mismo panel que Leads) y, tras un F5, se reengancha con la
      corrida viva de su cliente. Los demás roles siguen viéndolo en Leads. */
@@ -61,8 +81,10 @@ export default function Pipeline() {
   }, [client, scoped])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const etapas = board?.stages
-  const ahora = Date.now()
-  const cols = useMemo(() => columnas(etapas || [], filtros), [etapas, filtros])
+  /* Un solo "ahora" por carga de datos: columnas, contadores y tarjetas miden contra
+     el mismo instante, así no se contradicen al cruzar la medianoche. */
+  const ahora = useMemo(() => Date.now(), [etapas])   // eslint-disable-line react-hooks/exhaustive-deps
+  const cols = useMemo(() => columnas(etapas || [], filtros, ahora), [etapas, filtros, ahora])
   const origenes = useMemo(() => origenesDisponibles(etapas || []), [etapas])
 
   if (!client) return <NoClient />
@@ -84,11 +106,11 @@ export default function Pipeline() {
     (n, s) => n + s.leads.filter((l) => estaEstancado(l, ahora)).length, 0)
   const filtrando = hayFiltros(filtros)
   const set = (patch) => setFiltros((f) => ({ ...f, ...patch }))
-  const alternar = (stage) => setAbiertas((a) => {
+  const alternar = (stage) => { enfocar.current = stage; setAbiertas((a) => {
     const n = new Set(a)
     if (n.has(stage)) n.delete(stage); else n.add(stage)
     return n
-  })
+  }) }
 
   const gate = pageState({
     isLoading, error, onRetry: refetch,
@@ -210,9 +232,10 @@ export default function Pipeline() {
                 type="button"
                 variants={fade}
                 {...dropProps}
+                ref={(el) => { plegables.current[stage] = el }}
                 onClick={() => alternar(stage)}
                 aria-expanded={false}
-                aria-label={`${m.l}: ${leads.length} leads. Desplegar columna`}
+                aria-label={`${m.l}: ${filtrando && leads.length !== total ? `${leads.length} de ${total}` : leads.length} leads. Desplegar columna`}
                 title={`Desplegar ${m.l}`}
                 className={'focus-ring shrink-0 w-12 rounded-xl py-3 flex flex-col items-center gap-3 transition-colors hover:bg-zinc-200/60 ' + fondo}
               >
@@ -252,6 +275,7 @@ export default function Pipeline() {
                   {cierre && (
                     <button
                       type="button"
+                      ref={(el) => { plegables.current[stage] = el }}
                       onClick={() => alternar(stage)}
                       aria-expanded
                       aria-label={`Plegar ${m.l}`}
@@ -302,7 +326,7 @@ export default function Pipeline() {
                       {/* En ambas densidades: el detalle (LeadModal) no cambia la etapa,
                           y sin esto el teclado no tendría cómo mover un lead. */}
                       <StageSelect value={r.stage} onClick={(e) => e.stopPropagation()} onChange={(e) => move(r.key, e.target.value)}
-                        draggable={false} onDragStart={(e) => { e.preventDefault(); e.stopPropagation() }}
+                        draggable={false}
                         aria-label={`Etapa de ${identity.title}`} className="py-0.5 text-[11px]" />
                     </div>
                   </motion.div>

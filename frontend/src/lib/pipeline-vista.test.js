@@ -22,10 +22,21 @@ test('el tablero tiene el camino y las salidas al final', () => {
   assert.equal(TABLERO[0], 'new')
 })
 
-test('último movimiento: el más reciente entre updated, historial y created', () => {
+test('último movimiento: el evento más reciente del historial', () => {
   const l = lead({ history: [{ ts: haceDias(3), event: 'stage' }, { ts: haceDias(10), event: 'created' }] })
   assert.equal(ultimoMovimiento(l), Date.parse(haceDias(3)))
   assert.equal(diasSinMovimiento(l, AHORA), 3)
+})
+
+test('un refresco de discovery (solo updated) no cuenta como movimiento', () => {
+  const l = lead({ updated: haceDias(0), created: haceDias(30), history: [{ ts: haceDias(30), event: 'created' }] })
+  assert.equal(diasSinMovimiento(l, AHORA), 30)
+  assert.equal(estaEstancado(l, AHORA), true)
+})
+
+test('sin historial: created, y updated solo como último recurso', () => {
+  assert.equal(diasSinMovimiento(lead({ created: haceDias(4), updated: haceDias(1) }), AHORA), 4)
+  assert.equal(diasSinMovimiento(lead({ created: null, updated: haceDias(2) }), AHORA), 2)
 })
 
 test('sin ninguna fecha legible no se inventa nada', () => {
@@ -36,9 +47,10 @@ test('sin ninguna fecha legible no se inventa nada', () => {
 })
 
 test('estancado: abierto y más de N días quieto', () => {
-  assert.equal(estaEstancado(lead({ updated: haceDias(DIAS_ESTANCADO + 1), created: haceDias(30) }), AHORA), true)
-  assert.equal(estaEstancado(lead({ updated: haceDias(DIAS_ESTANCADO), created: haceDias(30) }), AHORA), false)
-  assert.equal(estaEstancado(lead({ updated: haceDias(1) }), AHORA), false)
+  const conEvento = (n) => lead({ history: [{ ts: haceDias(n), event: 'stage' }] })
+  assert.equal(estaEstancado(conEvento(DIAS_ESTANCADO + 1), AHORA), true)
+  assert.equal(estaEstancado(conEvento(DIAS_ESTANCADO), AHORA), false)
+  assert.equal(estaEstancado(conEvento(1), AHORA), false)
 })
 
 test('ganados y salidas nunca se marcan estancados', () => {
@@ -64,6 +76,8 @@ test('búsqueda por nombre, empresa (sin tildes ni mayúsculas) y teléfono por 
   assert.equal(coincideBusqueda(l, '  '), true)
   // dos dígitos sueltos no bastan para buscar por teléfono
   assert.equal(coincideBusqueda(l, '12'), false)
+  // con letras no se busca por teléfono: "Local 123" no casa con un número cualquiera
+  assert.equal(coincideBusqueda(l, 'Local 1234'), false)
 })
 
 test('etiquetas de origen: conocidas, crudas y vacías', () => {
@@ -85,8 +99,8 @@ test('orígenes disponibles con conteo, ordenados por cantidad', () => {
 })
 
 test('filtros combinados', () => {
-  const quieto = lead({ updated: haceDias(30), created: haceDias(30) })
-  const fresco = lead({ updated: haceDias(1) })
+  const quieto = lead({ created: haceDias(30) })
+  const fresco = lead({ created: haceDias(1) })
   assert.equal(pasaFiltros(quieto, { soloEstancados: true }, AHORA), true)
   assert.equal(pasaFiltros(fresco, { soloEstancados: true }, AHORA), false)
   assert.equal(pasaFiltros(fresco, { origen: 'instagram_ads' }, AHORA), false)
@@ -96,7 +110,7 @@ test('filtros combinados', () => {
 
 test('columnas: todas las etapas, vacías incluidas, con total y estancados', () => {
   const etapas = [
-    { stage: 'new', leads: [lead({ key: 'a' }), lead({ key: 'b', updated: haceDias(1), name: 'Bruno' })] },
+    { stage: 'new', leads: [lead({ key: 'a' }), lead({ key: 'b', created: haceDias(1), name: 'Bruno' })] },
     { stage: 'lost', leads: [lead({ key: 'c', stage: 'lost' })] },
   ]
   const cols = columnas(etapas, { q: 'ana' }, AHORA)
