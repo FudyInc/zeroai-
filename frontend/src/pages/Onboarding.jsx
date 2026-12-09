@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { ClipboardCheck, Check, Download, Upload, Plus, X } from 'lucide-react'
+import { ClipboardCheck, Check, Download, Upload, Plus, X, ChevronDown, ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { cn } from '../lib/util'
@@ -13,41 +13,101 @@ import AgentTester from '../components/AgentTester'
 import { useApp } from '../App'
 import { useClientLabel } from '../lib/clientLabels'
 import { rise, surface, stagger } from '../lib/motion'
+import { construirPasos, conteo, siguientePaso, pasoInicial, resumenPaso, separarReglas } from '../lib/onboarding-pasos'
 
-/* Onboarding de un negocio nuevo en una sola vista: todo lo que el agente de WhatsApp
-   necesita para responder. Esta pantalla solo muestra y manda: qué cuenta como «listo»,
+/* Alta de un negocio nuevo como paso a paso: todo lo que el agente de WhatsApp necesita
+   para responder, con un solo paso abierto a la vez. El orden, el siguiente paso y los
+   resúmenes salen de lib/onboarding-pasos.js. Esta pantalla solo muestra y manda: qué cuenta como «listo»,
    los límites de los archivos y la validación de las reglas los decide el backend. */
 
 const FILAS_VISIBLES = 8   // cuántas filas válidas se muestran en la vista previa; el resto se resume
 
-function Estado({ item }) {
-  if (!item) return null
-  if (item.ok) {
+const COLOR_FALTA = '#b45309'
+const COLOR_OPCIONAL = '#71717a'
+
+function Estado({ paso }) {
+  if (paso.ok) {
     return <span className="inline-flex items-center gap-1 text-xs font-semibold text-gold-deep"><Check size={13} /> Listo</span>
   }
-  return <Badge color={item.obligatorio ? '#b45309' : '#71717a'}>{item.obligatorio ? 'Falta' : 'Pendiente'}</Badge>
+  return <Badge color={paso.obligatorio ? COLOR_FALTA : COLOR_OPCIONAL}>{paso.obligatorio ? 'Falta' : 'Pendiente'}</Badge>
 }
 
-function Paso({ n, titulo, item, children }) {
+/* Un paso del alta. Abierto: título, instrucción del backend en una frase y su contenido.
+   Cerrado: una sola fila clicable — check + resumen si está listo, la instrucción si falta. */
+function Paso({ paso, abierto, onToggle, children }) {
+  const linea = paso.ok ? resumenPaso(paso) : (paso.accion || paso.detalle)
   return (
-    <motion.div variants={surface}>
-      <Card className="p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <Eyebrow>Paso {n}</Eyebrow>
-            <SectionTitle className="mt-1">{titulo}</SectionTitle>
-          </div>
-          <Estado item={item} />
+    <motion.div variants={surface} id={`paso-${paso.clave}`} className="scroll-mt-6">
+      <Card className={cn('p-0 overflow-hidden', abierto && 'border-gold/40')}>
+        <button type="button" id={`paso-${paso.clave}-boton`} onClick={onToggle} aria-expanded={abierto} aria-controls={`paso-${paso.clave}-contenido`}
+          className="w-full flex items-center gap-4 px-6 py-4 text-left hover:bg-champagne/10 transition-colors">
+          <span aria-hidden="true" className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums',
+            paso.ok ? 'bg-gold-deep text-white' : 'border border-zinc-300 text-zinc-500')}>
+            {paso.ok ? <Check size={14} /> : paso.n}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className={cn('font-display font-bold tracking-tight text-brand', abierto ? 'text-lg' : 'text-base')}>{paso.titulo}</span>
+              {paso.opcional && <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-pewter">Opcional</span>}
+            </span>
+            {!abierto && linea && <span className="block truncate text-sm text-zinc-500 mt-0.5">{linea}</span>}
+          </span>
+          <Estado paso={paso} />
+          <ChevronDown size={16} aria-hidden="true" className={cn('shrink-0 text-zinc-400 transition-transform', abierto && 'rotate-180')} />
+        </button>
+        {/* Cerrado se oculta, no se desmonta: una vista previa o un borrador a medio hacer
+            sobrevive a abrir otro paso. */}
+        <div id={`paso-${paso.clave}-contenido`} hidden={!abierto} className="px-6 pb-6">
+          {paso.accion
+            ? <p className="text-sm font-medium text-zinc-700">{paso.accion}</p>
+            : paso.detalle && <p className="text-sm text-zinc-500">{paso.detalle}</p>}
+          {children && <div className="mt-4">{children}</div>}
         </div>
-        {item && (
-          <p className="text-sm text-zinc-500 mt-2">
-            {item.detalle}
-            {!item.ok && item.accion && <span className="block text-zinc-600 mt-0.5">{item.accion}</span>}
-          </p>
-        )}
-        <div className="mt-4">{children}</div>
       </Card>
     </motion.div>
+  )
+}
+
+const CHIP = {
+  ok: 'border-gold/40 bg-champagne/20 text-gold-deep',
+  falta: 'border-amber-300/70 text-amber-800',
+  opcional: 'border-zinc-200 text-zinc-500',
+}
+
+/* Arriba de todo: cuánto falta, cada paso como chip y el botón al siguiente obligatorio. */
+function Progreso({ pasos, activo, onIr }) {
+  const { listos, total } = conteo(pasos)
+  const siguiente = siguientePaso(pasos)
+  return (
+    <Card className="p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>Progreso</Eyebrow>
+          <div className="mt-1 font-display text-2xl font-bold tracking-tight text-brand tabular-nums">
+            {listos} de {total} listos
+          </div>
+        </div>
+        {siguiente
+          ? <Button variant="accent" onClick={() => onIr(siguiente.clave)}>Siguiente paso: {siguiente.titulo} <ArrowRight size={14} /></Button>
+          : <Button variant="accent" onClick={() => onIr('activar')}>Listo para activar <ArrowRight size={14} /></Button>}
+      </div>
+      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/70" role="progressbar"
+        aria-valuemin={0} aria-valuemax={total} aria-valuenow={listos} aria-valuetext={`${listos} de ${total} listos`} aria-label="Pasos listos">
+        <div className="h-full rounded-full bg-gold-deep transition-[width] duration-500" style={{ width: `${(listos / total) * 100}%` }} />
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {pasos.map((p) => (
+          <button key={p.clave} type="button" onClick={() => onIr(p.clave)} aria-current={activo === p.clave ? 'step' : undefined}
+            className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors hover:border-gold/60',
+              CHIP[p.estado], activo === p.clave && 'ring-2 ring-gold/40')}>
+            {p.ok ? <Check size={12} /> : <span className="tabular-nums">{p.n}</span>}
+            {p.titulo}
+            {p.estado === 'falta' && <span className="font-normal">· falta</span>}
+            {p.estado === 'opcional' && <span className="font-normal">· opcional</span>}
+          </button>
+        ))}
+      </div>
+    </Card>
   )
 }
 
@@ -304,6 +364,7 @@ function Regla({ regla, client, bloqueado, onSaved }) {
 function Reglas({ client }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['onboarding-reglas', client], queryFn: () => api.onboardingReglas(client), enabled: !!client })
+  const [verMas, setVerMas] = useState(false)
   if (q.isLoading) return <Skeleton className="h-24 w-full" />
   if (q.error) return (
     <div className="flex items-center gap-3 text-sm text-red-700">
@@ -311,14 +372,43 @@ function Reglas({ client }) {
     </div>
   )
   if (!q.data.aplica) return <p className="text-sm text-zinc-500">{q.data.motivo}</p>
+  const { esenciales, mas } = separarReglas(q.data.reglas)
+  const fila = (r) => (
+    <Regla key={`${client}-${r.nombre}`} regla={r} client={client} bloqueado={q.data.bloqueado}
+      onSaved={() => qc.invalidateQueries({ queryKey: ['onboarding-reglas', client] })} />
+  )
   return (
     <div>
       {q.data.bloqueado && <p className="text-sm text-zinc-500 mb-2">Este negocio tiene su agente afinado a mano: sus reglas no se editan desde aquí.</p>}
-      {q.data.reglas.map((r) => (
-        <Regla key={`${client}-${r.nombre}`} regla={r} client={client} bloqueado={q.data.bloqueado}
-          onSaved={() => qc.invalidateQueries({ queryKey: ['onboarding-reglas', client] })} />
-      ))}
+      {esenciales.map(fila)}
+      {mas.length > 0 && (
+        <div className="mt-2 border-t border-zinc-100 pt-3">
+          <button type="button" onClick={() => setVerMas((v) => !v)} aria-expanded={verMas}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline">
+            <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', verMas && 'rotate-180')} />
+            {verMas ? 'Ocultar reglas' : `Más reglas (${mas.length})`}
+          </button>
+          {verMas && <div className="mt-1">{mas.map(fila)}</div>}
+        </div>
+      )}
     </div>
+  )
+}
+
+/* Cuando todo lo obligatorio está listo: lo que queda es probar y encender. */
+function ListoParaActivar() {
+  return (
+    <motion.div variants={surface} id="paso-activar" className="scroll-mt-6">
+      <Card className="p-6 border-gold/40 bg-champagne/15">
+        <Eyebrow>Último paso</Eyebrow>
+        <SectionTitle className="mt-1"><span id="paso-activar-boton" tabIndex={-1} className="outline-none">Listo para activar</span></SectionTitle>
+        <p className="text-sm text-zinc-600 mt-2">Lo obligatorio está completo. Pruébalo con casos reales y, si responde bien, actívalo.</p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button variant="soft" asChild><Link to="/whatsapp?tab=probar">Probar el agente</Link></Button>
+          <Button variant="accent" asChild><Link to="/whatsapp?tab=agente">Activar en WhatsApp <ArrowRight size={14} /></Link></Button>
+        </div>
+      </Card>
+    </motion.div>
   )
 }
 
@@ -337,51 +427,72 @@ export default function Onboarding() {
     qc.invalidateQueries({ queryKey: ['pricing', id] })
   }
 
+  // Qué paso está abierto. Se fija al cargar (el siguiente pendiente) y después solo lo
+  // cambia la persona: aplicar un catálogo no cierra el paso con su confirmación a la vista.
+  const [sel, setSel] = useState({ client: null, clave: null })
+  const pasos = statusQ.data ? construirPasos(statusQ.data.items) : []
+  const fijado = sel.client === id
+  const activo = fijado ? sel.clave : pasoInicial(pasos)
+  useEffect(() => {
+    if (statusQ.data && sel.client !== id) setSel({ client: id, clave: pasoInicial(construirPasos(statusQ.data.items)) })
+  }, [statusQ.data, sel.client, id])
+
+  const ir = (clave) => {
+    if (clave !== 'activar') setSel({ client: id, clave })
+    requestAnimationFrame(() => {
+      document.getElementById(`paso-${clave}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document.getElementById(`paso-${clave}-boton`)?.focus({ preventScroll: true })
+    })
+  }
+  const alternar = (clave) => setSel({ client: id, clave: activo === clave ? null : clave })
+
   const gate = pageState({
     isLoading: statusQ.isLoading, error: statusQ.error, onRetry: statusQ.refetch,
     skeleton: <div className="space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-32 w-full" />)}</div>,
   })
   if (gate) return gate
 
-  const items = Object.fromEntries(statusQ.data.items.map((i) => [i.clave, i]))
-  const listo = statusQ.data.listo
-  const faltan = statusQ.data.items.filter((i) => i.obligatorio && !i.ok).length
+  const listo = statusQ.data.listo   // lo decide el backend; lib/ solo elige el siguiente paso
+  const faltan = pasos.filter((p) => p.estado === 'falta').length
+  const contenido = {
+    ficha: (
+      <div className="space-y-3">
+        <Link to="/whatsapp?tab=agente#wa-ficha" className="text-sm text-gold-deep font-medium hover:underline">Editar la ficha en WhatsApp →</Link>
+        <KnowledgeHistory client={id} />
+      </div>
+    ),
+    catalogo: <Importar client={id} kind="catalogo" nombre="Catálogo" onApplied={refrescar} />,
+    faq: <Importar client={id} kind="faq" nombre="Preguntas frecuentes" onApplied={refrescar} />,
+    whatsapp_conectado: <Link to="/config" className="text-sm text-gold-deep font-medium hover:underline">Cargar credenciales en Configuración →</Link>,
+    grupo_revision: null,
+    reglas: <Reglas client={id} />,
+    huecos_abiertos: (
+      <div className="space-y-3">
+        <AgentTester fixedClient={id} />
+        <Link to="/whatsapp?tab=probar#wa-casos" className="text-sm text-gold-deep font-medium hover:underline">Banco de casos de prueba en WhatsApp →</Link>
+      </div>
+    ),
+  }
 
   return (
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
       <motion.div variants={surface}>
         <WorkspaceHero eyebrow="Onboarding" title={clientLabel(id)} icon={ClipboardCheck}
-          description="Todo lo que el agente de WhatsApp necesita para responder, en una sola vista."
-          aside={{ label: 'Estado', value: listo ? <span className="text-gold-deep">Listo para salir</span> : 'En preparación',
+          description="Lo que el agente de WhatsApp necesita para responder, paso a paso."
+          aside={{ label: 'Estado', value: listo ? <span className="text-gold-deep">Listo para activar</span> : 'En preparación',
             detail: listo ? 'Los pasos obligatorios están completos' : `${faltan} paso${faltan !== 1 ? 's' : ''} obligatorio${faltan !== 1 ? 's' : ''} por completar` }} />
       </motion.div>
 
-      <motion.div className="space-y-5 mt-6" variants={stagger()} initial="hidden" animate="show">
-        <Paso n={1} titulo="Ficha" item={items.ficha}>
-          <div className="space-y-3">
-            <Link to="/whatsapp?tab=agente#wa-ficha" className="text-sm text-gold-deep font-medium hover:underline">Editar la ficha en WhatsApp →</Link>
-            <KnowledgeHistory client={id} />
-          </div>
-        </Paso>
-        <Paso n={2} titulo="Catálogo" item={items.catalogo}>
-          <Importar client={id} kind="catalogo" nombre="Catálogo" onApplied={refrescar} />
-        </Paso>
-        <Paso n={3} titulo="Preguntas frecuentes" item={items.faq}>
-          <Importar client={id} kind="faq" nombre="Preguntas frecuentes" onApplied={refrescar} />
-        </Paso>
-        <Paso n={4} titulo="WhatsApp conectado" item={items.whatsapp_conectado}>
-          <Link to="/config" className="text-sm text-gold-deep font-medium hover:underline">Cargar credenciales en Configuración →</Link>
-        </Paso>
-        <Paso n={5} titulo="Grupo de revisión" item={items.grupo_revision} />
-        <Paso n={6} titulo="Reglas del negocio">
-          <Reglas client={id} />
-        </Paso>
-        <Paso n={7} titulo="Probar el agente" item={items.huecos_abiertos}>
-          <div className="space-y-3">
-            <AgentTester fixedClient={id} />
-            <Link to="/whatsapp?tab=probar#wa-casos" className="text-sm text-gold-deep font-medium hover:underline">Banco de casos de prueba en WhatsApp →</Link>
-          </div>
-        </Paso>
+      <motion.div className="space-y-3 mt-6" variants={stagger()} initial="hidden" animate="show">
+        <motion.div variants={surface} className="mb-5">
+          <Progreso pasos={pasos} activo={activo} onIr={ir} />
+        </motion.div>
+        {pasos.map((p) => (
+          <Paso key={p.clave} paso={p} abierto={activo === p.clave} onToggle={() => alternar(p.clave)}>
+            {contenido[p.clave]}
+          </Paso>
+        ))}
+        {listo && <div className="pt-2"><ListoParaActivar /></div>}
       </motion.div>
     </motion.div>
   )
