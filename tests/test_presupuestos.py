@@ -332,5 +332,90 @@ class BorradorAlGrupoTest(unittest.TestCase):
             self.assertIsNone(parse_review_group_message(payload, [CID]))
 
 
+def tabla(monto):
+    return {"Maipú": monto}
+
+
+class BordesTest(unittest.TestCase):
+    """Casos borde del cálculo y de la aprobación: pedidos vacíos o irreconocibles, cantidades
+    inválidas, montos de despacho absurdos, catálogos ausentes o con precios inválidos."""
+
+    def test_mensaje_vacio_o_nulo_no_es_pedido(self):
+        for msg in ("", "   ", None):
+            with self.subTest(msg=msg):
+                self.assertIsNone(presupuesto(msg))
+        self.assertEqual(presupuestos.extraer(client_data(_memoria(), CID), None),
+                         {"pedido": [], "unmatched": []})
+
+    def test_pedido_sin_productos_reconocibles(self):
+        self.assertIsNone(presupuesto("2 unidades, retiro"))            # cantidad sin producto
+        self.assertIsNone(presupuesto("quiero taladro percutor 650 W, retiro"))  # producto sin cantidad
+
+    def test_cantidad_cero_no_produce_linea(self):
+        self.assertIsNone(presupuesto("0 taladros percutor 650 W, retiro"))
+        p = presupuesto("0 taladros percutor 650 W y 2 serruchos, retiro")
+        self.assertEqual([(l["name"], l["qty"]) for l in p["lineas"]], [("Serrucho 20 pulgadas", 2)])
+
+    def test_cantidad_negativa_no_se_cotiza(self):
+        # extract_request ignora el signo y leería «-2» como 2: el pedido entero se descarta.
+        self.assertIsNone(presupuesto("-2 taladros percutor 650 W, retiro"))
+        self.assertIsNone(presupuesto("2 taladros percutor 650 W y -1 serrucho, retiro"))
+
+    def test_signo_de_descuento_no_es_cantidad_negativa(self):
+        p = presupuesto("2 taladros percutor 650 W, descuento -10%, retiro")
+        self.assertEqual([(l["name"], l["qty"]) for l in p["lineas"]], [("Taladro percutor 650 W", 2)])
+
+    def test_cantidad_cero_o_negativa_directa_no_es_linea_en_armar(self):
+        data = client_data(_memoria(), CID)
+        with reglas():
+            self.assertIsNone(presupuestos.armar(data, [dict(id="tal-001", qty=0)]))
+            self.assertIsNone(presupuestos.armar(data, [dict(id="tal-001", qty=-2)]))
+
+    def test_despacho_absurdo_de_la_tabla_no_pasa_la_revision_final(self):
+        p = presupuesto("2 taladros percutor 650 W con despacho a Maipú", despacho_por_comuna=tabla(10 ** 12))
+        self.assertEqual(p["despacho"], {"estado": "tabla", "clp": 10 ** 12, "comuna": "Maipú"})
+        borrador = {"presupuesto": p}
+        motivo = presupuestos._no_cuadra(client_data(_memoria(), CID), borrador,
+                                         presupuestos._efectivo(borrador))
+        self.assertIn("parece mal escrito", motivo)
+
+    def test_despacho_de_tabla_cero_o_negativo_queda_por_confirmar(self):
+        for monto in (0, -5000):
+            with self.subTest(monto=monto):
+                p = presupuesto("2 taladros percutor 650 W con despacho a Maipú", despacho_por_comuna=tabla(monto))
+                self.assertEqual(p["despacho"]["estado"], "por_confirmar")
+                self.assertIsNone(p["total"])
+
+    def test_cliente_sin_catalogo_no_cotiza(self):
+        memory = SessionMemory(None)
+        memory.register_client(CID, "STARTER")
+        data = client_data(memory, CID)
+        with reglas():
+            self.assertIsNone(presupuestos.desde_mensaje(data, "2 taladros percutor 650 W, retiro"))
+            self.assertEqual(presupuestos.extraer(data, "2 taladros percutor 650 W"),
+                             {"pedido": [], "unmatched": []})
+            self.assertIsNone(presupuestos.armar(data, [dict(id="tal-001", qty=1)]))
+
+    def test_catalogo_vacio_no_cotiza(self):
+        vacio = {"currency": "CLP", "iva_rate": 0.19, "items": []}
+        with mock.patch.object(MemoryClientData, "price", return_value=vacio), reglas():
+            data = client_data(_memoria(), CID)
+            self.assertEqual(presupuestos.extraer(data, "2 taladros percutor 650 W"),
+                             {"pedido": [], "unmatched": []})
+            self.assertIsNone(presupuestos.armar(data, [dict(id="tal-001", qty=1)]))
+
+    def test_precio_no_finito_en_catalogo_no_sale_como_cero(self):
+        # NaN antes salía como línea de $0 (_clp lo vuelve 0); inf lanzaba OverflowError.
+        for malo in (float("nan"), float("inf")):
+            with self.subTest(precio=malo):
+                catalogo = {"currency": "CLP", "iva_rate": 0.19,
+                            "items": [dict(id="tal-001", name="Taladro percutor 650 W",
+                                           unit_price=malo, unit=None)]}
+                with mock.patch.object(MemoryClientData, "price", return_value=catalogo), reglas():
+                    data = client_data(_memoria(), CID)
+                    self.assertIsNone(presupuestos.desde_mensaje(data, "2 taladros percutor 650 W, retiro"))
+                    self.assertIsNone(presupuestos.armar(data, [dict(id="tal-001", qty=2)]))
+
+
 if __name__ == "__main__":
     unittest.main()

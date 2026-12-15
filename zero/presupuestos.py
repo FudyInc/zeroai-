@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import re
 import threading
 import unicodedata
@@ -70,6 +71,16 @@ def _clp(valor: Any) -> int:
         return max(0, int(round(float(valor))))
     except (TypeError, ValueError):
         return 0
+
+
+def _precio_finito(valor: Any) -> bool:
+    return isinstance(valor, (int, float)) and math.isfinite(valor)
+
+
+def _catalogo_valido(pricing: Dict[str, Any]) -> Dict[str, Any]:
+    """Sin los ítems de precio NaN/inf: `_clp` los volvería $0 (o lanzaría, con inf)."""
+    items = [it for it in pricing.get("items") or [] if _precio_finito(it.get("unit_price"))]
+    return {**pricing, "items": items}
 
 
 def activos(data: Any) -> bool:
@@ -252,6 +263,8 @@ def _entrega(textos: List[str], tabla: Dict[str, Any]) -> Dict[str, Any]:
 
 
 _HAY_CANTIDAD_RE = re.compile(r"\d|\b(?:" + "|".join(_QTY_WORDS) + r")\b")
+# «-2 taladros»: cantidad negativa. `extract_request` ignora el signo y lo leería como 2.
+_CANTIDAD_NEGATIVA_RE = re.compile(r"(?:^|\s)-\s*\d+(?:[.,]\d+)?\s*(?:x\s*)?[a-z]")
 
 
 def extraer(data: Any, message: str) -> Dict[str, Any]:
@@ -264,7 +277,9 @@ def extraer(data: Any, message: str) -> Dict[str, Any]:
     # («hola» no recorre el catálogo).
     if not msg.strip() or not (_HAY_CANTIDAD_RE.search(msg) or _PRICE_INTENT_RE.search(msg)):
         return vacio
-    pricing = data.price()
+    if _CANTIDAD_NEGATIVA_RE.search(msg):     # un pedido con cantidad negativa no se cotiza
+        return vacio
+    pricing = _catalogo_valido(data.price())
     if not pricing.get("items"):
         return vacio
     principales, cortos = _alias(pricing, _skus(data))
@@ -322,7 +337,7 @@ def armar(data: Any, pedido: List[Dict[str, Any]], *, unmatched: Optional[List[s
           entrega: Optional[Dict[str, Optional[str]]] = None) -> Optional[Dict[str, Any]]:
     """El presupuesto calculado. Precios SIEMPRE del catálogo (`compute_quote`); lo pedido
     que no existe va a `unmatched`, nunca como línea. None si ninguna línea calza."""
-    pricing = dict(data.price())
+    pricing = _catalogo_valido(data.price())
     con_iva = _regla(data, "precios_con_iva") is not False
     if con_iva:
         pricing["iva_rate"] = 0.0      # el precio del catálogo ya es el precio final
@@ -670,7 +685,8 @@ def _no_cuadra(data: Any, borrador: Dict[str, Any], ef: Dict[str, Any]) -> Optio
     subtotal = sum(l["subtotal"] for l in p["lineas"])
     if subtotal != p["subtotal"] or p["subtotal"] + p["iva"] != p["total_productos"]:
         return "el subtotal del borrador no cuadra"
-    if ef["despacho"] is not None and ef["despacho"] and ef["despacho"] < config.REVIEW_MIN_SHIPPING_CLP:
+    if ef["despacho"] and not (config.REVIEW_MIN_SHIPPING_CLP <= ef["despacho"]
+                               <= config.PRESUPUESTO_DESPACHO_MAX_CLP):
         return f"despacho de {_money(ef['despacho'], p.get('currency', 'CLP'))} parece mal escrito"
     if ef["total"] is not None and ef["abono"] > ef["total"]:
         return "el abono es mayor que el total"
