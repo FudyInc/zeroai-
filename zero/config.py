@@ -1360,6 +1360,9 @@ CRM_BREAKER_OK_S = 30.0
 CRM_PROBE_TIMEOUT_S = 4.0
 # Con Supabase caído el CRM lee y escribe `crm<SUFIJO>.json`, al lado de crm.json.
 CRM_RETENIDO_SUFIJO = "-retenido"
+# scripts/fusionar_crm_retenido.py: clientes cuyos leads retenidos NO se suben a la nube
+# al fusionar (demo y pruebas de la auditoría: no son clientes reales).
+CRM_RETENIDO_CLIENTES_OMITIDOS = frozenset({"acme", "auditoria"})
 
 # --- Respaldo diario fuera del PC (scripts/respaldo_diario.py) -----------------
 # Qué se respalda (rutas relativas a la raíz del repo de producción). La sqlite se
