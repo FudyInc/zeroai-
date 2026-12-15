@@ -45,9 +45,9 @@ def transport_shipping(text: str) -> tuple[int, int, str] | None:
     """Despacho por empresa de transporte (Diego, 2026-12-15).
 
     El presupuesto trae «Pallets …: $X», «Traslado a empresa de transporte: $Y» y
-    «Flete a <ciudad> …: $Z». Para el Excel, el despacho es solo pallets + traslado;
-    el flete lo cobra la empresa de transporte y queda como nota.
-    Devuelve (despacho, flete, nota) o None si el presupuesto no usa este formato.
+    «Flete a <ciudad> …: $Z». Para el Excel, el despacho es solo el traslado; pallets y
+    flete quedan como notas, fuera del total del Excel y de la comisión.
+    Devuelve (despacho, montos en nota, nota) o None si el presupuesto no usa este formato.
     """
     def amounts(label):
         return [(m[1].strip(), int(m[2].replace('.', ''))) for m in re.finditer(
@@ -61,10 +61,10 @@ def transport_shipping(text: str) -> tuple[int, int, str] | None:
         raise ValueError('Despacho por transporte: montos repetidos o ambiguos')
     if re.search(r'^\s*Despacho(?: a [^:\n]+)?\s*:\s*\$', text, re.M | re.I):
         raise ValueError('Despacho por transporte: el presupuesto trae además una línea de despacho')
-    shipping = transfer[0][1] + (pallets[0][1] if pallets else 0)
-    note = (f'{freight[0][0]}: {clp(freight[0][1])} (lo cobra la empresa de transporte; '
-            'fuera del total del Excel)') if freight else ''
-    return shipping, (freight[0][1] if freight else 0), note
+    notes = [f'{label}: {clp(amount)} (fuera del total del Excel)' for label, amount in pallets]
+    notes += [f'{label}: {clp(amount)} (lo cobra la empresa de transporte; fuera del total del Excel)'
+              for label, amount in freight]
+    return transfer[0][1], sum(a for _, a in pallets + freight), '\n'.join(notes)
 
 def parse_sale(body: str, timestamp: int) -> dict | None:
     """Solo presupuestos completos. Condiciones de abono no son pago recibido."""

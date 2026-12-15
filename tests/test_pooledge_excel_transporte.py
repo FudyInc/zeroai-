@@ -1,7 +1,7 @@
 """Despacho por empresa de transporte (Diego, 2026-12-15).
 
-Para el Excel el despacho es solo pallets + traslado a la empresa de transporte; el
-flete lo cobra la empresa de transporte y queda como nota.
+Para el Excel el despacho es solo el traslado a la empresa de transporte ($35.000).
+Pallets y flete quedan como notas, fuera del total y de la comisión.
 """
 import unittest
 
@@ -45,12 +45,13 @@ STAMP = 1797362819
 
 
 class DespachoPorTransporteTest(unittest.TestCase):
-    def test_despacho_es_pallets_mas_traslado(self):
+    def test_despacho_es_solo_el_traslado(self):
         sale = parse_sale(BUDGET, STAMP)
-        self.assertEqual((sale['products'], sale['shipping'], sale['pieces']), (315200, 45000, 54))
+        self.assertEqual((sale['products'], sale['shipping'], sale['pieces']), (315200, 35000, 54))
 
-    def test_flete_queda_como_nota(self):
+    def test_pallets_y_flete_quedan_como_nota(self):
         notes = parse_sale(BUDGET, STAMP)['notes']
+        self.assertIn('Pallets (2 × $5.000): $10.000 (fuera del total del Excel)', notes)
         self.assertIn('Flete a Ciudad (2 pallets, aprox.): $240.000', notes)
         self.assertIn('fuera del total del Excel', notes)
 
@@ -61,6 +62,7 @@ class DespachoPorTransporteTest(unittest.TestCase):
         sale = parse_sale(budget, STAMP)
         self.assertEqual(sale['shipping'], 35000)
         self.assertNotIn('Flete', sale['notes'])
+        self.assertNotIn('Pallets', sale['notes'])
 
     def test_inconsistencias_quedan_para_revision(self):
         for old, new in (
