@@ -40,6 +40,32 @@ def place(text):
     return text
 
 
+
+def transport_shipping(text: str) -> tuple[int, int, str] | None:
+    """Despacho por empresa de transporte (Diego, 2026-12-15).
+
+    El presupuesto trae «Pallets …: $X», «Traslado a empresa de transporte: $Y» y
+    «Flete a <ciudad> …: $Z». Para el Excel, el despacho es solo pallets + traslado;
+    el flete lo cobra la empresa de transporte y queda como nota.
+    Devuelve (despacho, flete, nota) o None si el presupuesto no usa este formato.
+    """
+    def amounts(label):
+        return [(m[1].strip(), int(m[2].replace('.', ''))) for m in re.finditer(
+            r'^\s*(' + label + r')\s*:\s*\$\s*(\d+(?:\.\d{3})*)\s*$', text, re.M | re.I)]
+    transfer = amounts(r'Traslado a (?:la )?empresa de transporte')
+    if not transfer:
+        return None
+    pallets = amounts(r'Pallets?\b[^:\n]*')
+    freight = amounts(r'Flete\b[^:\n]*')
+    if len(transfer) != 1 or len(pallets) > 1 or len(freight) > 1:
+        raise ValueError('Despacho por transporte: montos repetidos o ambiguos')
+    if re.search(r'^\s*Despacho(?: a [^:\n]+)?\s*:\s*\$', text, re.M | re.I):
+        raise ValueError('Despacho por transporte: el presupuesto trae además una línea de despacho')
+    shipping = transfer[0][1] + (pallets[0][1] if pallets else 0)
+    note = (f'{freight[0][0]}: {clp(freight[0][1])} (lo cobra la empresa de transporte; '
+            'fuera del total del Excel)') if freight else ''
+    return shipping, (freight[0][1] if freight else 0), note
+
 def parse_sale(body: str, timestamp: int) -> dict | None:
     """Solo presupuestos completos. Condiciones de abono no son pago recibido."""
     text = re.sub(r'[*_~]', '', body)
@@ -67,11 +93,16 @@ def parse_sale(body: str, timestamp: int) -> dict | None:
         discount = int(line[1].replace('.', ''))
     products = gross_products - discount
     pickup = bool(re.search(r'^Retiro en fábrica:\s*sin costo\s*$', text, re.M | re.I))
-    shipping = 0 if pickup else money(r'Despacho(?: a [^:\n]+)?', 'Despacho')
+    transport = None if pickup else transport_shipping(text)
+    if transport:
+        shipping, freight, freight_note = transport
+    else:
+        shipping = 0 if pickup else money(r'Despacho(?: a [^:\n]+)?', 'Despacho')
+        freight, freight_note = 0, ''
     if pickup and re.search(r'^Despacho(?: a [^:\n]+)?\s*:\s*\$', text, re.M | re.I):
         raise ValueError('El presupuesto incluye retiro y despacho')
     total = money('Total', 'Total')
-    if products <= 0 or shipping < 0 or products + shipping != total:
+    if products <= 0 or shipping < 0 or products + shipping + freight != total:
         raise ValueError('total inconsistente')
     customer = re.search(r'^Cliente\s*\n([^\n]+)\n([^\n]+)', text, re.M | re.I)
     if not customer:
@@ -157,7 +188,7 @@ def parse_sale(body: str, timestamp: int) -> dict | None:
             'notes': '\n'.join(v for v in (
                 *labelled, delivery_text,
                 f'Abono solicitado: {clp(next(iter(requested)))}' if len(requested) == 1 else '',
-                f'Despacho a: {destination}' if destination else '') if v),
+                f'Despacho a: {destination}' if destination else '', freight_note) if v),
             'address': address_text, **({'pickup': True} if pickup else {})}
 
 
