@@ -32,6 +32,11 @@ class SaludClientes(unittest.TestCase):
         }, clear=True)
         entorno.start()
         self.addCleanup(entorno.stop)
+        # config lee DEFAULT_INBOUND_CLIENT_ID del .env al importarse; con el de
+        # producción (losetaschile) el cliente de prueba dejaba de tener puente propio.
+        defecto = mock.patch.object(config, "DEFAULT_INBOUND_CLIENT_ID", "zeroai")
+        defecto.start()
+        self.addCleanup(defecto.stop)
         self.memory = SessionMemory()
         self.registrar(self.cliente, self.telefono)
         self.nombre = client_data(self.memory, self.cliente).rules()["display_name"]

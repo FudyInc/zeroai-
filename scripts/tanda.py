@@ -245,8 +245,14 @@ def correr_tests(ws: str, tocados: Optional[List[str]] = None) -> Tuple[bool, st
     """
     d = ruta_workspace(ws)
     try:
+        # Entorno limpio, igual que el hook pre-push: con el .env de producción cargado,
+        # tests que dependen de config.* leído al importar daban rojo sin que la tarea
+        # hubiera tocado nada (15-12: dos tareas rechazadas por 4 errores ajenos).
+        limpio = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                  "HOME": os.environ.get("HOME", ""), "LANG": "C.UTF-8"}
         r = subprocess.run(["python3", "-m", "unittest", "discover", "-s", "tests", "-t", "."],
-                           cwd=str(d), capture_output=True, text=True, timeout=TIMEOUT_TESTS)
+                           cwd=str(d), capture_output=True, text=True, timeout=TIMEOUT_TESTS,
+                           env=limpio)
         salida = (r.stdout or "") + (r.stderr or "")
         if r.returncode != 0:
             return False, salida[-4000:]
