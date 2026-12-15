@@ -54,6 +54,9 @@ def _respuesta_opencode(salida: str) -> tuple[bool, str]:
     return bool(respuesta), respuesta or "opencode devolvió una salida vacía"
 
 
+CLAVES_API_CLAUDE = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+
+
 def correr_agente(paso: str, prompt: str, *, sistema: str | None = None,
                   cwd: str | Path, timeout: int,
                   modelo_claude: str | None = None) -> tuple[bool, str, str]:
@@ -67,6 +70,10 @@ def correr_agente(paso: str, prompt: str, *, sistema: str | None = None,
             cmd.extend(["--append-system-prompt", sistema])
         if paso == "ejecutor":
             cmd.extend(["--permission-mode", "acceptEdits"])
+        # Sin la llave de la API: el CLI usa la suscripción de Claude. Con la llave
+        # presente (load_env la carga del .env) cobraría a la API de pago, y sin saldo
+        # cada paso fallaba con "credit balance is too low".
+        entorno = {k: v for k, v in os.environ.items() if k not in CLAVES_API_CLAUDE}
     elif motor == "opencode":
         # Incluye enlaces rotos. Un error de lectura impide comprobar el aislamiento.
         try:

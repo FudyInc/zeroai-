@@ -51,6 +51,16 @@ class MotorDelDia(unittest.TestCase):
                          ["claude", "-p", "encargo", "--model", "sonnet",
                           "--append-system-prompt", "reglas"])
 
+    def test_claude_usa_la_suscripcion_sin_la_llave_de_la_api(self):
+        os.environ["ANTHROPIC_API_KEY"] = "sk-de-pago"
+        os.environ["ANTHROPIC_AUTH_TOKEN"] = "otro-token"
+        self.respuesta(0, '{"aprobado": true}')
+        self.correr("juez", modelo_claude="sonnet")
+        entorno = self.run.call_args.kwargs["env"]
+        self.assertNotIn("ANTHROPIC_API_KEY", entorno)
+        self.assertNotIn("ANTHROPIC_AUTH_TOKEN", entorno)
+        self.assertEqual(entorno["HOME"], "/home/test")
+
     def test_entorno_selecciona_claude_para_ejecutor(self):
         os.environ["ZERO_DIA_MOTOR_EJECUTOR"] = "claude"
         self.respuesta(0, "listo")
