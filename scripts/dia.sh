@@ -28,6 +28,16 @@ fi
 CUPO="${CUPO:-3}"          # cuántas tareas puede proponer el planificador
 MAX="${MAX:-2}"            # cuántas ejecuta la tanda (tope de gasto del día)
 
+# Una corrida completa por día. El timer también dispara al iniciar la sesión de systemd
+# (OnStartupSec): en WSL el administrador de usuario se cierra un minuto después del
+# arranque y mataba la corrida de las 08:00 con TERM; esto la reintenta sin duplicarla.
+SELLO="${ZERO_DIA_SELLO:-$HOME/.local/state/zero-dia/ultimo-ok}"
+HOY="$(date +%F)"
+if [[ "${1:-}" != "--forzar" && -f "$SELLO" && "$(cat "$SELLO")" == "$HOY" ]]; then
+  echo "día autónomo: ya corrió hoy ($HOY); nada que hacer (usa --forzar para repetir)"
+  exit 0
+fi
+
 echo "=== $(date '+%Y-%m-%d %H:%M') — día autónomo ==="
 
 echo; echo "--- 1/4 auditoría ---"
@@ -70,3 +80,5 @@ print(f\"  abiertas: {r['abiertas']}  |  \" + '  '.join(f'{k}: {v}' for k, v in 
 for t in tasks.listar(estado=tasks.ATASCADA):
     print(f\"  ATASCADA [{t['workspace']}] {t['titulo']}\")
 "
+
+mkdir -p "$(dirname "$SELLO")" && echo "$HOY" > "$SELLO"
