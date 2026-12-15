@@ -356,10 +356,10 @@ class BordesTest(unittest.TestCase):
         p = presupuesto("0 taladros percutor 650 W y 2 serruchos, retiro")
         self.assertEqual([(l["name"], l["qty"]) for l in p["lineas"]], [("Serrucho 20 pulgadas", 2)])
 
-    def test_cantidad_negativa_no_se_cotiza(self):
-        # extract_request ignora el signo y leería «-2» como 2: el pedido entero se descarta.
-        self.assertIsNone(presupuesto("-2 taladros percutor 650 W, retiro"))
-        self.assertIsNone(presupuesto("2 taladros percutor 650 W y -1 serrucho, retiro"))
+    def test_lista_con_guiones_se_cotiza(self):
+        # En WhatsApp «- 2 taladros» es una viñeta, no una cantidad negativa: se cotiza.
+        p = presupuesto("hola, necesito:\n- 2 taladros percutor 650 W\nretiro")
+        self.assertEqual([(l["name"], l["qty"]) for l in p["lineas"]], [("Taladro percutor 650 W", 2)])
 
     def test_signo_de_descuento_no_es_cantidad_negativa(self):
         p = presupuesto("2 taladros percutor 650 W, descuento -10%, retiro")

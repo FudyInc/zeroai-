@@ -263,8 +263,6 @@ def _entrega(textos: List[str], tabla: Dict[str, Any]) -> Dict[str, Any]:
 
 
 _HAY_CANTIDAD_RE = re.compile(r"\d|\b(?:" + "|".join(_QTY_WORDS) + r")\b")
-# «-2 taladros»: cantidad negativa. `extract_request` ignora el signo y lo leería como 2.
-_CANTIDAD_NEGATIVA_RE = re.compile(r"(?:^|\s)-\s*\d+(?:[.,]\d+)?\s*(?:x\s*)?[a-z]")
 
 
 def extraer(data: Any, message: str) -> Dict[str, Any]:
@@ -276,8 +274,6 @@ def extraer(data: Any, message: str) -> Dict[str, Any]:
     # Barato primero: sin número, cantidad en palabras ni intención de precio no hay pedido
     # («hola» no recorre el catálogo).
     if not msg.strip() or not (_HAY_CANTIDAD_RE.search(msg) or _PRICE_INTENT_RE.search(msg)):
-        return vacio
-    if _CANTIDAD_NEGATIVA_RE.search(msg):     # un pedido con cantidad negativa no se cotiza
         return vacio
     pricing = _catalogo_valido(data.price())
     if not pricing.get("items"):
