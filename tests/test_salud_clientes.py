@@ -111,6 +111,39 @@ class SaludClientes(unittest.TestCase):
         self.accion("review_group_notice_failed", error=self.telefono)
         self.assertEqual(self.aviso(), primero)
 
+    def test_cliente_sin_perfil_ni_puente_ni_numero_no_se_revisa(self):
+        # Registrado, pero sin perfil de agente, sin puerto y sin credenciales: no es un agente
+        # de WhatsApp, así que sus fallos no entran en la salud.
+        self.memory.register_client("fantasma", "GROWTH")
+        self.accion("pipeline_error", cliente="fantasma", stage="qualify")
+        self.assertEqual(self.revisar(), [])
+
+    def test_cliente_con_puerto_pero_sin_perfil_se_revisa_igual(self):
+        # El puerto explícito basta para vigilarlo: sin perfil, el modo es el automático.
+        self.memory.register_client("otro", "GROWTH")
+        self.accion("pipeline_error", cliente="otro")
+        [aviso] = self.revisar()
+        self.assertIn(client_data(self.memory, "otro").rules()["display_name"], aviso)
+        self.assertIn("umbral de fallos", aviso)
+        self.assertFalse(aviso.startswith(salud_clientes.NO_URGENTE))
+
+    def test_telemetria_vacia_solo_consulta_el_puente(self):
+        self.assertEqual(self.memory.actions, [])
+        self.assertEqual(self.revisar(), [])
+        self.puente.assert_called_once_with("/status", client_id=self.cliente)
+
+    def test_sin_puertos_configurados_no_consulta_puentes(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("WHATSAPP_WEB_CLIENT_PORTS")
+            self.assertEqual(self.revisar(), [])
+        self.puente.assert_not_called()
+
+    def test_puertos_mal_configurados_avisan_y_no_consultan_puentes(self):
+        with mock.patch.dict(os.environ, {"WHATSAPP_WEB_CLIENT_PORTS": "{no es json"}):
+            self.assertEqual(self.revisar(),
+                             ["no se pudo leer la configuración de puentes WhatsApp Web por cliente"])
+        self.puente.assert_not_called()
+
     def evento(self, clave, estado, cliente):
         payload = json.dumps({"id": clave, "client": cliente, "text": self.consulta})
         with closing(_connect_events()) as db, db:
