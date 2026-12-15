@@ -16,6 +16,8 @@ class MotorDelDia(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, {"HOME": "/home/test", "PATH": "/bin"},
                                      clear=True))
         self.run = self.enterContext(patch.object(subprocess, "run"))
+        # Sin respaldo salvo en los tests que lo prueban: el resto mide un solo motor.
+        self.enterContext(patch.object(config, "DIA_RESPALDO_CLAUDE", frozenset()))
         self.respuesta(0, '{"type":"text","part":{"text":"listo"}}')
 
     def respuesta(self, codigo, salida, stderr=""):
@@ -50,6 +52,39 @@ class MotorDelDia(unittest.TestCase):
         self.assertEqual(self.run.call_args.args[0],
                          ["claude", "-p", "encargo", "--model", "sonnet",
                           "--append-system-prompt", "reglas"])
+
+    def test_claude_usa_la_suscripcion_sin_la_llave_de_la_api(self):
+        os.environ["ANTHROPIC_API_KEY"] = "sk-de-pago"
+        os.environ["ANTHROPIC_AUTH_TOKEN"] = "otro-token"
+        self.respuesta(0, '{"aprobado": true}')
+        self.correr("juez", modelo_claude="sonnet")
+        entorno = self.run.call_args.kwargs["env"]
+        self.assertNotIn("ANTHROPIC_API_KEY", entorno)
+        self.assertNotIn("ANTHROPIC_AUTH_TOKEN", entorno)
+        self.assertEqual(entorno["HOME"], "/home/test")
+
+    def test_sin_cupo_de_opencode_repite_con_claude(self):
+        cuota = subprocess.CompletedProcess([], 1, "", "Rate limit exceeded: free-models-per-day")
+        claude = subprocess.CompletedProcess([], 0, "hecho con claude", "")
+        self.run.side_effect = [cuota, claude]
+        with patch.object(config, "DIA_RESPALDO_CLAUDE", frozenset({"ejecutor"})):
+            self.assertEqual(self.correr(modelo_claude="sonnet"), (True, "hecho con claude", "claude"))
+        self.assertEqual(self.run.call_count, 2)
+        self.assertEqual(self.run.call_args.args[0][:2], ["claude", "-p"])
+
+    def test_otro_fallo_de_opencode_no_usa_respaldo(self):
+        self.respuesta(1, "", "error de sintaxis en el encargo")
+        with patch.object(config, "DIA_RESPALDO_CLAUDE", frozenset({"ejecutor"})):
+            ok, _, motor = self.correr()
+        self.assertFalse(ok)
+        self.assertEqual((motor, self.run.call_count), ("opencode", 1))
+
+    def test_paso_sin_respaldo_no_cambia_de_motor(self):
+        self.respuesta(1, "", "HTTP 429")
+        with patch.object(config, "DIA_RESPALDO_CLAUDE", frozenset({"ejecutor"})):
+            ok, _, motor = self.correr("planificador")
+        self.assertFalse(ok)
+        self.assertEqual((motor, self.run.call_count), ("opencode", 1))
 
     def test_entorno_selecciona_claude_para_ejecutor(self):
         os.environ["ZERO_DIA_MOTOR_EJECUTOR"] = "claude"

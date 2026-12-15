@@ -17,6 +17,9 @@ ZERO_MODEL = FABLE
 # El juez sigue en Claude porque es la puerta que aprueba los commits.
 DIA_MOTOR = {"planificador": "opencode", "ejecutor": "opencode", "juez": "claude"}
 DIA_MODELO_OPENCODE = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+# Pasos que, si OpenCode se queda sin cupo gratis del día, se repiten con Claude por
+# suscripción (sin costo extra; gasta cupo del plan). Decisión de Diego, 2026-12-15.
+DIA_RESPALDO_CLAUDE = frozenset({"planificador", "ejecutor"})
 
 # --- Vendors -------------------------------------------------------------------
 # Vendedor asignado a un cliente cuando no se elige uno explícitamente. Debe
