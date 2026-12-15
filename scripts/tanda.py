@@ -263,7 +263,7 @@ def correr_tests(ws: str, tocados: Optional[List[str]] = None) -> Tuple[bool, st
         return True, salida[-4000:]
 
     ok_build, salida_build = correr_build(d)
-    return ok_build, (salida[-2000:] + "\n\n--- vite build ---\n" + salida_build)
+    return ok_build, (salida[-2000:] + "\n\n--- frontend ---\n" + salida_build)
 
 
 def correr_build(d: Path) -> Tuple[bool, str]:
@@ -277,14 +277,22 @@ def correr_build(d: Path) -> Tuple[bool, str]:
     if not (d / "frontend" / "node_modules").is_dir():
         return False, ("no hay frontend/node_modules en el workspace: el build no corrió. "
                        "Instala las dependencias ahí una vez (npm install) y reintenta.")
-    try:
-        r = subprocess.run(["npm", "run", "build"], cwd=str(d / "frontend"),
-                           capture_output=True, text=True, timeout=TIMEOUT_BUILD)
-        return r.returncode == 0, ((r.stdout or "") + (r.stderr or ""))[-3000:]
-    except subprocess.TimeoutExpired:
-        return False, f"el build pasó de {TIMEOUT_BUILD}s"
-    except FileNotFoundError:
-        return False, "npm no está disponible: el build del dashboard no se pudo verificar"
+    # Build y tests del frontend (node --test): el juez pide ver los dos, y una tarea de
+    # dashboard sin la salida de `npm test` se rechazaba por "criterio no evidenciado".
+    salidas = []
+    for script in ("build", "test"):
+        try:
+            r = subprocess.run(["npm", "run", script], cwd=str(d / "frontend"),
+                               capture_output=True, text=True, timeout=TIMEOUT_BUILD)
+        except subprocess.TimeoutExpired:
+            return False, f"npm run {script} pasó de {TIMEOUT_BUILD}s"
+        except FileNotFoundError:
+            return False, "npm no está disponible: el dashboard no se pudo verificar"
+        salidas.append(f"--- npm run {script} (código {r.returncode}) ---\n"
+                       + ((r.stdout or "") + (r.stderr or ""))[-2500:])
+        if r.returncode != 0:
+            return False, "\n".join(salidas)
+    return True, "\n".join(salidas)
 
 
 # --- Puerta 4: el juez ---------------------------------------------------------------
