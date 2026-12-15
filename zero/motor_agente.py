@@ -57,11 +57,34 @@ def _respuesta_opencode(salida: str) -> tuple[bool, str]:
 CLAVES_API_CLAUDE = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 
+_SENALES_CUOTA = ("429", "rate limit", "free-models-per-day", "quota")
+
+
+def _es_cuota(motivo: str) -> bool:
+    texto = (motivo or "").lower()
+    return any(senal in texto for senal in _SENALES_CUOTA)
+
+
 def correr_agente(paso: str, prompt: str, *, sistema: str | None = None,
                   cwd: str | Path, timeout: int,
                   modelo_claude: str | None = None) -> tuple[bool, str, str]:
-    """Devuelve (éxito, respuesta o motivo de fallo, motor seleccionado)."""
+    """Devuelve (éxito, respuesta o motivo de fallo, motor que respondió).
+
+    Si OpenCode se queda sin cupo (el free tier de OpenRouter se agota con una corrida)
+    y el paso está en DIA_RESPALDO_CLAUDE, ese paso se repite con Claude por suscripción."""
     motor = motor_para(paso)
+    ok, salida, usado = _correr_con(motor, paso, prompt, sistema=sistema, cwd=cwd,
+                                    timeout=timeout, modelo_claude=modelo_claude)
+    if (not ok and motor == "opencode" and paso in config.DIA_RESPALDO_CLAUDE
+            and _es_cuota(salida)):
+        return _correr_con("claude", paso, prompt, sistema=sistema, cwd=cwd,
+                           timeout=timeout, modelo_claude=modelo_claude)
+    return ok, salida, usado
+
+
+def _correr_con(motor: str, paso: str, prompt: str, *, sistema: str | None,
+                cwd: str | Path, timeout: int,
+                modelo_claude: str | None) -> tuple[bool, str, str]:
     entrada = None
     entorno = None
     if motor == "claude":
