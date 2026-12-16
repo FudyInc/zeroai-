@@ -320,7 +320,7 @@ class RutasDelDashboard(unittest.TestCase):
                    WHATSAPP_WEB_EVENT_DB=os.path.join(tmp, "events.sqlite3"))
         memory = SessionMemory(env["STATE_PATH"])
         memory.register_client("losetaschile", "STARTER")
-        for q in ("¿Hacen boleta o factura?", "los de la orilla", "ok"):
+        for q in ("¿Hacen boleta o factura?", "los de la orilla", "mándame lo del otro día"):
             memory.add_knowledge_gap("losetaschile", q, "El agente no entendió la consulta")
         memory.save()
         cls.state_path = env["STATE_PATH"]
@@ -354,7 +354,7 @@ class RutasDelDashboard(unittest.TestCase):
         self._call("/api/whatsapp/attention/alias?client=losetaschile",
                    {"clave": claves["los de la orilla"], "opcion": "Bordes de piscina"})
         self._call("/api/whatsapp/attention/dismiss?client=losetaschile",
-                   {"clave": claves["ok"]})
+                   {"clave": claves["mándame lo del otro día"]})
         self.assertEqual(self._call("/api/whatsapp/attention?client=losetaschile")["open"], 0)
         todas = self._call("/api/whatsapp/attention?client=losetaschile&include_resolved=true")
         estados = sorted(i["estado"] for i in todas["items"])
