@@ -427,6 +427,17 @@ LINEAR_PII_PATTERNS = (
 # los más recientes hasta este tope; el contador n_clientes nunca baja.
 GAP_MAX_CLIENTES_RECORDADOS = 500
 
+# Lo que NO es una pregunta sin respuesta: saludos y cortesías sueltas, y fragmentos
+# sin ninguna palabra («7», «6x3»). El 15-12 eran la mayoría de los 75 huecos de
+# losetaschile. Solo aplica a tipo «pregunta»: un pedido corto sigue registrándose.
+GAP_PALABRAS_DE_CORTESIA = frozenset({
+    "hola", "ola", "buena", "bueno", "buen", "dia", "tarde", "noche", "gracia", "mucha",
+    "muchisima", "ok", "oki", "okey", "vale", "listo", "perfecto", "si", "no", "saludo",
+    "chao", "adio", "que", "tal", "como", "esta", "estan", "hey", "holi", "wena", "weno",
+    "genial", "excelente", "de", "nada", "igualmente", "porfa", "por", "favor", "ya",
+})
+GAP_MIN_LETRAS_PALABRA = 3
+
 # Tarifa provisional confirmada por Diego el 2026-10-08. La distancia debe ser
 # por ruta y estar verificada antes de incluir un importe de flete.
 LOSETASCHILE_FLETE_ORIGIN = "Los Granados 029, La Pintana"

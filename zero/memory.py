@@ -13,7 +13,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .config import (DEFAULT_VENDOR_ID, GAP_MAX_CLIENTES_RECORDADOS, MAX_KNOWLEDGE_VERSIONS, MAX_TEST_CASES_PER_CLIENT,
+from .config import (DEFAULT_VENDOR_ID, GAP_MAX_CLIENTES_RECORDADOS, GAP_MIN_LETRAS_PALABRA,
+                     GAP_PALABRAS_DE_CORTESIA, MAX_KNOWLEDGE_VERSIONS, MAX_TEST_CASES_PER_CLIENT,
                      followup_step)
 from .persistence import load_json, save_json
 from .vendors import seed_vendors
@@ -38,6 +39,13 @@ def _gap_key(question: str) -> str:
     palabras = [w[:-1] if len(w) > 3 and w.endswith("s") else w
                 for w in re.findall(r"[a-z0-9]+", plano)]
     return " ".join(palabras)[:200]
+
+
+def _gap_es_ruido(clave: str) -> bool:
+    """Una «pregunta» que no pregunta nada: solo cortesías, o sin ninguna palabra."""
+    palabras = clave.split()
+    con_letras = [w for w in palabras if sum(c.isalpha() for c in w) >= GAP_MIN_LETRAS_PALABRA]
+    return not con_letras or all(w in GAP_PALABRAS_DE_CORTESIA for w in palabras)
 
 
 def _gap_client_id(who: Any) -> str:
@@ -372,6 +380,8 @@ class SessionMemory:
             return None
         clave = _gap_key(texto)
         if not clave:                       # un adjunto suelto no es pregunta
+            return None
+        if tipo != "pedido" and _gap_es_ruido(clave):   # «Hola», «7», «6x3»
             return None
         huecos = self.clients.setdefault(client_id, {}).setdefault("knowledge_gaps", {})
         item = huecos.get(clave)
