@@ -1,7 +1,9 @@
 """revisar-salud.py avisa por correo/WhatsApp solo lo urgente, y no repite el mismo aviso."""
 import importlib.util
 import os
+import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -149,7 +151,126 @@ class PruebaDiariaDelAgente(unittest.TestCase):
              mock.patch.object(s, "_nube_responde", return_value=True), \
              mock.patch.object(s, "_corrio_en_mock", return_value=[]), \
              mock.patch.object(s, "_anthropic_principal", return_value=False), \
+             mock.patch.object(s, "_dia_autonomo", return_value=[]), \
              mock.patch.object(s, "_prueba_diaria", return_value=["CENTINELA"]):
+            self.assertIn("CENTINELA", s.revisar())
+
+
+class _Reloj:
+    """`datetime` con la hora congelada, con lo justo que usa `_dia_autonomo`."""
+
+    strptime = staticmethod(datetime.strptime)
+
+    def __init__(self, ahora):
+        self._ahora = ahora
+
+    def now(self):
+        return self._ahora
+
+
+class DiaAutonomo(unittest.TestCase):
+    """El día autónomo se vigila por su RESULTADO (el sello que escribe al terminar).
+
+    El 2026-12-17 arrancó 09:24:29 y murió a los 31 s con TERM —el administrador de
+    usuario de WSL se cierra tras el arranque— durante la auditoría, antes del único
+    monitoreo que tenía (`tanda.py --avisar`, paso 3 de 4): un día perdido en silencio.
+    """
+
+    AHORA = datetime(2026, 12, 17, 12, 0)
+    EPOCH = 1_800_000_000.0
+
+    def setUp(self):
+        self.salud = _cargar()
+        temporal = tempfile.TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.sello = Path(temporal.name) / "ultimo-ok"
+        entorno = mock.patch.dict(os.environ, {"ZERO_DIA_SELLO": str(self.sello)})
+        entorno.start()
+        self.addCleanup(entorno.stop)
+
+    def _correr(self, contenido, *, ahora=None, estado="inactive", arranque=None, start_rc=0):
+        if contenido is not None:
+            self.sello.write_text(contenido, encoding="utf-8")
+        llamadas = []
+
+        def run(cmd, **kw):
+            llamadas.append(cmd)
+            if "show" in cmd:
+                ts = "" if arranque is None else f"@{arranque:.0f}"
+                return mock.Mock(returncode=0, stdout=f"ActiveState={estado}\nInactiveExitTimestamp={ts}\n")
+            return mock.Mock(returncode=start_rc, stdout="", stderr="Unit not found")
+
+        with mock.patch.object(self.salud.subprocess, "run", side_effect=run), \
+             mock.patch.object(self.salud, "datetime", _Reloj(ahora or self.AHORA)), \
+             mock.patch.object(self.salud.time, "time", return_value=self.EPOCH):
+            fallas = self.salud._dia_autonomo()
+        self.starts = [c for c in llamadas if "start" in c]
+        return fallas
+
+    def _urgentes(self, fallas):
+        return [f for f in fallas if not f.startswith(self.salud.NO_URGENTE)]
+
+    def test_corrio_hoy_no_hace_nada(self):
+        self.assertEqual(self._correr("2026-12-17\n"), [])
+        self.assertEqual(self.starts, [])
+
+    def test_no_corrio_hoy_se_relanza_sin_avisar_si_es_un_atraso(self):
+        fallas = self._correr("2026-12-16\n")
+        self.assertEqual(self.starts, [["systemctl", "--user", "start", "--no-block", "zero-dia.service"]])
+        self.assertEqual(self._urgentes(fallas), [])
+        self.assertIn("relanzado ahora", fallas[0])
+
+    def test_dos_dias_sin_corrida_es_urgente_con_texto_estable(self):
+        f1 = self._correr("2026-12-15\n")
+        f2 = self._correr("2026-12-15\n", arranque=self.EPOCH - 600)   # ya relanzado
+        self.assertEqual(self._urgentes(f1), ["día autónomo sin corrida completa desde 2026-12-15"])
+        self.assertEqual(self._urgentes(f1), self._urgentes(f2))       # mismo antirrebote
+
+    def test_sin_sello_es_urgente_y_relanza(self):
+        fallas = self._correr(None)
+        self.assertIn("nunca terminó una corrida", self._urgentes(fallas)[0])
+        self.assertEqual(len(self.starts), 1)
+
+    def test_de_madrugada_no_le_quita_el_turno_al_timer(self):
+        fallas = self._correr("2026-12-16\n", ahora=datetime(2026, 12, 17, 7, 30))
+        self.assertEqual(self.starts, [])
+        self.assertEqual(self._urgentes(fallas), [])
+        self.assertIn("el timer tiene su turno", fallas[0])
+
+    def test_no_relanza_si_hay_uno_corriendo_o_se_relanzo_hace_poco(self):
+        self._correr("2026-12-16\n", estado="activating")
+        self.assertEqual(self.starts, [])
+        self._correr("2026-12-16\n", arranque=self.EPOCH - 600)
+        self.assertEqual(self.starts, [])
+        self._correr("2026-12-16\n", arranque=self.EPOCH - 4 * 3600)
+        self.assertEqual(len(self.starts), 1)
+
+    def test_sello_ilegible_o_relanzar_falla_son_fallas_urgentes(self):
+        fallas = self._correr("el martes pasado\n")
+        self.assertIn("no tiene una fecha legible", self._urgentes(fallas)[0])
+        self.assertEqual(self.starts, [])
+        fallas = self._correr("2026-12-16\n", start_rc=5)
+        self.assertIn("no se pudo relanzar", self._urgentes(fallas)[0])
+
+    def test_el_sello_es_el_mismo_que_escribe_dia_sh(self):
+        # Si dia.sh cambia de archivo y esto no, la salud miraría un sello que nadie
+        # escribe y relanzaría el día en cada revisión. El contrato queda atado acá.
+        fuente = (_RUTA.parent / "dia.sh").read_text()
+        self.assertIn("ZERO_DIA_SELLO", fuente)
+        self.assertIn(".local/state/zero-dia/ultimo-ok", fuente)
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(self.salud._sello_dia(),
+                             os.path.expanduser("~/.local/state/zero-dia/ultimo-ok"))
+
+    def test_revisar_lo_incluye_incluso_con_claude_de_motor(self):
+        s = self.salud
+        with mock.patch.object(s, "_estado_retenido", return_value=[]), \
+             mock.patch.object(s, "_servicio", return_value=True), \
+             mock.patch.object(s, "_http", return_value=True), \
+             mock.patch.object(s, "_corrio_en_mock", return_value=[]), \
+             mock.patch.object(s, "_anthropic_principal", return_value=True), \
+             mock.patch.object(s, "_dia_autonomo", return_value=["CENTINELA"]), \
+             mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "WHATSAPP_PROVIDER": "meta"}):
             self.assertIn("CENTINELA", s.revisar())
 
 
@@ -172,6 +293,7 @@ class SaludConNubePrincipal(unittest.TestCase):
              mock.patch.object(s, "_nube_responde", return_value=nube_ok), \
              mock.patch.object(s, "_corrio_en_mock", return_value=[]), \
              mock.patch.object(s, "_prueba_diaria", return_value=[]), \
+             mock.patch.object(s, "_dia_autonomo", return_value=[]), \
              mock.patch.dict(os.environ, {"WHATSAPP_PROVIDER": "meta"}, clear=False):
             fallas = s.revisar()
         return fallas, servicios, ollama
@@ -328,6 +450,7 @@ class MotorClaude(unittest.TestCase):
                 mock.patch.object(salud, "_ollama_responde", return_value=False) as ollama, \
                 mock.patch.object(salud, "_corrio_en_mock", return_value=[]), \
                 mock.patch.object(salud, "_prueba_diaria", return_value=[]), \
+                mock.patch.object(salud, "_dia_autonomo", return_value=[]), \
                 mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "WHATSAPP_PROVIDER": "meta"}):
             fallas = salud.revisar()
         self.assertNotIn("ollama", vistos)
@@ -342,6 +465,7 @@ class MotorClaude(unittest.TestCase):
                 mock.patch.object(salud, "_http", return_value=True), \
                 mock.patch.object(salud, "_corrio_en_mock", return_value=[]), \
                 mock.patch.object(salud, "_prueba_diaria", return_value=["x"]) as diaria, \
+                mock.patch.object(salud, "_dia_autonomo", return_value=[]), \
                 mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "WHATSAPP_PROVIDER": "meta"}):
             salud.revisar()
         diaria.assert_not_called()
