@@ -229,9 +229,9 @@ def _ultima_prueba_completa():
     return None
 
 
-def _estado_golden():
-    """(ActiveState, epoch del último arranque o None) de la unidad."""
-    r = subprocess.run(["systemctl", "--user", "show", GOLDEN_UNIT, "--timestamp=unix",
+def _estado_unidad(unidad: str):
+    """(ActiveState, epoch del último arranque o None) de una unidad de usuario."""
+    r = subprocess.run(["systemctl", "--user", "show", unidad, "--timestamp=unix",
                         "-p", "ActiveState", "-p", "InactiveExitTimestamp"],
                        capture_output=True, text=True, timeout=30)
     if r.returncode != 0:
@@ -262,7 +262,7 @@ def _prueba_diaria() -> list:
     fallas = [] if horas is not None and horas <= GOLDEN_URGENTE_HORAS else \
         [f"prueba diaria del agente {desde}"]
     try:
-        estado, arranque = _estado_golden()
+        estado, arranque = _estado_unidad(GOLDEN_UNIT)
     except Exception as e:                       # noqa: BLE001
         return fallas + [f"prueba diaria del agente: no se pudo consultar su unidad: {e}"]
     if estado in ("active", "activating", "deactivating"):
@@ -278,6 +278,88 @@ def _prueba_diaria() -> list:
         accion = "relanzada ahora"
     horas_txt = "nunca" if horas is None else f"hace {horas:.0f} h"
     return fallas + [NO_URGENTE + f"prueba diaria del agente {desde} ({horas_txt}); {accion}"]
+
+
+# --- día autónomo (zero-dia) --------------------------------------------------
+# El mismo problema que la prueba diaria, y por eso la misma solución. El 2026-12-17 el
+# día arrancó 09:24:29 y murió 31 s después con `status=15/TERM` —el administrador de
+# usuario de WSL se cierra poco después del arranque— en plena auditoría, o sea ANTES de
+# llegar al paso 3, que es donde vive el único monitoreo del día (`tanda.py --avisar`).
+# Resultado: un día entero sin auditar, planificar ni ejecutar, y nadie se enteró.
+#
+# Por qué no un `OnFailure=` en la unidad: ese cierre del administrador de usuario se
+# lleva puesto también al handler. Lo único que sobrevive es mirar el RESULTADO desde
+# fuera y más tarde, que es justo lo que hace esta revisión (cada 30 min, la primera 5
+# min después del arranque, ya pasada la ventana en que WSL mata lo que haya).
+#
+# El resultado es el sello que `dia.sh` escribe en su ÚLTIMA línea: si está la fecha de
+# hoy, el día corrió entero. Que la tanda haya aprobado o no es otra pregunta.
+DIA_UNIT = "zero-dia.service"
+DIA_HORA_LIMITE = 10           # antes de esta hora no se relanza: el timer de las 08:00
+                               # (+ RandomizedDelaySec) todavía tiene su turno
+DIA_URGENTE_DIAS = 2           # un día perdido es un atraso; dos ya es una falla
+DIA_REINTENTO_MIN = 180        # una tanda completa puede tardar 2 h: no relanzar encima
+
+
+def _sello_dia() -> str:
+    """Ruta del sello de `dia.sh`, con su mismo default y su misma variable de entorno.
+    Si se separan, la salud mira un archivo y el día escribe otro, y nadie lo nota."""
+    return (os.environ.get("ZERO_DIA_SELLO")
+            or os.path.join(os.path.expanduser("~"), ".local", "state", "zero-dia", "ultimo-ok"))
+
+
+def _dia_autonomo() -> list:
+    """Si el día autónomo no terminó hoy, lo relanza; a los DIA_URGENTE_DIAS, avisa.
+
+    Relanzar es seguro y no duplica trabajo: `dia.sh` comprueba el sello al arrancar y
+    sale sin hacer nada si ya corrió hoy."""
+    ruta = _sello_dia()
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            sello = fh.read().strip()
+    except FileNotFoundError:
+        sello = ""
+    except OSError as e:
+        # Un detector que se cae en silencio diría "todo bien": que su falla sea falla.
+        return [f"no se pudo leer el sello del día autónomo ({ruta}): {e}"]
+    if sello:
+        try:
+            fecha = datetime.strptime(sello[:10], "%Y-%m-%d").date()
+        except ValueError:
+            return [f"el sello del día autónomo no tiene una fecha legible: {sello[:40]!r}"]
+    else:
+        fecha = None
+
+    ahora_dt = datetime.now()          # hora local: `dia.sh` sella con `date +%F`
+    dias = None if fecha is None else (ahora_dt.date() - fecha).days
+    if dias is not None and dias <= 0:
+        return []
+    desde = ("nunca terminó una corrida" if fecha is None else
+             f"sin corrida completa desde {fecha.isoformat()}")
+    # Texto ESTABLE en lo urgente (la fecha no cambia dentro del día): main() agrupa los
+    # avisos por su texto y uno que cambia en cada revisión saltaría el antirrebote.
+    fallas = [] if dias is not None and dias < DIA_URGENTE_DIAS else [f"día autónomo {desde}"]
+
+    if ahora_dt.hour < DIA_HORA_LIMITE:
+        accion = f"sin relanzar antes de las {DIA_HORA_LIMITE}:00; el timer tiene su turno"
+    else:
+        try:
+            estado, arranque = _estado_unidad(DIA_UNIT)
+        except Exception as e:                   # noqa: BLE001
+            return fallas + [f"día autónomo: no se pudo consultar su unidad: {e}"]
+        if estado in ("active", "activating", "deactivating"):
+            accion = "hay uno corriendo ahora"
+        elif arranque is not None and time.time() - arranque < DIA_REINTENTO_MIN * 60:
+            accion = f"se relanzó hace menos de {DIA_REINTENTO_MIN} min y no terminó"
+        else:
+            r = subprocess.run(["systemctl", "--user", "start", "--no-block", DIA_UNIT],
+                               capture_output=True, text=True, timeout=30)
+            if r.returncode != 0:
+                return fallas + ["día autónomo: no se pudo relanzar: "
+                                 + (r.stderr or "").strip()[:200]]
+            accion = "relanzado ahora"
+    dias_txt = "nunca" if dias is None else f"hace {dias} día(s)"
+    return fallas + [NO_URGENTE + f"día autónomo {desde} ({dias_txt}); {accion}"]
 
 
 def _estado_retenido() -> list:
@@ -388,6 +470,8 @@ def revisar() -> list:
     if memory is not None:
         fallas.extend(_saldo_claude(memory))
         fallas.extend(revisar_clientes(memory))
+    # Siempre, sea cual sea el motor: el día autónomo no depende del modelo local.
+    fallas.extend(_dia_autonomo())
     if not claude:
         # probar-agente.py prueba el modelo local; con Claude como motor no aplica y,
         # con Ollama apagado, nunca completa: avisaría todos los días por nada.
