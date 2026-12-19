@@ -1918,6 +1918,8 @@ class Zero:
                               "productos, cantidades y la dirección completa de entrega. "
                               "¿Me comparte esos datos?"), "intent": "pricing"}
         quote_mode = profile.get("quote_mode") or QUOTE_MODE_DEFAULT
+        if quote_mode == "precios" and client_data(self.memory, client_id).rules()["quote_review_required"]:
+            quote_mode = "manual"      # PoolEdge: cotización completa con revisión, sin precio suelto
         # Presupuestos genéricos (zero/presupuestos.py): con `presupuestos_activos` el código
         # arma el presupuesto desde el catálogo y va al grupo del dueño (handle_inbound); al
         # cliente, solo el acuse. Nunca un presupuesto sin revisión, ni el modelo con montos.
@@ -1929,7 +1931,8 @@ class Zero:
             if budget:
                 return {"reply": PRESUPUESTO_ACUSE_CLIENTE, "intent": "pricing",
                         "presupuesto": budget}
-            quote_mode = "manual"
+            if quote_mode == "automatic":
+                quote_mode = "manual"
         quote = (compute_quote(pricing, extract_request(message, pricing))
                  if pricing["items"] and quote_mode == "automatic"
                  and not client_data(self.memory, client_id).rules()["quote_review_required"] else None)
@@ -1968,6 +1971,17 @@ class Zero:
             instructions += (" Debajo de tu respuesta se adjuntará un presupuesto ya "
                              "calculado con los ítems que pidió: preséntalo en una frase "
                              "y NO repitas ni inventes montos.")
+        elif quote_mode == "precios":
+            con_iva = client_data(self.memory, client_id).regla("precios_con_iva") is not False
+            instructions += (" Puedes decir el precio unitario de cualquier producto del catálogo de "
+                             "la ficha, tal como figura" +
+                             (" (precio final, IVA incluido)." if con_iva else
+                              " (precio neto: se le suma IVA).") +
+                             " Nunca inventes un precio: si el producto no está en el catálogo, no "
+                             "des ningún monto y ofrece consultarlo con una persona. No calcules "
+                             "totales, subtotales ni presupuestos de varias unidades; si piden "
+                             "varias unidades o un presupuesto, pide los datos imprescindibles y "
+                             "ofrece cotizar con una persona.")
         elif quote_mode == "manual":
             instructions += (" Los presupuestos de este negocio requieren revisión humana. "
                              "No entregues montos ni totales. Solo si el contacto pregunta por "

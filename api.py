@@ -3010,7 +3010,7 @@ class AgentProfileBody(BaseModel):
     tone: str = ""
     instructions: str = ""
     whatsapp_number: str = ""
-    quote_mode: Literal["manual", "automatic"] = QUOTE_MODE_DEFAULT
+    quote_mode: Literal["precios", "manual", "automatic"] = QUOTE_MODE_DEFAULT
     response_mode: Literal["manual", "automatic"] = "manual"
 
 

@@ -406,10 +406,17 @@ LOSETASCHILE_DISCOUNT_MAX_PCT = 30
 # PoolEdge (id `losetaschile`; "pooledge" nunca fue un cliente real) requiere dirección completa y despacho revisado por una persona antes
 # de emitir un total final (ficha confirmada el 2026-09-29). El cotizador genérico
 # solo suma productos e IVA; no debe enviar ese subtotal como presupuesto final.
-# Decisión de Diego (08-12): un cliente sin perfil guardado cotiza en MANUAL (antes el motor
-# asumía "automatic" mientras el dashboard mostraba "manual"). El modo de RESPUESTA no cambia:
-# el número de ZeroAI no tiene perfil guardado y dejaría de contestar.
-QUOTE_MODE_DEFAULT = "manual"
+# Modos de cotización: "precios" (dice el precio unitario del catálogo; no calcula totales ni
+# presupuestos: esos siguen el flujo del cliente o van a una persona), "manual" (no entrega
+# montos) y "automatic" (cantidad × precio + impuesto).
+# Historia: el 08-12 Diego fijó "manual" para un cliente sin perfil guardado (antes el motor
+# asumía "automatic" mientras el dashboard mostraba "manual"). El 2026-12-19 lo cambió:
+# «el agente puede decir el precio de los productos de los catálogos»; por eso el default
+# pasa a "precios". Un perfil con `quote_mode` guardado no cambia. Las empresas de
+# QUOTE_REVIEW_REQUIRED_CLIENT_IDS (PoolEdge) siguen sin precio suelto: entregan la
+# cotización completa con revisión. El modo de RESPUESTA no cambia: el número de ZeroAI no
+# tiene perfil guardado y dejaría de contestar.
+QUOTE_MODE_DEFAULT = "precios"
 QUOTE_REVIEW_REQUIRED_CLIENT_IDS = frozenset({"losetaschile"})
 
 # Nombre que el dashboard muestra para un cliente cuando no coincide con su id.

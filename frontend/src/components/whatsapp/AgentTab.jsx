@@ -72,11 +72,11 @@ export default function AgentTab({
 function useAgentProfileForm(client, profileQ) {
   const qc = useQueryClient()
   const [profile, setProfile] = useState({ tone: '', instructions: '', whatsapp_number: '',
-    quote_mode: 'manual', response_mode: 'manual' })
+    quote_mode: 'precios', response_mode: 'manual' })
   useEffect(() => {
     setProfile({ tone: profileQ.data?.profile?.tone || '', instructions: profileQ.data?.profile?.instructions || '',
       whatsapp_number: profileQ.data?.profile?.whatsapp_number || '',
-      quote_mode: profileQ.data?.profile?.quote_mode || 'manual',
+      quote_mode: profileQ.data?.profile?.quote_mode || 'precios',
       response_mode: profileQ.data?.profile?.response_mode || (client === 'zeroai' ? 'automatic' : 'manual') })
   }, [client, profileQ.data])
 
@@ -91,7 +91,7 @@ function useAgentProfileForm(client, profileQ) {
   })
   const saved = profileQ.data?.profile || {}
   // Mismo criterio que antes, separado por tarjeta para avisar de lo que no se ve.
-  const dirtyModes = profile.quote_mode !== (saved.quote_mode || 'manual') ||
+  const dirtyModes = profile.quote_mode !== (saved.quote_mode || 'precios') ||
     profile.response_mode !== (saved.response_mode || 'automatic')
   const dirtyRules = profile.tone !== (saved.tone || '') || profile.instructions !== (saved.instructions || '') ||
     profile.whatsapp_number !== (saved.whatsapp_number || '')
@@ -130,6 +130,7 @@ function ResponseModesCard({ form, profileQ }) {
         <div>
           <label className="block text-xs font-medium text-zinc-600 mb-1">Modo de cotización</label>
           <select value={profile.quote_mode} onChange={set('quote_mode')} className={selectClass}>
+            <option value="precios">Dice precios del catálogo; los presupuestos los revisa una persona</option>
             <option value="manual">Revisión humana: el agente pide los datos y no envía montos</option>
             <option value="automatic">Automático: cantidad × precio unitario + impuesto</option>
           </select>

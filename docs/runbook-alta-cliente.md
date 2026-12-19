@@ -249,7 +249,7 @@ los mensajes"** y **"Presupuestos por WhatsApp"**.
 
 **Alta de un cliente nuevo:**
 - **Quién responde = "Yo respondo desde la bandeja de WhatsApp" (manual).**
-- **Presupuestos por WhatsApp = "Revisión humana: el agente pide los datos y no envía montos" (manual).**
+- **Presupuestos por WhatsApp = "Dice precios del catálogo; los presupuestos los revisa una persona" (`precios`, default desde 2026-12-19).** El agente da el precio unitario tal como figura en el catálogo; no calcula totales. "Revisión humana" (manual) queda como opción para no dar ningún monto.
 - Guardar con **Guardar reglas**. Sin este guardado el cliente queda en automático (paso 0).
 - Mientras `quote_mode` sea manual el agente no calcula ni envía montos (`orchestrator.py:1957`).
 - **`quote_mode` se queda en manual aunque pases el agente a automático**, hasta que existan los
