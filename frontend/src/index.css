@@ -170,17 +170,18 @@
   --wa-bubble-in: #ffffff;
   --wa-bubble-out: #d9fdd3;      /* saliente: agente o dueño */
   --wa-bubble-text: #111b21;
-  --wa-meta: #667781;            /* hora y checks dentro de la burbuja */
+  --wa-meta: #54656f;            /* texto secundario: 5.4:1 sobre --wa-bar, 5.9:1 sobre blanco */
+  --wa-meta-out: #4a5a63;        /* hora y nombre dentro del saliente: 5.9:1 sobre el verde */
   --wa-day: #ffffff;             /* pastilla «Hoy» / «Ayer» */
   --wa-hover: #f5f6f6;
   --wa-active: #f0f2f5;
   --wa-divider: #e9edef;
   --wa-avatar: #dfe5e7;
-  --wa-avatar-fg: #ffffff;
+  --wa-avatar-fg: #54656f;
   --wa-field: #ffffff;
   --wa-green: #25d366;           /* no leídos */
   --wa-green-fg: #0b141a;        /* 11:1 sobre el verde */
-  --wa-green-text: #008069;      /* hora del chat con no leídos: 4.6:1 sobre blanco */
+  --wa-green-text: #00735e;      /* hora con no leídos y filtro activo: 5.6:1 sobre blanco */
   --wa-send: #00a884;
   --wa-tick-read: #53bdeb;
   --wa-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
@@ -192,7 +193,8 @@
   --wa-bubble-in: #202c33;
   --wa-bubble-out: #005c4b;
   --wa-bubble-text: #e9edef;
-  --wa-meta: #a7b3ba;            /* 4.6:1 sobre el verde oscuro */
+  --wa-meta: #a7b3ba;            /* 7:1 sobre --wa-bar oscuro */
+  --wa-meta-out: #d1dbe0;        /* 5.9:1 sobre el verde oscuro */
   --wa-day: #182229;
   --wa-hover: #202c33;
   --wa-active: #2a3942;

@@ -56,16 +56,17 @@ function MessageBubble({ message, sender, date, first }) {
         (outgoing ? 'bg-(--wa-bubble-out) ' : 'bg-(--wa-bubble-in) ') +
         (first ? (outgoing ? 'rounded-tr-none' : 'rounded-tl-none') : '')}>
         {first && <Tail outgoing={outgoing} />}
-        {name && <p className={'mb-0.5 text-[12.5px] font-medium ' + (outgoing ? 'text-(--wa-green-text)' : 'text-(--wa-meta)')}>{name}</p>}
+        {name && <p className={'mb-0.5 text-[12.5px] font-medium ' + (outgoing ? 'text-(--wa-meta-out)' : 'text-(--wa-meta)')}>{name}</p>}
         {isAttachment && <div className="mb-1 inline-flex items-center gap-2 text-sm text-(--wa-meta)">
           <Icon size={17} aria-hidden="true" /> {label}
         </div>}
-        <p className="whitespace-pre-wrap text-[14.2px] leading-[19px] [overflow-wrap:anywhere]">
-          {showBody ? message.body : !isAttachment && <span className="text-(--wa-meta) italic">Sin texto disponible</span>}
+        {(showBody || !isAttachment) && <p className="whitespace-pre-wrap text-[14.2px] leading-[19px] [overflow-wrap:anywhere]">
+          {showBody ? message.body : <span className="text-(--wa-meta) italic">Sin texto disponible</span>}
           {/* Hueco para que la hora no pise la última línea, como en WhatsApp. */}
-          <span aria-hidden="true" className={'inline-block ' + (outgoing ? 'w-[68px]' : 'w-[46px]')} />
-        </p>
-        {(date || status) && <span className="absolute right-2 bottom-1 flex items-center gap-1 text-[11px] leading-none text-(--wa-meta) tabular-nums">
+          {(date || status) && <span aria-hidden="true" className={'inline-block ' + (outgoing ? 'w-[68px]' : 'w-[46px]')} />}
+        </p>}
+        {isAttachment && !showBody && (date || status) && <span aria-hidden="true" className="block h-3" />}
+        {(date || status) && <span className={'absolute right-2 bottom-1 flex items-center gap-1 text-[11px] leading-none tabular-nums ' + (outgoing ? 'text-(--wa-meta-out)' : 'text-(--wa-meta)')}>
           {date && <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time>}
           {status && <span title={status.label} className={status.kind === 'read' ? 'text-(--wa-tick-read)' : status.kind === 'error' ? 'text-rose-600' : ''}>
             <StatusIcon size={15} aria-hidden="true" /><span className="sr-only">{status.label}</span>
@@ -121,9 +122,9 @@ function History({ messages, senderById, emptyReason }) {
             const date = messageDate(message.timestamp)
             const day = date ? dayLabel(date) : ''
             const startsDay = day && day !== lastDay
-            lastDay = day
+            if (day) lastDay = day   // un mensaje sin fecha no reinicia el separador
             return <Fragment key={message.id}>
-              {startsDay && <div className="sticky top-2 z-10 my-2 flex justify-center">
+              {startsDay && <div className="my-2 flex justify-center">
                 <span className="rounded-lg bg-(--wa-day) px-3 py-1.5 text-xs text-(--wa-meta) shadow-(--wa-shadow)">{day}</span>
               </div>}
               <MessageBubble message={message} sender={senderById?.[message.id]} date={date}

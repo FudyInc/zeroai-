@@ -53,4 +53,5 @@ test('checks solo con ack conocido', () => {
   assert.equal(receipt(2).kind, 'delivered')
   assert.equal(receipt(null), null)
   assert.equal(receipt(undefined), null)
+  assert.equal(receipt('3').kind, 'read')
 })

@@ -65,7 +65,8 @@ export function chatPhone(chatId) {
 
 // Checks de entrega. Solo con ack del puente; sin dato, nada.
 export function receipt(ack) {
-  switch (ack) {
+  if (ack === null || ack === undefined || ack === '') return null
+  switch (Number(ack)) {
     case -1: return { kind: 'error', label: 'Error de envío' }
     case 0: return { kind: 'pending', label: 'Pendiente' }
     case 1: return { kind: 'sent', label: 'Enviado' }

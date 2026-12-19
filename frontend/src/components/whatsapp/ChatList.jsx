@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
-import { CircleAlert, Hand, Search, UserRound, UsersRound } from 'lucide-react'
+import { CircleAlert, CircleHelp, Hand, Search, UserRound, UsersRound } from 'lucide-react'
 import { openAttentionCases } from '../../lib/whatsapp-attention'
 import { chatLabel, chatStatus, statusLabels } from './presentation'
 import { initials, listTime, previewText } from './web-style'
@@ -11,6 +11,7 @@ const FILTERS = [['all', 'Todos'], ['agent', 'Agente'], ['paused', 'En pausa'], 
 const MARKS = {
   attention: { label: 'Atención', title: 'Requiere atención de una persona', icon: CircleAlert, className: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200' },
   paused: { label: 'Derivado', title: 'Derivado al equipo: el agente está en pausa en este chat', icon: Hand, className: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-100' },
+  unknown: { label: 'Sin confirmar', title: 'Estado del agente sin confirmar', icon: CircleHelp, className: 'bg-(--wa-active) text-(--text-muted)' },
   manual: { label: 'Manual', title: 'Atención manual: el agente no responde', icon: Hand, className: 'bg-(--wa-active) text-(--text-muted)' },
 }
 const ROW_HEIGHT = 72
