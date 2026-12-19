@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-19-landing-editorial",
+      "date": "2026-12-19",
+      "type": "change",
+      "title": "Ejemplos de atención y derivación en la landing",
+      "origin": "Pedido de Diego vía core",
+      "summary": "La demostración muestra el precio del catálogo de un negocio ficticio, el motivo de una derivación y el aviso al dueño. Se conservan Satoshi, el contacto con Fernanda, el selector, los cupos y los precios. Reactivación queda marcada como próxima.",
+      "status": "Verificado en desarrollo",
+      "scope": "Landing de ZeroAI",
+      "evidence": "Commit anterior 69e1713. Comparación de cuatro mensualidades, cuatro implementaciones y tres cupos. Chromium de 320 a 1440 px, formulario interceptado, 2489 pruebas aprobadas y capturas previas en docs/capturas/landing/.",
+      "pending": "Revisión de capturas, publicación en Vercel, integración en Git y comprobación del envío real al CRM."
+    },
+    {
       "id": "2026-12-19-landing-ejemplos-contacto",
       "date": "2026-12-19",
       "type": "change",
