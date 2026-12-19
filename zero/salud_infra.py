@@ -10,8 +10,10 @@ Todo recibe `run` (subprocess.run) para probarse sin systemd. Los umbrales viven
 """
 from __future__ import annotations
 
+import calendar
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -53,10 +55,23 @@ def _show(unidad: str, props: Sequence[str], usuario: bool,
     cmd = ["systemctl"] + (["--user"] if usuario else []) + ["show", unidad, "--timestamp=unix"]
     for p in props:
         cmd += ["-p", p]
-    r = run(cmd, capture_output=True, text=True, timeout=30)
+    # TZ=UTC: las propiedades *USec (LastTriggerUSec) ignoran --timestamp=unix y salen como
+    # texto en hora local; en UTC al menos el sufijo es fijo y se puede leer.
+    r = run(cmd, capture_output=True, text=True, timeout=30, env={**os.environ, "TZ": "UTC"})
     if r.returncode != 0:
         raise RuntimeError((r.stderr or "systemctl show falló").strip()[:200])
     return dict(l.split("=", 1) for l in r.stdout.splitlines() if "=" in l)
+
+
+def epoch(texto: str) -> Optional[float]:
+    """Epoch de una marca de systemd: `@1797696415` (--timestamp=unix) o el texto
+    `Sat 2026-12-19 16:06:55 UTC` que devuelven las propiedades *USec. None si está vacía
+    (nunca ocurrió) o no se entiende."""
+    t = (texto or "").strip()
+    if t.startswith("@") and t[1:].replace(".", "").isdigit():
+        return float(t[1:]) or None
+    m = re.search(r"(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC$", t)
+    return float(calendar.timegm(tuple(int(x) for x in m.groups()) + (0, 0, 0))) if m else None
 
 
 def revisar_reinicios(unidades: Sequence[Tuple[str, bool]], estado: Dict, max_nuevos: int,
@@ -108,15 +123,15 @@ def revisar_timers(timers: Sequence[Tuple[str, bool]], max_horas: float, ahora: 
         if p.get("ActiveState") != "active":
             fallas.append(f"el timer {unidad} no está activo")
             continue
-        ts = p.get("LastTriggerUSec", "").lstrip("@")
-        if not ts.replace(".", "").isdigit() or float(ts) <= 0:
+        ultimo = epoch(p.get("LastTriggerUSec", ""))
+        if ultimo is None:
             # Recién activado y aún dentro del plazo: es línea base, no una falla.
-            desde = p.get("ActiveEnterTimestamp", "").lstrip("@")
-            if not desde.replace(".", "").isdigit() or (ahora - float(desde)) / 3600 <= max_horas:
+            desde = epoch(p.get("ActiveEnterTimestamp", ""))
+            if desde is None or (ahora - desde) / 3600 <= max_horas:
                 fallas.append(NO_URGENTE + f"el timer {unidad} aún no se ha disparado (activo hace menos de {max_horas:g} h)")
             else:
                 fallas.append(f"el timer {unidad} nunca se ha disparado")
-        elif (ahora - float(ts)) / 3600 > max_horas:
+        elif (ahora - ultimo) / 3600 > max_horas:
             fallas.append(f"el timer {unidad} no se dispara hace más de {max_horas:g} h")
     return fallas
 

@@ -74,6 +74,17 @@ class Timers(unittest.TestCase):
     def test_nunca_disparado_falla(self):
         self.assertEqual(len(self._f("LoadState=loaded\nActiveState=active\nLastTriggerUSec=\n")), 1)
 
+    def test_formato_real_de_systemd(self):
+        # Salida real de `TZ=UTC systemctl --user show zero-dia.timer` (2026-12-19).
+        ahora = salud_infra.epoch("Sat 2026-12-19 16:06:55 UTC") + 3600
+        self.assertEqual(salud_infra.epoch("Sat 2026-12-19 16:06:55 UTC"), 1797696415.0)
+        self.assertEqual(salud_infra.epoch("@1797696415"), 1797696415.0)
+        self.assertIsNone(salud_infra.epoch(""))
+        ok = "LoadState=loaded\nActiveState=active\nLastTriggerUSec=Sat 2026-12-19 16:06:55 UTC\n"
+        self.assertEqual(salud_infra.revisar_timers([("zero-dia.timer", True)], 36, ahora, _run(ok)), [])
+        viejo = salud_infra.revisar_timers([("zero-dia.timer", True)], 36, ahora + 40 * 3600, _run(ok))
+        self.assertEqual(viejo, ["el timer zero-dia.timer no se dispara hace más de 36 h"])
+
     def test_nunca_disparado_pero_recien_activo_es_linea_base(self):
         f = self._f(f"LoadState=loaded\nActiveState=active\nLastTriggerUSec=\nActiveEnterTimestamp=@{self.AHORA - 3600}\n")
         self.assertEqual(len(f), 1)
