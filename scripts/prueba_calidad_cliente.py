@@ -55,18 +55,40 @@ def copiar_cliente(origen: Any, destino: Any, cliente: str) -> None:
             destino.clients[cliente][campo] = copy.deepcopy(ficha[campo])
 
 
-def correr_prueba(cliente: str, estado: str, env: str) -> Dict[str, Any]:
+def leer_memoria_real(estado: Optional[str]) -> Any:
+    """La memoria del cliente tal como la lee producción, SOLO lectura (nunca se llama a `save()`).
+    Con Supabase configurado, el estado vive en la nube: `SupabaseMemory(fresh=True)` solo
+    descarga (su constructor no escribe; el marcador de estado retenido lo pone `make_memory`,
+    que acá no se usa). Si la nube falla o el estado está retenido en local, se aborta en vez
+    de probar con datos viejos. `estado` fuerza ese archivo local."""
+    from zero import estado_retenido, store
+    from zero.memory import SessionMemory
+
+    if estado:
+        return SessionMemory(estado)
+    if not store._supabase_on():
+        return SessionMemory(str(REPO / "state.json"))
+    if estado_retenido.activo():
+        raise SystemExit("el estado de producción está retenido en local hasta reconciliar: "
+                         "pasa --estado <archivo> para probar con ese archivo")
+    from zero.memory_supabase import SupabaseMemory
+    try:
+        return SupabaseMemory(fresh=True)
+    except Exception as exc:    # noqa: BLE001 — se informa, no se esconde
+        raise SystemExit(f"no pude leer el estado de la nube ({exc}); usa --estado <archivo>")
+
+
+def correr_prueba(cliente: str, estado: Optional[str], env: str) -> Dict[str, Any]:
     """Corre las preguntas contra el agente real del cliente. Gasta saldo: no la llames desde tests."""
     from zero._env import load_env
     from zero.client_data import client_data
     from zero.config import ENSAYO_MAX_LLAMADAS, ENSAYO_TOPE_USD
-    from zero.memory import SessionMemory
 
     ensayo = _cargar_ensayo()
     load_env(env)
-    for clave in ("SUPABASE_URL", "SUPABASE_KEY", "SUPABASE_JWT_SECRET"):
-        os.environ.pop(clave, None)
-    real = SessionMemory(estado)          # solo lectura: nunca se llama a save()
+    import api  # noqa: F401  (su load_env repone claves: se importa ANTES de leer la nube y de apagarla)
+    real = leer_memoria_real(estado)
+    ensayo.cortar_supabase()                           # desde aquí nada escribe en la nube
 
     with tempfile.TemporaryDirectory(prefix="prueba-calidad-") as d:
         tmp = Path(d)
@@ -109,9 +131,11 @@ def correr_prueba(cliente: str, estado: str, env: str) -> Dict[str, Any]:
                 abortado = str(exc)
             todas = ensayo._filas_consumo(consumo_ruta)
             resumen = pc.resumir(resultados)
-            if abortado or len(resultados) < len(casos):
+            completa = not abortado and len(resultados) == len(casos)
+            if not completa:
                 resumen["aprobada"] = False       # una prueba cortada no aprueba a nadie
             return {
+                "completa": completa,
                 "cliente": cliente, "quote_mode": modo, "resumen": resumen,
                 "preguntas_generadas": len(casos), "resultados": resultados, "abortado": abortado,
                 "llamadas": estado_run["llamadas"],
@@ -131,8 +155,9 @@ def informe(datos: Dict[str, Any], fecha: str) -> str:
            f"**{'APROBADA' if r['aprobada'] else 'NO aprobada'}**",
            f"- Preguntas generadas: {datos['preguntas_generadas']} · llamadas: {datos['llamadas']} · "
            f"costo US$ {datos['costo_total_usd']:.4f}"]
-    if datos.get("abortado"):
-        out.append(f"- **ABORTADA**: {datos['abortado']}")
+    if not datos.get("completa"):
+        out.append(f"- **INCOMPLETA** ({datos.get('abortado') or 'interrumpida'}): "
+                   "no reemplaza el último resultado completo")
     out += ["", "`ok` solo significa que una regla verificable pasó. No es un juicio de calidad: "
             "lee las marcadas `revisar`.", ""]
     for x in datos["resultados"]:
@@ -150,10 +175,12 @@ def guardar(datos: Dict[str, Any], destino: Path, fecha: str) -> Path:
     """Informe md + json con fecha, y el «último resultado» que lee el checklist."""
     destino.mkdir(parents=True, exist_ok=True)
     crudo = json.dumps(datos, ensure_ascii=False, indent=1)
-    base = destino / f"{fecha}-prueba-calidad-{datos['cliente']}"
+    sufijo = "" if datos.get("completa") else "-incompleta"
+    base = destino / f"{fecha}-prueba-calidad-{datos['cliente']}{sufijo}"
     base.with_suffix(".json").write_text(crudo, encoding="utf-8")
     base.with_suffix(".md").write_text(informe(datos, fecha), encoding="utf-8")
-    pc.ruta_resultado(datos["cliente"], destino).write_text(crudo, encoding="utf-8")
+    if datos.get("completa"):     # una prueba cortada no pisa el último resultado completo
+        pc.ruta_resultado(datos["cliente"], destino).write_text(crudo, encoding="utf-8")
     return base
 
 
@@ -162,13 +189,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--cliente", required=True)
     ap.add_argument("--fecha", default=time.strftime("%Y-%m-%d"))
     ap.add_argument("--salida", default=str(REPO / config.PRUEBA_CALIDAD_DIR))
-    ap.add_argument("--estado", default="/home/diego/zeroai/state.json", help="solo lectura")
+    ap.add_argument("--estado", default=None,
+                    help="forzar este state.json local (solo lectura); por defecto, el estado de producción")
     ap.add_argument("--env", default="/home/diego/zeroai/.env", help="solo lectura (API key)")
     args = ap.parse_args(argv)
     datos = correr_prueba(args.cliente, args.estado, args.env)
     base = guardar(datos, Path(args.salida), args.fecha)
     r = datos["resumen"]
-    print(f"{r['ok']} de {r['total']} correctas, umbral {r['umbral']:.0%} · escrito: {base}.md y .json")
+    aviso = "" if datos["completa"] else f" · INCOMPLETA ({datos['abortado'] or 'interrumpida'}): no reemplaza el último resultado"
+    print(f"{r['ok']} de {r['total']} correctas, umbral {r['umbral']:.0%}{aviso} · escrito: {base}.md y .json")
     return 0
 
 

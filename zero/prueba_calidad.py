@@ -258,6 +258,8 @@ def resumir(resultados: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def ruta_resultado(cliente: str, base: Optional[Path] = None) -> Path:
+    if not cliente or any(x in cliente for x in ("/", "\\", "..")):
+        raise ValueError(f"client_id no válido para un archivo: {cliente!r}")
     return (base or REPO / config.PRUEBA_CALIDAD_DIR) / config.PRUEBA_CALIDAD_ARCHIVO.format(cliente=cliente)
 
 

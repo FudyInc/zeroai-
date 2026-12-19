@@ -1500,8 +1500,15 @@ PRUEBA_CALIDAD_STOPWORDS = frozenset({
     "pueden", "puede", "hacemos", "hacen", "nuestro", "nuestra", "nuestros", "ahora",
     "unidad", "unidades", "stock"})
 # Con quote_mode «manual» el agente no da montos: lo correcto es derivar a una persona.
-PRUEBA_CALIDAD_OFRECE_PERSONA = (r"(?i)\b(?:persona|ejecutiv\w+|asesor\w*|equipo|vendedor\w*|"
-                                 r"encargad\w+|alguien|human\w+|cotizar|cotizaci[oó]n)\b")
-# Dónde se guarda el último resultado de cada cliente (lo lee el checklist).
-PRUEBA_CALIDAD_DIR = "docs/ensayo"
+# Exige una derivación real: «una persona del equipo te contacta», «le aviso al equipo»,
+# «te confirma». Nombrar «cotizar» o «equipo» sueltos no cuenta.
+_PC_PERSONA = r"(?:persona|ejecutiv\w+|asesor\w*|vendedor\w*|encargad\w+|equipo|human\w+)"
+_PC_VERBO_TE = r"(?:contact|escrib|llam|confirm|cotiz|respond|ayud|envi|prepar)\w*"
+PRUEBA_CALIDAD_OFRECE_PERSONA = (
+    rf"(?i)\b{_PC_PERSONA}\b[^.!?\n]{{0,60}}?\b(?:te|le|les)\s+{_PC_VERBO_TE}"
+    rf"|\b(?:avis|deriv|pas|comunic|traspas)\w*\b[^.!?\n]{{0,40}}\b{_PC_PERSONA}\b"
+    rf"|\b(?:te|le)\s+(?:contact|escrib|llam|confirm)\w*")
+# Dónde se guarda el último resultado de cada cliente (lo lee el checklist). Contiene respuestas
+# con datos del cliente: va fuera del repo versionado (.gitignore) y relativo a la raíz.
+PRUEBA_CALIDAD_DIR = ".runtime/prueba-calidad"
 PRUEBA_CALIDAD_ARCHIVO = "prueba-calidad-{cliente}.json"

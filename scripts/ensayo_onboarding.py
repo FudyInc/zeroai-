@@ -32,7 +32,6 @@ import argparse
 import importlib.util
 import json
 import os
-import re
 import sys
 import tempfile
 import time
@@ -98,8 +97,20 @@ def dar_de_alta(memoria, cliente: str) -> Tuple[List[Dict[str, Any]], List[Dict[
     return pasos, filas["catalogo"], texto, lista
 
 
+def cortar_supabase() -> None:
+    """Deja Supabase apagado DESPUÉS de importar `api`: su `load_env()` repone SUPABASE_* desde
+    el .env con setdefault, y un valor vacío ya presente lo respeta. Aborta si sigue encendido."""
+    import api  # noqa: F401  (el import es lo que repone las claves; debe ir antes de vaciarlas)
+    from zero import store
+    for clave in ("SUPABASE_URL", "SUPABASE_KEY", "SUPABASE_JWT_SECRET"):
+        os.environ[clave] = ""
+    if store._supabase_on():
+        raise SystemExit("Supabase sigue activo: se aborta antes de preguntar para no escribir en la nube")
+
+
 def construir_agente(tmp: Path, cliente: str):
     """Los agentes de WhatsApp tal como los arma producción, con el consumo en un temporal."""
+    cortar_supabase()
     import api
     from zero import alerts
     from zero.backends import AnthropicBackend

@@ -1,8 +1,10 @@
 """Prueba de calidad por cliente: generación determinista, reglas y checklist. Sin red."""
 import importlib.util
 import json
+import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from zero import config, onboarding
@@ -154,13 +156,96 @@ class Checklist(unittest.TestCase):
         self.assertFalse(item["obligatorio"])
 
 
+def cargar(nombre):
+    spec = importlib.util.spec_from_file_location(nombre, REPO / "scripts" / f"{nombre}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class MemoriaQueNoSeGuarda(SessionMemory):
+    def save(self):
+        raise AssertionError("la memoria real no se guarda nunca")
+
+
+class Rutas(unittest.TestCase):
+    def test_rechaza_client_id_peligrosos(self):
+        for malo in ("", "../x", "a/b", "a\\b", ".."):
+            with self.assertRaises(ValueError, msg=malo):
+                pc.ruta_resultado(malo, Path("/tmp"))
+        self.assertIsNone(pc.ultimo_resultado("../x", Path("/tmp")))
+
+    def test_directorio_fuera_de_docs(self):
+        self.assertTrue(config.PRUEBA_CALIDAD_DIR.startswith(".runtime/"))
+
+
+class OfrecePersona(unittest.TestCase):
+    def test_derivacion_real_si_cotizar_suelto_no(self):
+        import re
+        pat = config.PRUEBA_CALIDAD_OFRECE_PERSONA
+        for si in ("Una persona del equipo te contacta.", "Le aviso al equipo.", "Te confirma un asesor."):
+            self.assertTrue(re.search(pat, si), si)
+        for no in ("Puedes cotizar en nuestra web.", "Tenemos un equipo grande.", "Alguien puede cotizar."):
+            self.assertFalse(re.search(pat, no), no)
+        v = ev("precio", {"productos": ["MAR-001"]}, "Puedes cotizar en nuestra web.", "manual")
+        self.assertEqual(v["veredicto"], "revisar")
+
+
+class Aislamiento(unittest.TestCase):
+    def test_supabase_no_reaparece_tras_importar_api(self):
+        ensayo = cargar("ensayo_onboarding")
+        from zero import _env, store
+        with tempfile.TemporaryDirectory() as d:
+            envf = Path(d) / ".env"
+            envf.write_text("SUPABASE_URL=https://x.supabase.co\nSUPABASE_KEY=k\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"SUPABASE_URL": "https://x.supabase.co", "SUPABASE_KEY": "k"}):
+                ensayo.cortar_supabase()
+                self.assertFalse(store._supabase_on())
+                _env.load_env(str(envf))          # lo que hace `import api`: no debe reponerlas
+                self.assertFalse(store._supabase_on())
+
+    def test_aborta_si_supabase_sigue_encendido(self):
+        ensayo = cargar("ensayo_onboarding")
+        with mock.patch("zero.store._supabase_on", return_value=True):
+            with self.assertRaises(SystemExit):
+                ensayo.cortar_supabase()
+
+    def test_leer_memoria_real_con_archivo_no_toca_la_nube(self):
+        mod = cargar("prueba_calidad_cliente")
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "state.json"
+            ruta.write_text(json.dumps({"clients": {"acme": {"tier": "STARTER"}}}), encoding="utf-8")
+            with mock.patch("zero.memory_supabase.SupabaseMemory") as sb:
+                real = mod.leer_memoria_real(str(ruta))
+            sb.assert_not_called()
+            self.assertIn("acme", real.clients)
+
+    def test_estado_retenido_aborta(self):
+        mod = cargar("prueba_calidad_cliente")
+        with mock.patch("zero.store._supabase_on", return_value=True), \
+                mock.patch("zero.estado_retenido.activo", return_value=True):
+            with self.assertRaises(SystemExit):
+                mod.leer_memoria_real(None)
+
+
 class Script(unittest.TestCase):
+    def test_guardar_incompleta_no_pisa_el_ultimo_resultado(self):
+        mod = cargar("prueba_calidad_cliente")
+        base = {"cliente": "acme", "quote_mode": "manual", "preguntas_generadas": 2, "resultados": [],
+                "llamadas": 0, "costo_total_usd": 0.0, "modelo": None, "abortado": "tope",
+                "resumen": {"ok": 0, "total": 0, "umbral": 0.8, "aprobada": False}}
+        with tempfile.TemporaryDirectory() as d:
+            destino = Path(d)
+            mod.guardar({**base, "completa": True, "abortado": "",
+                         "resumen": {"ok": 9, "total": 10, "umbral": 0.8, "aprobada": True}}, destino, "2026-12-19")
+            mod.guardar({**base, "completa": False}, destino, "2026-12-20")
+            self.assertEqual(pc.ultimo_resultado("acme", destino)["resumen"]["ok"], 9)
+            self.assertTrue((destino / "2026-12-20-prueba-calidad-acme-incompleta.md").exists())
+
     def test_copiar_cliente_no_arrastra_historial(self):
-        spec = importlib.util.spec_from_file_location(
-            "prueba_calidad_cliente", REPO / "scripts" / "prueba_calidad_cliente.py")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = cargar("prueba_calidad_cliente")
         real = memoria_con_fixtures()
+        real.__class__ = MemoriaQueNoSeGuarda
         real.clients[CLIENTE]["conversations"] = {"lead": [1]}
         copia = SessionMemory(None)
         mod.copiar_cliente(real, copia, CLIENTE)
