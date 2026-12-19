@@ -36,6 +36,7 @@ class MetaAdsCampaignsTest(unittest.TestCase):
              "effective_status": "ACTIVE", "daily_budget": "5000"},
         ]})
         insights = json.dumps({"data": [{"campaign_id": "1", "spend": "12500.00", "account_currency": "CLP",
+                                         "reach": "100", "frequency": "1.25",
                                          "actions": [{"action_type": "lead", "value": "5"}]}]})
         with mock.patch("zero.metaads.urllib.request.urlopen", side_effect=[_resp(campaigns), _resp(insights),
             _resp(json.dumps({"data": [{"id": "s1", "campaign_id": "1", "effective_status": "ACTIVE"}]})),
@@ -44,6 +45,7 @@ class MetaAdsCampaignsTest(unittest.TestCase):
             self.assertEqual(out[0]["id"], "1")
             self.assertEqual(out[0]["status"], "active")
             self.assertEqual(out[0]["budget_clp"], 5000)
+            self.assertEqual((out[0]["reach"], out[0]["frequency"]), (100, 1.25))
             self.assertEqual((out[0]["spent_clp"], out[0]["leads"], out[0]["cpl_clp"]), (12500, 5, 2500))
 
     def test_campaigns_no_muestra_usd_como_clp(self):

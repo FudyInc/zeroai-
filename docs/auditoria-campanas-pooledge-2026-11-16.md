@@ -35,3 +35,7 @@ La pantalla pedía un clic para saber qué revisar. El plan recibía todo el his
 La revisión al abrir Campañas usa el presupuesto, el gasto y el costo objetivo existentes. Muestra una prioridad y el motivo. La acción de actualizar vuelve a consultar campañas y anuncios. El plan detallado se pide a demanda y el servidor comprueba la vigencia antes de analizar. Las recomendaciones se revisan en pantalla y los cambios de pauta se hacen en Meta.
 
 Verificado en desarrollo con pruebas de prioridades y del endpoint, compilación y navegación móvil en Chromium con una cuenta ficticia. Pendiente de integración y comprobación autenticada en producción. Para una siguiente iteración, una revisión programada podría registrar en el dashboard los cambios de prioridad entre visitas.
+
+## Revisión del 19 de diciembre de 2026
+
+En desarrollo, la tabla y el agente reciben el alcance y la frecuencia del mes por campaña. El plan pide evaluar una variante dentro del presupuesto actual con una métrica acorde al objetivo. Pendientes integración y publicación.

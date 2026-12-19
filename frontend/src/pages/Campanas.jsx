@@ -29,7 +29,7 @@ const CAMPAIGN_STATUS = {
   inactive: { label: 'Sin anuncios activos', color: '#64748b' },
 }
 // [encabezado, ¿numérica?] — las numéricas se alinean a la derecha para leer en columna.
-const COLS = [['Campaña'], ['Objetivo'], ['Zona'], ['Estado'], ['Presupuesto', 1], ['Gastado', 1], ['Consultas', 1], ['Costo/consulta', 1], ['Creada']]
+const COLS = [['Campaña'], ['Objetivo'], ['Zona'], ['Estado'], ['Presupuesto', 1], ['Gastado', 1], ['Personas alcanzadas', 1], ['Veces por persona', 1], ['Consultas', 1], ['Costo/consulta', 1], ['Creada']]
 const clp = (n) => '$' + Math.round(n || 0).toLocaleString('es-CL')
 const PACE = {
   ok: { c: '#16a34a', bar: 'var(--color-gold-deep)' },
@@ -298,6 +298,8 @@ export default function Campanas() {
                         <td className="px-5 py-3"><Badge color={CAMPAIGN_STATUS[c.status]?.color || '#64748b'}>{CAMPAIGN_STATUS[c.status]?.label || 'Estado no disponible'}</Badge></td>
                         <td className="px-5 py-3 tabular-nums text-right text-zinc-500">{c.budget_clp == null ? '—' : `${clp(c.budget_clp)}${c.budget_period === 'daily' ? '/día' : c.budget_period === 'lifetime' ? ' total' : ''}`}</td>
                         <td className="px-5 py-3 tabular-nums text-right">{clp(c.spent_clp)}</td>
+                        <td className="px-5 py-3 tabular-nums text-right">{c.reach?.toLocaleString('es-CL') ?? '—'}</td>
+                        <td className="px-5 py-3 tabular-nums text-right">{c.frequency?.toLocaleString('es-CL', { maximumFractionDigits: 2 }) ?? '—'}</td>
                         <td className="px-5 py-3 tabular-nums text-right font-semibold">{c.leads}</td>
                         <td className="px-5 py-3 tabular-nums text-right font-semibold" style={{ color: c.cpl_clp ? (c.cpl_clp <= summary.good_cpl_clp ? '#16a34a' : '#d97706') : undefined }}>
                           {c.cpl_clp ? clp(c.cpl_clp) : '—'}
