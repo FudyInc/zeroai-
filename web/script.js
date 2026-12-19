@@ -4,9 +4,7 @@
 // backend. La landing no tiene build step (sin Vite), así que no hay una env
 // var real que inyectar aquí — esta constante cumple el mismo rol a mano.
 //
-// Es la ÚNICA base de URL de la landing: la usan /api/public/plans (precios) y
-// /api/public/waitlist (los dos formularios). Si cambia, cambia en un solo sitio.
-const PRICING_API_BASE =
+const PUBLIC_API_BASE =
   location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? "http://localhost:8800"
     : "https://handpick-monogamy-spiny.ngrok-free.dev"; // URL pública conocida (ngrok fijo) — confirmar con CORE si cambió
@@ -17,11 +15,7 @@ const API_HEADERS = {
 };
 
 // ---- Respaldo local + envío del lead ---------------------------------------
-// El lead vive en el CRM; localStorage quedó SOLO como respaldo de lo que
-// todavía no llegó. El envío es optimista: primero se guarda, después se hace
-// el POST. Si el POST falla, el visitante ve el mensaje de éxito igual — no se
-// le castiga porque el backend esté caído — y la entrada queda
-// `sincronizado: false` para reintentarla sola más tarde.
+// Si falla el envío, el navegador reintenta las solicitudes pendientes al volver.
 const WAITLIST_PATH = "/api/public/waitlist";
 
 // Espera creciente antes de reintentar. No es adorno: el endpoint tiene un tope
@@ -72,7 +66,7 @@ const payloadWaitlist = (e) => ({
   que_vende: (e.offer || "").trim() || null,
   segmento: (e.segment || "").trim() || null,
   origen: "waitlist",
-  mensaje: null,
+  mensaje: e.segment?.length > 80 ? e.segment.trim() : null,
 });
 
 // El chat pide teléfono y el contrato del endpoint no tiene campo para él: va
@@ -84,7 +78,8 @@ const payloadChat = (e) => ({
   que_vende: null,
   segmento: null,
   origen: "chat",
-  mensaje: e.phone ? `Teléfono: ${e.phone}` : null,
+  mensaje: [e.phone && `Teléfono: ${e.phone}`, e.plan && `Plan: ${e.plan}`, e.example && `Ejemplo consultado: ${e.example}`]
+    .filter(Boolean).join(" · ") || null,
 });
 
 // "ok" | "reintentar" | "descartar".
@@ -94,15 +89,16 @@ const payloadChat = (e) => ({
 const postLead = async (payload) => {
   let respuesta;
   try {
-    respuesta = await fetch(PRICING_API_BASE + WAITLIST_PATH, {
+    respuesta = await fetch(PUBLIC_API_BASE + WAITLIST_PATH, {
       method: "POST",
+      signal: AbortSignal.timeout?.(15000),
       headers: API_HEADERS,
       body: JSON.stringify(payload),
     });
+    if (respuesta.ok && (await respuesta.json()).ok === true) return "ok";
   } catch {
     return "reintentar";
   }
-  if (respuesta.ok) return "ok";
   if (respuesta.status >= 400 && respuesta.status < 500 && respuesta.status !== 429) {
     return "descartar";
   }
@@ -156,121 +152,103 @@ const sincronizarPendientes = async (key) => {
   }
 };
 
-// Entradas guardadas antes de que la landing tuviera backend: no traen id ni
-// payload. Se les arma uno para que entren a la cola — son leads reales que hoy
-// están muertos en el navegador del visitante.
-const adoptarPendientesViejos = (key, construirPayload) => {
-  const list = readStore(key);
-  if (!list.some((e) => e && !e.id)) return;
-  list.forEach((e) => {
-    if (!e || e.id) return;
-    e.id = newId();
-    e.sincronizado = false;
-    e.intentos = 0;
-    e.proximoIntento = 0;
-    e.payload = construirPayload(e);
-  });
-  writeStore(key, list);
-};
-
 const STORAGE_KEY = "zeroai_waitlist";
 
 const form = document.querySelector("#diagnosticForm");
 const formNote = document.querySelector("#formNote");
-const waitlistCount = document.querySelector("#waitlistCount");
 const revealItems = document.querySelectorAll("[data-reveal]");
 
-const getEntries = () => readStore(STORAGE_KEY);
+const solicitarContacto = async (formulario, aviso, clave, entrada) => {
+  const boton = formulario.querySelector('button[type="submit"]');
+  boton.disabled = true;
+  aviso.classList.remove("success");
+  aviso.textContent = "Enviando solicitud…";
 
-const setEntries = (entries) => {
-  writeStore(STORAGE_KEY, entries);
-  waitlistCount.textContent = String(entries.length);
+  const lista = readStore(clave);
+  const indice = lista.findIndex(
+    (item) => item?.email?.toLowerCase() === entrada.email.toLowerCase(),
+  );
+  if (indice >= 0) lista[indice] = entrada;
+  else lista.push(entrada);
+
+  const guardado = writeStore(clave, lista);
+  const resultado = await enviarLead(clave, entrada.id, entrada.payload);
+  boton.disabled = false;
+  if (resultado === "ok") {
+    formulario.reset();
+    aviso.classList.add("success");
+    aviso.textContent = "Gracias, recibimos tu solicitud de contacto.";
+  } else if (resultado === "descartar") {
+    aviso.textContent = "No pudimos enviar la solicitud. Revisa tus datos e inténtalo de nuevo.";
+  } else {
+    aviso.textContent = guardado
+      ? "Envío pendiente. Guardamos tu solicitud en este navegador para reintentar cuando vuelvas."
+      : "No pudimos enviar ni guardar tu solicitud. Inténtalo de nuevo más tarde.";
+  }
 };
-
-setEntries(getEntries());
 
 form?.addEventListener("submit", (event) => {
   event.preventDefault();
-  const formData = new FormData(form);
-  const entry = Object.fromEntries(formData.entries());
+  const entry = Object.fromEntries(new FormData(form));
   entry.createdAt = new Date().toISOString();
   entry.id = newId();
   entry.payload = payloadWaitlist(entry);
   entry.sincronizado = false;
-  entry.intentos = 0;
-  entry.proximoIntento = 0;
-
-  const entries = getEntries();
-  const existingIndex = entries.findIndex(
-    (item) => item.email?.toLowerCase() === entry.email.toLowerCase(),
-  );
-
-  if (existingIndex >= 0) {
-    entries[existingIndex] = entry;
-  } else {
-    entries.push(entry);
-  }
-
-  setEntries(entries); // respaldo primero
-  enviarLead(STORAGE_KEY, entry.id, entry.payload).catch(() => {}); // y el POST despu\u00e9s, sin bloquear la UI
-
-  form.reset();
-  formNote.textContent =
-    "Solicitud recibida. Quedaste en la waitlist para el diagn\u00f3stico gratuito.";
-  formNote.classList.add("success");
+  solicitarContacto(form, formNote, STORAGE_KEY, entry);
 });
 
 // ---- Chat con Fernanda ----------------------------------------------------
-// WhatsApp Business (Meta) aún no está aprobado. El flujo queda LISTO:
-// cuando tengamos el número, poner aquí el valor (formato internacional,
-// sin "+", ej: "56912345678") y el chat deriva la conversación a wa.me
-// con el contexto del lead. Mientras, Fernanda responde en modo simulado
-// y cada lead queda guardado en localStorage (zeroai_chat_leads).
+// Sin número dedicado, los pedidos de contacto se envían únicamente al CRM.
 const WHATSAPP_NUMBER = "";
-const AGENT_NAME = "Fernanda";
 const CHAT_KEY = "zeroai_chat_leads";
-const CHAT_SEEN_KEY = "zeroai_chat_seen";
 
 const chatFab = document.querySelector("#chatFab");
 const chatWidget = document.querySelector("#chatWidget");
 const chatClose = document.querySelector("#chatClose");
 const chatForm = document.querySelector("#chatForm");
-const chatThread = document.querySelector("#chatThread");
+const chatNote = document.querySelector("#chatNote");
+let chatTrigger;
 
-const openChat = () => {
+const openChat = (event) => {
+  chatTrigger = event.currentTarget;
   chatWidget.hidden = false;
-  sessionStorage.setItem(CHAT_SEEN_KEY, "1");
+  chatWidget.scrollTop = 0;
+  if (chatForm.querySelector("button").disabled) return;
+  const plan = chatTrigger.dataset.plan || "";
+  const example = chatTrigger.hasAttribute("data-example")
+    ? examples.querySelector('[aria-pressed="true"]').textContent
+    : "";
+  chatForm.dataset.plan = plan;
+  chatForm.dataset.example = example;
+  chatForm.querySelector(".chat-intro").textContent = plan
+    ? `Te contactaremos por WhatsApp sobre el plan ${plan}.`
+    : "Deja tus datos para que podamos contactarte por WhatsApp.";
+  if (example) {
+    chatForm.querySelector(".chat-intro").textContent =
+      `¿Te gustó el ejemplo de ${example.toLowerCase()}? Deja tus datos y te contactaremos por WhatsApp para adaptarlo a tu negocio.`;
+  }
+  chatNote.textContent = "";
+  const initialFocus = window.matchMedia("(pointer: coarse)").matches
+    ? chatClose
+    : chatForm.elements.firstName;
+  initialFocus.focus({ preventScroll: true });
 };
 
 const closeChat = () => {
   chatWidget.hidden = true;
+  chatTrigger?.focus({ preventScroll: true });
 };
 
-chatFab?.addEventListener("click", () => {
-  chatWidget.hidden ? openChat() : closeChat();
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !chatWidget.hidden) closeChat();
+});
+chatFab?.addEventListener("click", (event) => {
+  chatWidget.hidden ? openChat(event) : closeChat();
 });
 chatClose?.addEventListener("click", closeChat);
 document.querySelectorAll("[data-chat-open]").forEach((trigger) => {
   trigger.addEventListener("click", openChat);
 });
-
-const addMessage = (kind, text) => {
-  const bubble = document.createElement("p");
-  bubble.className = `msg ${kind}`;
-  bubble.textContent = text;
-  chatThread.appendChild(bubble);
-  chatThread.scrollTop = chatThread.scrollHeight;
-  return bubble;
-};
-
-const addTyping = () => {
-  const typing = document.createElement("span");
-  typing.className = "typing";
-  typing.innerHTML = "<i></i><i></i><i></i>";
-  chatThread.appendChild(typing);
-  chatThread.scrollTop = chatThread.scrollHeight;
-  return typing;
-};
 
 chatForm?.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -283,6 +261,8 @@ chatForm?.addEventListener("submit", (event) => {
     email: data.email.trim(),
     phone: fullPhone,
     source: "chat",
+    plan: chatForm.dataset.plan,
+    example: chatForm.dataset.example,
     createdAt: new Date().toISOString(),
     sincronizado: false,
     intentos: 0,
@@ -290,32 +270,25 @@ chatForm?.addEventListener("submit", (event) => {
   };
   lead.payload = payloadChat(lead);
 
-  const leads = readStore(CHAT_KEY); // respaldo primero
-  leads.push(lead);
-  writeStore(CHAT_KEY, leads);
-  enviarLead(CHAT_KEY, lead.id, lead.payload).catch(() => {}); // y el POST después
+  solicitarContacto(chatForm, chatNote, CHAT_KEY, lead);
 
   if (WHATSAPP_NUMBER) {
     const text = encodeURIComponent(
-      `Hola, soy ${lead.firstName} ${lead.lastName} (${lead.email}). Quiero saber cómo ZeroAI puede generar leads para mi empresa.`,
+      `Hola, soy ${lead.firstName}. Quiero conocer ${lead.plan ? "el plan " + lead.plan : "los planes de ZeroAI"} para WhatsApp.`,
     );
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, "_blank", "noopener");
-    return;
   }
+});
 
-  // Modo simulado mientras no está conectado WhatsApp Business.
-  chatForm.hidden = true;
-  chatThread.hidden = false;
-  addMessage("user", `Hola, soy ${lead.firstName}. Quiero saber cómo funciona ZeroAI.`);
-
-  const typing = addTyping();
-  setTimeout(() => {
-    typing.remove();
-    addMessage(
-      "agent",
-      `¡Hola ${lead.firstName}! Soy ${AGENT_NAME}, de ZeroAI. Ya tengo tus datos — te escribo enseguida por WhatsApp al ${fullPhone} para agendar tu diagnóstico gratuito y contarte cómo armamos tu pipeline.`,
-    );
-  }, 1400);
+// Ejemplos ilustrativos, sin conexión al CRM.
+const examples = document.querySelector(".examples");
+const exchanges = document.querySelectorAll(".exchange");
+examples.hidden = false;
+examples.querySelectorAll("button").forEach((button, index, buttons) => {
+  button.addEventListener("click", () => {
+    buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    exchanges.forEach((exchange, i) => exchange.setAttribute("aria-hidden", String(i !== index)));
+  });
 });
 
 // ---- Reveal on scroll ------------------------------------------------------
@@ -332,6 +305,7 @@ if ("IntersectionObserver" in window) {
     { threshold: 0.14 },
   );
 
+  document.documentElement.classList.add("js-reveal");
   revealItems.forEach((item) => observer.observe(item));
 } else {
   revealItems.forEach((item) => item.classList.add("is-visible"));
@@ -505,6 +479,57 @@ if ("IntersectionObserver" in window) {
   }
 })();
 
+// ---- Navegación móvil --------------------------------------------------
+const navToggle = document.querySelector("#navToggle");
+const mainNav = document.querySelector("#mainNav");
+if (navToggle && mainNav) {
+  const mobile = window.matchMedia("(max-width: 860px)");
+  const isOpen = () => navToggle.getAttribute("aria-expanded") === "true";
+  const closeMenu = () => navToggle.setAttribute("aria-expanded", "false");
+  document.addEventListener("focusin", (event) => {
+    if (!navToggle.contains(event.target) && !mainNav.contains(event.target)) closeMenu();
+  });
+  navToggle.addEventListener("click", () => {
+    navToggle.setAttribute("aria-expanded", String(!isOpen()));
+  });
+  document.addEventListener("click", (event) => {
+    if (!isOpen() || navToggle.contains(event.target)) return;
+    if (!mainNav.contains(event.target) || event.target.closest("a")) closeMenu();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && isOpen()) {
+      closeMenu();
+      navToggle.focus({ preventScroll: true });
+    }
+  });
+  mobile.addEventListener("change", () => {
+    if (!mobile.matches) closeMenu();
+  });
+}
+
+// ---- Guía de conversaciones mensuales ---------------------------------
+const volumeButtons = document.querySelectorAll("#volumeGuide button[data-volume]");
+const volumeResult = document.querySelector("#volumeResult");
+const plans = document.querySelectorAll("article[data-cap]");
+volumeButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const volume = button.dataset.volume;
+    volumeButtons.forEach((option) => {
+      option.setAttribute("aria-pressed", String(option === button));
+    });
+    plans.forEach((plan) => {
+      plan.hidden = volume !== "all" && plan.dataset.cap !== volume;
+    });
+    if (volume === "custom") {
+      volumeResult.textContent = "Consulta la disponibilidad según tu volumen de conversaciones.";
+    } else if (volume === "all") {
+      volumeResult.textContent = "Ves todos los planes. La guía solo considera el cupo mensual.";
+    } else {
+      volumeResult.textContent = "Esta sugerencia solo considera el cupo mensual. Revisa también qué incluye el plan.";
+    }
+  });
+});
+
 // ---- FAQ accordion -----------------------------------------------------
 document.querySelectorAll(".faq-q").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -516,129 +541,10 @@ document.querySelectorAll(".faq-q").forEach((btn) => {
   });
 });
 
-// ---- Precios (fetch en vivo desde /api/public/plans) -------------------
-// GET /api/public/plans ya existe y está desplegado (CORE, 2026-07-15) — sin
-// login, exento en _OPEN_PATHS. Igual se deja el estado de error de abajo para
-// cualquier falla de red/backend caído: nunca mostramos precios inventados
-// como fallback. La base de URL (PRICING_API_BASE) está declarada arriba, junto
-// al resto del puente con la API.
-(() => {
-  const grid = document.querySelector("#pricingGrid");
-  if (!grid) return;
-
-  // Copy propio de cada plan: no viene del backend (el backend solo manda
-  // segment/price_clp/leads_per_mo), así que vive acá, a mano, alineado con
-  // zero/config.py::TIERS. Sin Instagram ni LinkedIn/SDR-AI como promesa:
-  // esos canales están en config.py pero se envían mock/borrador, no reales
-  // (ver zero/channels.py: SENDABLE = ("email", "whatsapp")).
-  // Política de precio fijo (2026-07-15, decisión de Diego): STARTER/GROWTH/SCALE
-  // incluyen las plantillas de WhatsApp en el precio del plan — sin cobro extra
-  // por plantilla ni por mensaje. ENTERPRISE queda fuera de esta garantía (volumen
-  // y condiciones se negocian aparte, es para empresas más grandes).
-  const PLAN_COPY = {
-    STARTER: {
-      highlight: false,
-      checks: [
-        "Scoring ICP genérico",
-        "Contacto por email y WhatsApp",
-        "Plantillas de WhatsApp incluidas, sin cobros extra",
-      ],
-    },
-    GROWTH: {
-      highlight: true,
-      checks: [
-        "Scoring ICP a tu medida",
-        "Email, WhatsApp y llamadas",
-        "Plantillas de WhatsApp incluidas, sin cobros extra",
-      ],
-    },
-    SCALE: {
-      highlight: false,
-      checks: [
-        "Scoring con señales de intención de compra",
-        "Email, WhatsApp y llamadas a mayor volumen",
-        "Plantillas de WhatsApp incluidas, sin cobros extra",
-      ],
-    },
-    ENTERPRISE: {
-      highlight: false,
-      checks: [
-        "Modelo de scoring por vertical",
-        "Canales y volumen a medida",
-        "Condiciones de WhatsApp se acuerdan a medida",
-      ],
-    },
-  };
-  const ORDER = ["STARTER", "GROWTH", "SCALE", "ENTERPRISE"];
-
-  const clp = (n) => new Intl.NumberFormat("es-CL").format(n);
-
-  const bindChatButtons = (root) => {
-    root.querySelectorAll("[data-chat-open]").forEach((btn) => {
-      btn.addEventListener("click", openChat);
-    });
-  };
-
-  const renderError = () => {
-    grid.innerHTML =
-      '<p class="pricing-error">No pudimos cargar los precios en este momento. ' +
-      '<button type="button" data-chat-open>Escríbenos</button> y te los confirmamos al tiro.</p>';
-    bindChatButtons(grid);
-  };
-
-  const renderPlans = (plans) => {
-    const cards = ORDER.filter((key) => plans[key]).map((key) => {
-      const p = plans[key];
-      const copy = PLAN_COPY[key] || { checks: [], highlight: false };
-      const priceBlock =
-        p.price_clp != null
-          ? `<div class="price-amount"><strong>$${clp(p.price_clp)}</strong><span>CLP/mes</span></div>`
-          : '<div class="price-amount price-amount-custom"><strong>A medida</strong></div>';
-      const leadsLine =
-        p.leads_per_mo != null
-          ? `<p class="price-leads">${clp(p.leads_per_mo)} leads calificados/mes</p>`
-          : '<p class="price-leads">Volumen a medida</p>';
-      const checksHtml = copy.checks.map((c) => `<li>${c}</li>`).join("");
-      const badge = copy.highlight ? '<span class="price-badge">Más elegido</span>' : "";
-      return (
-        `<article class="price-card${copy.highlight ? " price-card-featured" : ""}">` +
-        badge +
-        `<span class="price-segment">${p.segment}</span>` +
-        priceBlock +
-        leadsLine +
-        `<ul class="price-checks">${checksHtml}</ul>` +
-        '<button class="btn btn-dark" type="button" data-chat-open>Hablar con Fernanda</button>' +
-        "</article>"
-      );
-    });
-
-    grid.innerHTML =
-      cards.join("") +
-      '<p class="pricing-note">¿Necesitas algo distinto? El plan Enterprise se arma a medida — habla con nosotros.</p>';
-    bindChatButtons(grid);
-  };
-
-  fetch(PRICING_API_BASE + "/api/public/plans", {
-    headers: { "ngrok-skip-browser-warning": "true" },
-  })
-    .then((r) => {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    })
-    .then((data) => {
-      if (!data || !data.plans) throw new Error("Respuesta sin plans");
-      renderPlans(data.plans);
-    })
-    .catch(() => renderError());
-})();
-
 // ---- Sincronización al cargar ----------------------------------------------
-// Va al final a propósito: necesita STORAGE_KEY y CHAT_KEY, declaradas más
-// arriba. En serie y en silencio — el visitante no tiene por qué enterarse de
-// que se está reenviando lo que quedó pendiente de una visita anterior.
+// Solo se reintentan envíos al CRM. Las solicitudes de la versión que
+// prometía almacenamiento local carecen de payload y quedan en el navegador.
 (async () => {
-  adoptarPendientesViejos(STORAGE_KEY, payloadWaitlist);
-  adoptarPendientesViejos(CHAT_KEY, payloadChat);
   await sincronizarPendientes(STORAGE_KEY);
   await sincronizarPendientes(CHAT_KEY);
 })();

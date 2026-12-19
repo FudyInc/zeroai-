@@ -1,26 +1,33 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-CL">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="ZeroAI orquesta leads B2B, WhatsApp, email y llamadas con agentes especializados para generar pipeline confiable."
+      content="ZeroAI configura un agente de WhatsApp con tu catálogo, tus preguntas frecuentes y tu tono. Compara planes, implementación y cupos en pesos chilenos."
     />
-    <title>ZeroAI - Operacion B2B con agentes</title>
+    <title>ZeroAI · IA para tu WhatsApp</title>
     <link rel="icon" href="./favicon.svg" />
+    <link rel="preconnect" href="https://api.fontshare.com" />
+    <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&amp;display=swap" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <header class="topbar" data-reveal>
+    <header class="topbar">
       <a class="brand" href="#top" aria-label="ZeroAI inicio">
         <b>ZER<span class="logo-mark" aria-hidden="true"></span></b><i>AI</i>
       </a>
-      <nav class="nav" aria-label="Navegacion principal">
-        <a href="#sistema">Sistema</a>
+      <button type="button" class="nav-toggle" id="navToggle" aria-controls="mainNav" aria-expanded="false">
+        Menú <span aria-hidden="true"></span>
+      </button>
+      <nav class="nav" id="mainNav" aria-label="Navegación principal">
+        <a href="#agentes">Ejemplos</a>
         <a href="#precios">Precios</a>
-        <a href="#faq">FAQ</a>
-        <a href="#diagnostico">Waitlist</a>
+        <a href="#sistema">Cómo funciona</a>
+        <a href="#faq">Preguntas</a>
+        <a href="#diagnostico">Contacto</a>
       </nav>
       <button class="topbar-cta" type="button" data-chat-open>Hablar con Fernanda &rarr;</button>
     </header>
@@ -28,34 +35,151 @@
     <div class="page-shell">
       <main id="top">
         <section class="hero">
-          <div class="hero-copy" data-reveal>
-            <h1>Agentes que descubren a tu pr&oacute;ximo cliente, lo <em>califican</em> con contexto real y lo contactan <span class="hl-muted">antes que la competencia.</span></h1>
-            <p>
-              ZeroAI arma una operaci&oacute;n de prospecci&oacute;n con agentes para leads,
-              WhatsApp, email y llamadas. Partimos con un piloto de 1 mes para
-              diagnosticar tu ICP y probar canales reales.
-            </p>
+          <div class="hero-copy">
+            <span class="eyebrow">Agentes de IA para pymes</span>
+            <h1>IA para tu WhatsApp, adaptada a tu negocio <em>y a tu presupuesto.</em></h1>
+            <p>Tu agente responde con tu catálogo, habla como tú y pasa la conversación a tu equipo cuando hace falta.</p>
             <div class="hero-actions">
               <button class="btn btn-accent cta-chat" type="button" data-chat-open>
-                <span>Hablar con Fernanda</span>
-                <span class="cta-arrow" aria-hidden="true">&rarr;</span>
+                Hablar con Fernanda <span class="cta-arrow" aria-hidden="true">→</span>
               </button>
               <a class="btn btn-soft" href="#precios">Ver precios</a>
             </div>
-            <p class="cta-note">Fernanda te responde en segundos.</p>
-            <div class="hero-metrics" aria-label="Metricas de oferta">
-              <div><strong>1 mes</strong><span>piloto inicial</span></div>
-              <div><strong>30 min</strong><span>agente de llamadas</span></div>
-              <div><strong>4 canales</strong><span>leads, email, WhatsApp, voz</span></div>
+          </div>
+          <figure class="example" id="agentes">
+            <figcaption><span class="logo-mark" aria-hidden="true"></span> Ejemplo de atención <span class="demo-label">WhatsApp</span></figcaption>
+            <div class="examples" role="group" aria-label="Elige un ejemplo por rubro" hidden>
+              <button type="button" aria-pressed="true">Pastelería</button>
+              <button type="button" aria-pressed="false">Tienda</button>
+              <button type="button" aria-pressed="false">Taller</button>
             </div>
+            <div class="conversation" aria-live="polite" aria-atomic="true">
+              <div class="exchange">
+                <p>¡Hola! ¿Hacen tortas para 20 personas?</p>
+                <p>¡Hola! Sí, tenemos de chocolate y de mil hojas. ¿Cuál te gustaría?</p>
+                <p>De chocolate. ¿Pueden ponerle un nombre?</p>
+                <p>Claro, te paso con el equipo para coordinar el diseño.</p>
+              </div>
+              <div class="exchange" aria-hidden="true">
+                <p>Hola, ¿qué tallas tienen en la polera de lino?</p>
+                <p>¡Hola! Va de la S a la XL. ¿Quieres que te ayude con la talla?</p>
+                <p>Sí, la quiero para regalo. ¿Se puede cambiar?</p>
+                <p>Sí, con el ticket de cambio. Te paso con el equipo para elegir la talla.</p>
+              </div>
+              <div class="exchange" aria-hidden="true">
+                <p>Hola, ¿hacen mantención de bicicletas eléctricas?</p>
+                <p>¡Hola! Sí, revisamos frenos, cambios y transmisión. ¿Qué necesitas?</p>
+                <p>Los frenos hacen ruido. ¿Puedo ir hoy?</p>
+                <p>Te paso con el taller para que te confirmen la disponibilidad de hoy.</p>
+              </div>
+            </div>
+            <button class="btn demo-contact" type="button" data-chat-open data-example>
+              Quiero esto en mi negocio <span aria-hidden="true">→</span>
+            </button>
+          </figure>
+        </section>
+
+        <section class="pricing-section" id="precios">
+          <div class="section-title">
+            <h2>Planes para tu <em>WhatsApp</em></h2>
+            <p>El mismo motor de IA de primer nivel en todos los planes.</p>
+          </div>
+          <div class="volume-guide" id="volumeGuide">
+            <h3 id="volumeTitle">¿Cuántas conversaciones recibes al mes?</h3>
+            <div role="group" aria-labelledby="volumeTitle">
+              <button type="button" data-volume="all" aria-pressed="true">Ver todos</button>
+              <button type="button" data-volume="200" aria-pressed="false">Hasta 200</button>
+              <button type="button" data-volume="600" aria-pressed="false">201 a 600</button>
+              <button type="button" data-volume="1200" aria-pressed="false">601 a 1.200</button>
+              <button type="button" data-volume="custom" aria-pressed="false">Más de 1.200</button>
+            </div>
+            <p id="volumeResult" role="status"></p>
+          </div>
+          <p class="pricing-currency">Precios en <strong>CLP + IVA</strong> · Implementación obligatoria</p>
+          <div class="pricing-grid">
+            <article class="featured" data-cap="200">
+              <h3>Pymes <span>Para empezar</span></h3>
+              <p>Para negocios pequeños que reciben consultas a diario.</p>
+              <div class="price">$79.000 <small>/ mes</small></div>
+              <div class="setup">Implementación $99.000</div>
+              <ul>
+                <li>Hasta 200 conversaciones al mes</li>
+                <li>1 número de WhatsApp</li>
+                <li>Hasta 50 productos y 20 preguntas frecuentes</li>
+                <li>Derivación a una persona</li>
+                <li>Ajustes mensuales simples</li>
+              </ul>
+              <button class="btn" type="button" data-chat-open data-plan="Pymes">Consultar Pymes <span aria-hidden="true">↗</span></button>
+            </article>
+            <article data-cap="600">
+              <h3>Esencial</h3>
+              <p>Para negocios que ya superan el cupo de Pymes.</p>
+              <div class="price">$149.000 <small>/ mes</small></div>
+              <div class="setup">Implementación $190.000</div>
+              <ul>
+                <li>Hasta 600 conversaciones al mes</li>
+                <li>Catálogo más amplio que en Pymes</li>
+              </ul>
+              <button class="btn" type="button" data-chat-open data-plan="Esencial">Consultar Esencial <span aria-hidden="true">↗</span></button>
+            </article>
+            <article data-cap="1200">
+              <h3>Ventas</h3>
+              <p>Para acompañar a tus clientes desde la consulta hasta la venta.</p>
+              <div class="price">$249.000 <small>/ mes</small></div>
+              <div class="setup">Implementación $390.000</div>
+              <ul>
+                <li>Hasta 1.200 conversaciones al mes</li>
+                <li>Cotizaciones y seguimiento</li>
+                <li>Informe de preguntas que el agente no supo responder</li>
+              </ul>
+              <button class="btn" type="button" data-chat-open data-plan="Ventas">Consultar Ventas <span aria-hidden="true">↗</span></button>
+            </article>
+            <article data-cap="custom">
+              <h3>A medida</h3>
+              <p>Para negocios con procesos y sistemas propios.</p>
+              <div class="price"><small class="from">Desde</small> $450.000 <small>/ mes</small></div>
+              <div class="setup">Implementación desde $900.000</div>
+              <ul>
+                <li>Reglas de atención propias</li>
+                <li>Cotizador personalizado</li>
+                <li>Integraciones con tus sistemas</li>
+              </ul>
+              <button class="btn" type="button" data-chat-open data-plan="A medida">Pedir propuesta <span aria-hidden="true">↗</span></button>
+            </article>
+          </div>
+          <div class="terms">
+            <p>Te avisamos antes de agotar el cupo. Al llegar al límite, tu equipo sigue atendiendo. <strong>Sin cobros sorpresa por excedentes.</strong></p>
+            <p>Si Meta cobra por mensajes de WhatsApp Business, esos cargos van aparte.</p>
+          </div>
+        </section>
+
+        <section class="system-section" id="sistema">
+          <div class="section-title" data-reveal>
+            <h2>Así aprende tu agente a <em>atender como tú</em></h2>
+          </div>
+          <div class="system-grid">
+            <article class="system-card" data-reveal>
+              <span class="step">01</span>
+              <h3>Tu catálogo</h3>
+              <p>Nos compartes lo que vendes y las preguntas que recibes. Preparamos las respuestas con esa información.</p>
+            </article>
+            <article class="system-card" data-reveal>
+              <span class="step">02</span>
+              <h3>Tu forma de hablar</h3>
+              <p>Usamos ejemplos de tus conversaciones para ajustar el tono, desde el saludo hasta la despedida.</p>
+            </article>
+            <article class="system-card" data-reveal>
+              <span class="step">03</span>
+              <h3>Tu equipo</h3>
+              <p>Definimos contigo cuándo pasar la conversación a una persona, por ejemplo, si alguien pide un producto especial.</p>
+            </article>
           </div>
         </section>
 
         <section class="channels-section" id="canales">
           <div class="section-title" data-reveal>
-            <h2>Todos tus canales, <em>un solo</em> pipeline.</h2>
+            <h2>¿También atiendes por <em>otros canales?</em></h2>
           </div>
-
           <div class="channels-stage" data-reveal>
             <div class="cover-stage" id="coverStage" aria-label="Canales: Instagram, Meta, WhatsApp, llamadas y Gmail">
               <div class="cover-glow" aria-hidden="true"></div>
@@ -64,76 +188,8 @@
           </div>
 
           <p class="channels-copy" data-reveal>
-            ZeroAI conecta WhatsApp, Meta, Gmail, llamadas e Instagram en una sola
-            operaci&oacute;n de prospecci&oacute;n &mdash; sin que tengas que operar
-            cada canal por separado.
+            Pymes cubre un número de WhatsApp. Si necesitas conectar otros canales o sistemas, <a href="#diagnostico">cuéntanos cómo trabajas</a> para evaluar una solución a medida.
           </p>
-        </section>
-
-        <section class="system-section" id="sistema">
-          <div class="section-title" data-reveal>
-            <h2>No es una lista. Es una operaci&oacute;n comercial multi-agente.</h2>
-          </div>
-          <div class="system-grid">
-            <article class="system-card" data-reveal>
-              <span class="step">01</span>
-              <h3>Prospecci&oacute;n dirigida</h3>
-              <p>Agentes buscan cuentas y contactos seg&uacute;n ICP, industria, regi&oacute;n y se&ntilde;ales de compra.</p>
-            </article>
-            <article class="system-card" data-reveal>
-              <span class="step">02</span>
-              <h3>Gate de calidad</h3>
-              <p>Cada lead pasa por scoring, descarte de ruido y contexto antes de entrar al pipeline.</p>
-            </article>
-            <article class="system-card" data-reveal>
-              <span class="step">03</span>
-              <h3>Contacto asistido</h3>
-              <p>Email, WhatsApp y llamadas se activan con el contexto del lead y una pr&oacute;xima acci&oacute;n clara.</p>
-            </article>
-          </div>
-        </section>
-
-        <section class="agent-section" id="agentes">
-          <div class="section-title" data-reveal>
-            <h2>Tu equipo comercial, <em>en piloto autom&aacute;tico</em>.</h2>
-          </div>
-
-          <div class="agent-terminal" data-reveal aria-label="Los agentes de ZeroAI ejecutando el pipeline">
-            <div class="term-head">
-              <span class="term-dots"><i class="d-red"></i><i class="d-amb"></i><i class="d-grn"></i></span>
-              <span class="term-title">zero@pipeline &mdash; run</span>
-            </div>
-            <div class="term-body">
-              <span class="tline" style="--d: 0.2s"><span class="t-prompt">$</span> zero run <span class="t-flag">--autonomous</span></span>
-              <span class="tline" style="--d: 0.75s"><span class="t-run">&#9656;</span> <span class="t-agent">PROSPECTOR</span> <span class="t-dim">descubre cuentas ICP&hellip;</span></span>
-              <span class="tline" style="--d: 1.2s"><span class="t-ok">&check;</span> <span class="t-num">128</span> cuentas <span class="t-dim">&middot; cero trabajo manual</span></span>
-              <span class="tline" style="--d: 1.75s"><span class="t-run">&#9656;</span> <span class="t-agent">QUALIFIER</span> <span class="t-dim">filtra ruido, punt&uacute;a ICP&hellip;</span></span>
-              <span class="tline" style="--d: 2.2s"><span class="t-ok">&check;</span> <span class="t-num">43</span> leads <span class="t-dim">sobre el piso de calidad</span></span>
-              <span class="tline" style="--d: 2.75s"><span class="t-run">&#9656;</span> <span class="t-agent">FERNANDA</span> <span class="t-dim">abre conversaciones&hellip;</span></span>
-              <span class="tline" style="--d: 3.2s"><span class="t-ok">&check;</span> <span class="t-num">12</span> reuniones <span class="t-dim">agendadas &middot; pipeline vivo</span></span>
-              <span class="tline t-final" style="--d: 3.75s"><span class="t-prompt">$</span> <span class="tcaret" aria-hidden="true"></span></span>
-            </div>
-          </div>
-
-          <p class="agent-copy" data-reveal>
-            Mientras tu equipo duerme, los agentes de ZeroAI descubren, califican y
-            abren conversaciones. T&uacute; solo recibes reuniones con contexto,
-            listas para cerrar.
-          </p>
-        </section>
-
-        <section class="pricing-section" id="precios">
-          <div class="section-title" data-reveal>
-            <h2>Un plan para cada <em>volumen</em> de pipeline.</h2>
-            <p class="pricing-subtitle">
-              Todos los planes incluyen leads que pasan nuestro gate de calidad
-              &mdash; score ICP m&iacute;nimo, nunca contactos crudos sin filtrar.
-            </p>
-          </div>
-
-          <div class="pricing-grid" id="pricingGrid" data-reveal>
-            <p class="pricing-status">Cargando planes&hellip;</p>
-          </div>
         </section>
 
         <section class="faq-section" id="faq">
@@ -143,76 +199,52 @@
 
           <div class="faq-list" data-reveal>
             <article class="faq-item">
-              <button class="faq-q" type="button" aria-expanded="false">
-                <span>&iquest;De d&oacute;nde salen los leads?</span>
+              <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-1">
+                <span>¿Qué necesitan para configurar mi agente?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
               </button>
-              <div class="faq-a">
-                <p>
-                  Los agentes descubren cuentas y contactos p&uacute;blicos que calzan
-                  con tu ICP &mdash; industria, tama&ntilde;o, regi&oacute;n y se&ntilde;ales
-                  de compra. No compramos bases de datos gen&eacute;ricas ni reciclamos
-                  listas fr&iacute;as.
-                </p>
+              <div class="faq-a" id="faq-1">
+                <p>Tu catálogo, las preguntas que recibes a diario y ejemplos de cómo respondes. También definimos contigo cuándo debe intervenir tu equipo.</p>
               </div>
             </article>
 
             <article class="faq-item">
-              <button class="faq-q" type="button" aria-expanded="false">
-                <span>&iquest;Es legal contactar por estos canales?</span>
+              <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-2">
+                <span>¿Qué incluye la implementación?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
               </button>
-              <div class="faq-a">
-                <p>
-                  Contactamos con datos de contacto profesional/p&uacute;blico y
-                  habilitamos opt-out en cada canal (WhatsApp, email, llamada). Te
-                  acompa&ntilde;amos a validar los requisitos normativos espec&iacute;ficos
-                  de tu industria y pa&iacute;s antes de escalar el volumen.
-                </p>
+              <div class="faq-a" id="faq-2">
+                <p>Configuramos el agente con la información de tu negocio, tu tono y las reglas para derivar consultas a una persona. La implementación es obligatoria y se cobra por separado de la mensualidad.</p>
               </div>
             </article>
 
             <article class="faq-item">
-              <button class="faq-q" type="button" aria-expanded="false">
-                <span>&iquest;Qu&eacute; pasa cuando termina el piloto?</span>
+              <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-3">
+                <span>¿Qué pasa si llego al límite de conversaciones?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
               </button>
-              <div class="faq-a">
-                <p>
-                  Si el piloto valida tu ICP y tus canales, pasas a operaci&oacute;n
-                  continua con precio por consumo (ver &ldquo;Modelo de precio&rdquo;
-                  arriba). No hay renovaci&oacute;n autom&aacute;tica ni permanencia
-                  forzada &mdash; decides t&uacute; si sigues.
-                </p>
+              <div class="faq-a" id="faq-3">
+                <p>Te avisamos antes de que se agote el cupo mensual. Cuando llegas al límite, tu equipo sigue atendiendo por WhatsApp. No cobramos excedentes por sorpresa.</p>
               </div>
             </article>
 
             <article class="faq-item">
-              <button class="faq-q" type="button" aria-expanded="false">
-                <span>&iquest;Reemplaza a mi equipo de ventas?</span>
+              <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-4">
+                <span>¿Hay otros cargos además del plan?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
               </button>
-              <div class="faq-a">
-                <p>
-                  No. ZeroAI arma y califica el pipeline, y abre la conversaci&oacute;n
-                  &mdash; tu equipo (o Fernanda, durante el piloto) cierra. La idea es
-                  que tus vendedores solo hablen con leads con contexto, no que dejen
-                  de vender.
-                </p>
+              <div class="faq-a" id="faq-4">
+                <p>Los precios están en pesos chilenos y se les suma el IVA. Si Meta cobra por mensajes de WhatsApp Business, esos cargos se pagan aparte.</p>
               </div>
             </article>
 
             <article class="faq-item">
-              <button class="faq-q" type="button" aria-expanded="false">
-                <span>&iquest;Cu&aacute;nto demora en dar resultados?</span>
+              <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-5">
+                <span>¿Puedo conectar mi agenda o Instagram con Pymes?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
               </button>
-              <div class="faq-a">
-                <p>
-                  El piloto de 1 mes est&aacute; dise&ntilde;ado para eso: diagnosticar
-                  tu ICP, construir una primera base de oportunidades y validar canales
-                  reales &mdash; al final tienes data concreta para decidir si escalas.
-                </p>
+              <div class="faq-a" id="faq-5">
+                <p>Pymes cubre un número de WhatsApp. No incluye Instagram, voz, campañas, agenda conectada ni integraciones. Si necesitas conectar otros sistemas, cuéntanos cuáles usas para evaluar un plan a medida.</p>
               </div>
             </article>
           </div>
@@ -221,24 +253,20 @@
         <section class="diagnostic-section" id="diagnostico">
           <div class="diagnostic-panel" data-reveal>
             <div class="diagnostic-copy">
-              <h2>Cu&eacute;ntanos tu segmento. Te decimos si vale la pena correr el piloto.</h2>
+              <h2>¿Qué te preguntan por <em>WhatsApp</em>?</h2>
               <p>
-                Tu solicitud entra directo a nuestro CRM y queda en la fila del diagn&oacute;stico.
-                Te respondemos con lo que vimos de tu segmento, sin compromiso.
+                Cuéntanos qué vendes y a quién atiendes. Con esos datos podemos recomendarte
+                un plan según el tipo de consultas que recibes y cuántas conversaciones tienes al mes.
               </p>
-              <div class="local-count">
-                <strong id="waitlistCount">0</strong>
-                <span>solicitudes enviadas desde este navegador</span>
-              </div>
             </div>
 
             <form class="diagnostic-form" id="diagnosticForm">
               <label>
                 Nombre
-                <input name="name" autocomplete="name" required placeholder="Diego" />
+                <input name="name" autocomplete="name" required placeholder="Tu nombre" />
               </label>
               <label>
-                Email
+                Correo electrónico
                 <input name="email" type="email" autocomplete="email" required placeholder="nombre@empresa.com" />
               </label>
               <label>
@@ -247,19 +275,19 @@
               </label>
               <label>
                 Qu&eacute; vendes
-                <input name="offer" required placeholder="Ej: software B2B para revenue" />
+                <input name="offer" required placeholder="Por ejemplo, muebles a medida" />
               </label>
               <label class="wide">
-                Segmento objetivo
+                ¿A quién atiendes y qué consultas recibes?
                 <textarea
                   name="segment"
                   rows="4"
                   required
-                  placeholder="Ej: fintechs LATAM, 50-300 empleados, equipos de revenue o growth"
+                  placeholder="Atendemos a familias que preguntan por medidas y envíos. Recibimos unas 150 consultas al mes."
                 ></textarea>
               </label>
-              <button class="btn btn-accent wide" type="submit">Pedir diagn&oacute;stico y piloto</button>
-              <p class="form-note wide" id="formNote">Te contactamos al correo que dejes. Sin compromiso.</p>
+              <button class="btn btn-accent wide" type="submit">Solicitar recomendación</button>
+              <p class="form-note wide" id="formNote" role="status">Te contactamos al correo que dejes. Sin compromiso.</p>
               <p class="legal-consent wide">
                 Al enviar, aceptas nuestra
                 <a href="./privacidad.html" target="_blank" rel="noopener">Pol&iacute;tica de Privacidad</a>.
@@ -275,21 +303,21 @@
             <a class="brand" href="#top" aria-label="ZeroAI inicio">
               <b>ZER<span class="logo-mark" aria-hidden="true"></span></b><i>AI</i>
             </a>
-            <p>Agentes que descubren, califican y contactan a tu pr&oacute;ximo cliente &mdash; antes que la competencia.</p>
+            <p>IA para tu WhatsApp, adaptada a tu negocio y a tu presupuesto.</p>
           </div>
 
           <nav class="footer-nav" aria-label="Navegaci&oacute;n del pie de p&aacute;gina">
-            <span class="footer-nav-title">Operaci&oacute;n</span>
-            <a href="#sistema">Sistema</a>
+            <span class="footer-nav-title">ZeroAI</span>
+            <a href="#sistema">Cómo funciona</a>
             <a href="#canales">Canales</a>
-            <a href="#agentes">Agentes aut&oacute;nomos</a>
+            <a href="#agentes">Ejemplo</a>
           </nav>
 
           <nav class="footer-nav" aria-label="Navegaci&oacute;n de oferta">
             <span class="footer-nav-title">Oferta</span>
             <a href="#precios">Precios</a>
-            <a href="#faq">FAQ</a>
-            <a href="#diagnostico">Waitlist</a>
+            <a href="#faq">Preguntas frecuentes</a>
+            <a href="#diagnostico">Contacto</a>
             <button type="button" data-chat-open>Hablar con Fernanda</button>
           </nav>
         </div>
@@ -298,13 +326,13 @@
           <span>&copy; 2026 ZeroAI. Todos los derechos reservados.</span>
           <span>
             <a href="./privacidad.html">Pol&iacute;tica de Privacidad</a>
-            &middot; Hecho en Chile, operando en LATAM.
+            &middot; Hecho en Chile.
           </span>
         </div>
       </footer>
     </div>
 
-    <button class="chat-fab" id="chatFab" type="button" aria-label="Abrir chat con Fernanda">
+    <button class="chat-fab" id="chatFab" type="button" aria-label="Solicitar contacto con Fernanda">
       <span class="logo-mark"></span>
     </button>
 
@@ -312,7 +340,7 @@
       <header class="chat-head">
         <div>
           <strong>Habla con Fernanda</strong>
-          <span class="chat-status">Respondemos en minutos</span>
+          <span class="chat-status">Solicitud de contacto</span>
         </div>
         <button class="chat-close" id="chatClose" type="button" aria-label="Cerrar chat">&times;</button>
       </header>
@@ -320,7 +348,7 @@
 
       <div class="chat-body">
         <form class="chat-form" id="chatForm">
-          <p class="chat-intro">Cu&eacute;ntanos qui&eacute;n eres para empezar:</p>
+          <p class="chat-intro">Deja tus datos para que podamos contactarte por WhatsApp.</p>
           <div class="chat-row">
             <input name="firstName" placeholder="Nombre" autocomplete="given-name" required />
             <input name="lastName" placeholder="Apellido" autocomplete="family-name" required />
@@ -335,11 +363,14 @@
               <option value="+51">&#127477;&#127466; +51</option>
               <option value="+1">&#127482;&#127480; +1</option>
             </select>
-            <input name="phone" type="tel" placeholder="Tel&eacute;fono" autocomplete="tel-national" required />
+            <input name="phone" type="tel" pattern=".*[0-9].*" placeholder="Tel&eacute;fono" autocomplete="tel-national" required />
           </div>
-          <button class="btn btn-accent chat-start" type="submit">Iniciar chat</button>
+          <p class="legal-consent">Al enviar, aceptas nuestra
+            <a href="./privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a>.
+          </p>
+          <button class="btn btn-accent chat-start" type="submit">Solicitar contacto</button>
         </form>
-        <div class="chat-thread" id="chatThread" hidden></div>
+        <p class="form-note" id="chatNote" role="status"></p>
       </div>
 
       <footer class="chat-foot">Powered by <b>ZERO</b><i>AI</i></footer>

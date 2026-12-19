@@ -2,6 +2,30 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-19-landing-ejemplos-contacto",
+      "date": "2026-12-19",
+      "type": "change",
+      "title": "Contacto desde ejemplos y guía de planes",
+      "origin": "Pedido de Diego de recuperar la tipografía original y facilitar el contacto desde los ejemplos",
+      "summary": "Satoshi en los títulos, menú móvil y filtro por conversaciones mensuales. El botón «Quiero esto en mi negocio» incluye el ejemplo consultado en la solicitud. Se actualizó el aviso de privacidad.",
+      "status": "Publicado y verificado en producción",
+      "scope": "Landing de ZeroAI",
+      "evidence": "Vercel dpl_GVyhB4jEapnVncCFBjuTi4PNc4Bm. Chromium en siete anchos locales y en la URL pública a 390 y 1440 px. Carga de Satoshi, cambio de ejemplo sin mover el botón, menú, filtro y datos del formulario con envío interceptado.",
+      "pending": "Integración en Git y verificación del envío real al CRM."
+    },
+    {
+      "id": "2026-12-19-landing-planes-whatsapp",
+      "date": "2026-12-19",
+      "type": "change",
+      "title": "Planes de WhatsApp en la landing de ZeroAI",
+      "origin": "Pedido de Diego y aviso de que la URL de Vercel seguía mostrando la versión anterior",
+      "summary": "La portada muestra ejemplos por rubro y destaca Pymes. Los cuatro planes detallan mensualidad, implementación, cupos y alcance. El formulario de Fernanda incluye el plan elegido y distingue una solicitud recibida de un envío pendiente.",
+      "status": "Publicado y verificado en producción",
+      "scope": "Landing pública y aviso de privacidad",
+      "evidence": "Montos y cupos cotejados con PLANES_WHATSAPP de feat/planes-whatsapp-cupos. Chromium en siete anchos de 320 a 1440 px, CRM simulado y 2489 pruebas del repositorio aprobadas. Capturas en docs/capturas/landing/. Vercel dpl_3BTzS9bjY9JeGhas2V3sKoQdZDHN en https://zeroai-landing-ashen.vercel.app/. HTML público idéntico a web/index.html. Se excluyó del reenvío automático a las solicitudes antiguas que solo se guardaban en el navegador.",
+      "pending": "Integración en Git, envío real al CRM y número dedicado de WhatsApp."
+    },
+    {
       "id": "2026-12-19-campanas-alcance",
       "date": "2026-12-19",
       "type": "change",
