@@ -88,6 +88,47 @@ class WhatsAppWebCatalogTest(unittest.TestCase):
         self.assertEqual(bridge.call_args.args[0], "/send-catalog-image")
 
     @mock.patch("zero.whatsapp_web.bridge_request")
+    def test_color_image_sends_video_first(self, bridge):
+        bridge.side_effect = [{"state": "ready", "account": "56987654321"},
+                              {"id": "video-1", "ack": 0}, {"id": "image-1", "ack": 0}]
+        result = send_catalog_image("losetaschile", "56987654321", "56912345678",
+                                    "gama-bordes-piscina.jpeg", "¿Qué color prefiere?")
+        self.assertEqual(result["id"], "image-1")
+        paths = [c.args[0] for c in bridge.call_args_list]
+        self.assertEqual(paths, ["/status", "/send-catalog-video", "/send-catalog-image"])
+        body = bridge.call_args_list[1].args[1]
+        self.assertEqual(body["video"], "colores-borde-vertical.mp4")
+        self.assertTrue(body["caption"])
+
+    @mock.patch("zero.whatsapp_web.bridge_request")
+    def test_color_video_failure_still_sends_image(self, bridge):
+        for video_outcome in (RuntimeError("Puente WhatsApp Web: HTTP 502"), {}):
+            bridge.reset_mock()
+            bridge.side_effect = [{"state": "ready", "account": "56987654321"},
+                                  video_outcome, {"id": "image-1", "ack": 0}]
+            result = send_catalog_image("losetaschile", "56987654321", "56912345678",
+                                        "gama-bordes-piscina.jpeg", "¿Qué color prefiere?")
+            self.assertEqual(result["id"], "image-1")
+            self.assertEqual(bridge.call_count, 3)
+
+    @mock.patch("zero.whatsapp_web.bridge_request")
+    def test_other_images_send_no_video(self, bridge):
+        bridge.side_effect = [{"state": "ready", "account": "56987654321"},
+                              {"id": "image-1", "ack": 0}]
+        send_catalog_image("losetaschile", "56987654321", "56912345678",
+                           "borde-recto-nariz-50x50.png", "Modelo de borde")
+        self.assertNotIn("/send-catalog-video", [c.args[0] for c in bridge.call_args_list])
+
+    def test_color_video_file_is_in_catalog_and_bridge_allowlist(self):
+        from pathlib import Path
+        from zero import config
+        root = Path(__file__).resolve().parents[1]
+        video = root / "frontend/public/catalog/losetaschile" / config.LOSETASCHILE_COLOR_VIDEO
+        self.assertTrue(video.is_file())
+        bridge = (root / "whatsapp-web-bridge/index.js").read_text(encoding="utf-8")
+        self.assertIn(f"'{config.LOSETASCHILE_COLOR_VIDEO}'", bridge)
+
+    @mock.patch("zero.whatsapp_web.bridge_request")
     def test_account_mismatch_never_sends(self, bridge):
         bridge.return_value = {"state": "ready", "account": "56911111111"}
         with self.assertRaisesRegex(RuntimeError, "no coincide"):

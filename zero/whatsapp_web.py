@@ -703,12 +703,28 @@ def send_catalog_image(client_id: str, expected_account: str, to: str,
     if not caption or not caption.strip() or len(caption) > 1024:
         raise ValueError("Descripción de imagen inválida")
     _verified_account(client_id, expected_account)
+    if image in config.LOSETASCHILE_COLOR_VIDEO_WITH_IMAGES:
+        _send_color_video(client_id, number, chat_id)
     result = bridge_request("/send-catalog-image", {
         "to": number, "chat_id": chat_id, "image": image, "caption": caption.strip(),
     }, client_id=client_id)
     if not result.get("id") or result.get("ack") == -1:
         raise RuntimeError("Envío de imagen sin confirmación; revisar antes de reintentar")
     return result
+
+
+def _send_color_video(client_id: str, number: str, chat_id: str) -> None:
+    """Video de colores antes de la imagen de la gama. Es un extra: si falla o queda
+    incierto se registra y sigue la imagen con la pregunta; nunca se reintenta."""
+    try:
+        result = bridge_request("/send-catalog-video", {
+            "to": number, "chat_id": chat_id, "video": config.LOSETASCHILE_COLOR_VIDEO,
+            "caption": config.LOSETASCHILE_COLOR_VIDEO_CAPTION,
+        }, client_id=client_id)
+        if not result.get("id") or result.get("ack") == -1:
+            logging.warning("Video de colores sin confirmación; sigue la imagen")
+    except RuntimeError as exc:
+        logging.warning("Video de colores no enviado: %s", exc)
 
 
 def catalog_pdf_matches_prices(category: str, prices: Dict[str, Any]) -> bool:

@@ -81,6 +81,8 @@ const catalogImages = new Set([
   'deck-50x50.jpeg', 'esquina-piscina-50x50.jpeg',
   'extension-borde-piscina-50x50.jpeg',
 ])
+// Videos del catálogo (video de colores, config.LOSETASCHILE_COLOR_VIDEO).
+const catalogVideos = new Set(['colores-borde-vertical.mp4'])
 const catalogDir = path.resolve(__dirname, '../frontend/public/catalog/losetaschile')
 // Catálogos PDF de diseño; solo se envían con static_pdf === true.
 const CATALOG_PDFS = Object.freeze({
@@ -760,6 +762,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
   if (req.method === 'POST' && (req.url === '/send-group' || req.url === '/send-catalog-image' ||
+                                req.url === '/send-catalog-video' ||
                                 req.url === '/send-catalog-document' ||
                                 req.url === '/send-delivery-poll' || req.url === '/send-poll')) {
     if (state !== 'ready') return respond(res, 503, { error: 'WhatsApp Web is not ready' })
@@ -829,6 +832,25 @@ const server = http.createServer(async (req, res) => {
           'document', caption, body)
         return result ? respond(res, 200, result)
           : respond(res, 502, { error: 'Catalog document outcome uncertain; review chat before retry' })
+      }
+      if (req.url === '/send-catalog-video') {
+        if (!actsFor(clientId, 'losetaschile')) return respond(res, 403, { error: 'catalog video not allowed for this account' })
+        const number = String(body.to || '').replace(/\D/g, '')
+        const chatId = String(body.chat_id || `${number}@c.us`)
+        const video = String(body.video || '')
+        const caption = String(body.caption || '').trim()
+        if (!/^\d{8,15}$/.test(number) || !/^\d{8,20}@(c\.us|lid)$/.test(chatId) ||
+            (chatId.endsWith('@c.us') && chatId.split('@')[0] !== number) ||
+            !catalogVideos.has(video) || !caption || caption.length > 1024) {
+          return respond(res, 400, { error: 'invalid recipient, catalog video or caption' })
+        }
+        const media = MessageMedia.fromFilePath(path.resolve(catalogDir, video))
+        await prepareMediaSend()
+        const result = await sendAndConfirm(chatId, media, { caption }, message =>
+          message.type === 'video' && (message.caption === caption ||
+            message._data?.caption === caption), 'video', caption, body)
+        return result ? respond(res, 200, result)
+          : respond(res, 502, { error: 'Video send outcome uncertain; review chat before retry' })
       }
       const number = String(body.to || '').replace(/\D/g, '')
       const chatId = String(body.chat_id || `${number}@c.us`)
