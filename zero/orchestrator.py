@@ -21,6 +21,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import consumo, planes
 from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUESTO_ACUSE_CLIENTE, REVIEW_GROUP_NOTICE_ASK_CHARS,
                      REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS, REVIEW_GROUP_NOTICE_NO_NAME,
                      REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
@@ -2001,7 +2002,8 @@ class Zero:
                   "quote": quote or {}, "greeting": greeting},
             constraints=Constraints(channels=[channel]),
         )
-        resp = self.dispatch("CONCIERGE", task)
+        with consumo.a_nombre_de(client_id):
+            resp = self.dispatch("CONCIERGE", task)
         result = dict(resp.result or {})
         failures = (check_reply(result) if local_whatsapp and channel == "whatsapp" else
                     ["respuesta vacía"] if not isinstance(result.get("reply"), str) or
@@ -2014,7 +2016,8 @@ class Zero:
                 ". Devuelve JSON con reply no vacío e intent válido, sin cifras inventadas.",
                 data=task.data, constraints=task.constraints,
             )
-            resp = self.dispatch("CONCIERGE", retry)
+            with consumo.a_nombre_de(client_id):
+                resp = self.dispatch("CONCIERGE", retry)
             result = dict(resp.result or {})
             failures = (check_reply(result) if local_whatsapp and channel == "whatsapp" else
                         ["respuesta vacía"] if not isinstance(result.get("reply"), str) or
@@ -2487,7 +2490,11 @@ class Zero:
             prior_turns = prior_turns[-200:]
         agent_led = (client_id == "losetaschile" and channel == "whatsapp" and
                      LOSETASCHILE_AGENT.get("modo") == "conduce")
-        if agent_led:
+        # Plan del agente (zero/planes.py): cupo mensual y tope diario antes de llamar al modelo.
+        # PoolEdge (agent_led) revisa su propio tope dentro de losetas_agent.
+        blocked_reason = (planes.admitir(self.memory, client_id, key, controlar_tope=not agent_led)
+                          if channel == "whatsapp" else None)
+        if agent_led and not blocked_reason:
             from .losetas_agent import responder as agent_reply
             res = agent_reply(
                 text, prior_turns, knowledge=client_data(self.memory, client_id).knowledge(),
@@ -2495,9 +2502,12 @@ class Zero:
                 nombres=[name_from_profile or "", rec.get("name") or "",
                          self.memory.clients.get(client_id, {}).get(
                              "whatsapp_display_names", {}).get(key) or ""])
-        else:
+        elif not blocked_reason:
             res = self.converse_result(client_id, text, lead=rec, channel=channel,
                                        history=prior_turns)
+        if blocked_reason:
+            # Sin cupo o sin tope: el modelo no se llama y el mensaje va a atención humana.
+            res = {"reply": "", "intent": "handoff", "review_reason": blocked_reason}
         menu_turns = (without_choice_slips(prior_turns)
                       if client_id == "losetaschile" and channel == "whatsapp" else [])
         open_order = current_order(menu_turns)
@@ -2531,7 +2541,12 @@ class Zero:
                 self.memory.path is not None or type(self.memory) is not SessionMemory):
             fresh_memory = (type(self.memory)(str(self.memory.path)) if self.memory.path is not None
                             else type(self.memory)())
+            # El contador del plan viaja a la memoria recién leída y se guarda con el save normal
+            # del turno: un save extra aquí agrandaría la carrera de último-escritor-gana.
+            uso_plan = (self.memory.clients.get(client_id) or {}).get("uso_whatsapp")
             self.memory = fresh_memory
+            if uso_plan is not None:
+                self.memory.clients.setdefault(client_id, {})["uso_whatsapp"] = uso_plan
             fresh_profile = self.memory.get_client_agent_profile(client_id)
             if fresh_profile.get("response_mode") == "manual" or \
                     fresh_memory.get_whatsapp_handoff(client_id, handoff_key):
@@ -3009,6 +3024,8 @@ class Zero:
             if delivery["status"] == "sent":
 
                 self.memory.add_turn(client_id, key, "agent", reply)
+                if channel == "whatsapp":
+                    planes.registrar_respuesta(self.memory, client_id)
                 if res.get("attention"):
                     # Answered, but a person still has to act: it goes to the
                     # dashboard's attention list with this chat attached.

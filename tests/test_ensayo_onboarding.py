@@ -179,7 +179,8 @@ class ConsumoDelBackend(unittest.TestCase):
 
     def test_sonnet_tiene_precio_en_config(self):
         self.assertIn("claude-sonnet-5-5", config.LLM_PRECIOS_USD_POR_MTOK)
-        self.assertEqual(config.WHATSAPP_ENGINE["anthropic"]["model"], "claude-sonnet-5-5")
+        # El motor de WhatsApp (Opus) también debe tener precio, o su gasto se anotaría en 0.
+        self.assertIn(config.WHATSAPP_ENGINE["anthropic"]["model"], config.LLM_PRECIOS_USD_POR_MTOK)
 
     def test_sin_ruta_va_al_registro_por_defecto(self):
         with mock.patch("zero.consumo.registrar") as reg:

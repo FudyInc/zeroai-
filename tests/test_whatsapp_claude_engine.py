@@ -87,16 +87,32 @@ class ClaudePolicyTest(unittest.TestCase):
         self.assertEqual(eng["primary"], "anthropic")
         cfg = eng["anthropic"]
         self.assertTrue(cfg["enabled"])
-        self.assertEqual(cfg["model"], "claude-sonnet-5-5")
+        self.assertEqual(cfg["model"], "claude-opus-5-5")
         self.assertEqual(cfg["key_env"], "ANTHROPIC_API_KEY")
         self.assertEqual(cfg["base_url"], "https://api.anthropic.com")
         # Sonnet 5.5 rechaza {"type": "disabled"} con 400.
-        self.assertEqual(cfg["thinking"], {"type": "between_tools"})
+        self.assertNotIn("thinking", cfg)
+        self.assertEqual(cfg["effort"], "low")
         self.assertTrue(cfg["cache_system"])
         self.assertLessEqual(cfg["timeout_s"], 60)
         # Groq sigue encendido: es el respaldo.
         self.assertTrue(eng["cloud"]["enabled"])
         self.assertFalse(eng["local_backup"])
+
+
+class ThinkingOpusTest(unittest.TestCase):
+    def test_opus_5_5_solo_recibe_thinking_adaptive(self):
+        """Opus 5.5 solo acepta omitir `thinking` o {"type": "adaptive"}; otro valor es un 400."""
+        for nombre, cfg in (("WHATSAPP_ENGINE", config.WHATSAPP_ENGINE["anthropic"]),
+                            ("LOSETASCHILE_AGENT", config.LOSETASCHILE_AGENT)):
+            if "opus-5-5" in cfg["model"] and "thinking" in cfg:
+                self.assertEqual(cfg["thinking"], {"type": "adaptive"}, nombre)
+        agents, _ = _agents()
+        claude = agents["CONCIERGE"].backend.primary
+        claude.complete("s", "u", "claude-opus-5-5")
+        req = _FakeAnthropic.instances[-1].requests[-1]
+        if "opus-5-5" in req["model"] and "thinking" in req:
+            self.assertEqual(req["thinking"], {"type": "adaptive"})
 
 
 class ClaudeWiringTest(unittest.TestCase):
@@ -107,7 +123,7 @@ class ClaudeWiringTest(unittest.TestCase):
         backend = agents["CONCIERGE"].backend
         self.assertIsInstance(backend, FallbackBackend)
         self.assertIsInstance(backend.primary, AnthropicBackend)
-        self.assertEqual(backend.primary.model, "claude-sonnet-5-5")
+        self.assertEqual(backend.primary.model, "claude-opus-5-5")
         cloud = backend.secondary
         self.assertIsInstance(cloud, FallbackBackend)
         self.assertIsInstance(cloud.primary, LocalBackend)
@@ -126,8 +142,9 @@ class ClaudeWiringTest(unittest.TestCase):
         out = claude.complete("SISTEMA", "usuario", "claude-opus-4-8", max_tokens=4096)
         self.assertEqual(out, '{"reply": "claude"}')
         req = _FakeAnthropic.instances[-1].requests[-1]
-        self.assertEqual(req["model"], "claude-sonnet-5-5")       # gana el de WhatsApp
-        self.assertEqual(req["thinking"], {"type": "between_tools"})
+        self.assertEqual(req["model"], "claude-opus-5-5")       # gana el de WhatsApp
+        self.assertNotIn("thinking", req)
+        self.assertEqual(req["output_config"], {"effort": "low"})
         self.assertEqual(req["max_tokens"], config.WHATSAPP_ENGINE["anthropic"]["max_tokens"])
         self.assertEqual(req["system"], [{"type": "text", "text": "SISTEMA",
                                           "cache_control": {"type": "ephemeral"}}])
@@ -206,7 +223,7 @@ class ClaudeStatusTest(unittest.TestCase):
             st = api._whatsapp_engine_status()
         self.assertEqual(st["primary"], "anthropic")
         self.assertTrue(st["anthropic"]["active"])
-        self.assertEqual(st["anthropic"]["model"], "claude-sonnet-5-5")
+        self.assertEqual(st["anthropic"]["model"], "claude-opus-5-5")
         self.assertNotIn("sk-ant-secreta", repr(st))
 
     def test_status_without_key_says_groq(self):

@@ -15,6 +15,7 @@ import binascii
 import json
 import logging
 import re
+import math
 import os
 import subprocess
 import threading
@@ -22,7 +23,7 @@ import time
 import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Dict, Literal, Optional
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -1696,7 +1697,7 @@ def _whatsapp_anthropic_backend():
             api_key=key, model=cfg["model"], base_url=cfg.get("base_url"),
             timeout=float(cfg.get("timeout_s") or 30.0),
             max_retries=int(cfg.get("max_retries") if cfg.get("max_retries") is not None else 1),
-            max_tokens_cap=cfg.get("max_tokens"), thinking=cfg.get("thinking"),
+            max_tokens_cap=cfg.get("max_tokens"), thinking=cfg.get("thinking"), effort=cfg.get("effort"),
             cache_system=bool(cfg.get("cache_system")), require_text=True)
     except Exception:   # noqa: BLE001 — sin SDK o mal configurado: sigue la nube
         return None
@@ -3026,6 +3027,8 @@ def get_agent_profile(client: str):
 @app.post("/api/agent-profile")
 def set_agent_profile(client: str, body: AgentProfileBody):
     memory = make_memory(STATE_PATH)
+    if hasattr(memory, "reload"):
+        memory.reload()   # no pisar lo que otro proceso guardó desde que se leyó
     number = "".join(c for c in body.whatsapp_number if c.isdigit())
     if body.whatsapp_number.strip() and not 8 <= len(number) <= 15:
         raise HTTPException(status_code=400, detail="el número de WhatsApp debe tener 8 a 15 dígitos")
@@ -3047,10 +3050,56 @@ def set_agent_profile(client: str, body: AgentProfileBody):
                **({} if sin_modo else {"quote_mode": modo}),
                "response_mode": body.response_mode,
                "offer_flow": client == "zeroai"}
+    # El plan (precio y cupos) no se edita desde aquí: lo cambia POST /api/whatsapp-plan, que
+    # ningún rol de contenido tiene. Este endpoint solo lo conserva al guardar el perfil.
+    previous = memory.get_client_agent_profile(client)
+    profile.update({k: previous[k] for k in ("plan", "plan_override") if previous.get(k)})
     paused = _switch_response_mode(memory, client, body.response_mode)
     memory.set_client_agent_profile(client, profile)
     memory.save()
     return {"client": client, "profile": profile, "paused_chats": len(paused)}
+
+
+@app.get("/api/whatsapp-plan")
+def get_whatsapp_plan(client: str):
+    """Plan del agente de WhatsApp del cliente y su consumo del mes (solo lectura)."""
+    from zero import planes
+    return planes.estado(make_memory(STATE_PATH), client)
+
+
+class WhatsappPlanBody(BaseModel):
+    plan: Literal["pymes", "esencial", "ventas", "a_medida"]
+    # Solo a_medida: cupo_conversaciones, cupo_respuestas, tope_diario_usd (null = sin límite).
+    plan_override: Dict[str, Optional[float]] = {}
+
+
+@app.post("/api/whatsapp-plan")
+def set_whatsapp_plan(client: str, body: WhatsappPlanBody):
+    """Asigna el plan del agente de WhatsApp. Sin permiso para roles de contenido (fail-closed)."""
+    from zero import planes
+    from zero.config import PLAN_WHATSAPP_CAMPOS_OVERRIDE, PLAN_WHATSAPP_CLIENTES
+    if client in PLAN_WHATSAPP_CLIENTES:
+        raise HTTPException(status_code=409, detail="el plan de este cliente está fijado en config.py")
+    override = body.plan_override
+    if override and body.plan != "a_medida":
+        raise HTTPException(status_code=400, detail="plan_override solo aplica al plan a_medida")
+    if (set(override) - set(PLAN_WHATSAPP_CAMPOS_OVERRIDE)
+            or any(v is not None and not (math.isfinite(v) and v >= 0) for v in override.values())):
+        raise HTTPException(status_code=400, detail="plan_override inválido: "
+                            f"claves {list(PLAN_WHATSAPP_CAMPOS_OVERRIDE)}, valores >= 0")
+    memory = make_memory(STATE_PATH)
+    if hasattr(memory, "reload"):
+        memory.reload()
+    if client not in memory.clients:
+        raise HTTPException(status_code=404, detail="cliente no encontrado")
+    profile = dict(memory.get_client_agent_profile(client))
+    profile["plan"] = body.plan
+    profile.pop("plan_override", None)
+    if override:
+        profile["plan_override"] = override
+    memory.set_client_agent_profile(client, profile)
+    memory.save()
+    return planes.estado(memory, client)
 
 
 def _switch_response_mode(memory, client: str, mode: str) -> list:

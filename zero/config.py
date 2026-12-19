@@ -772,6 +772,42 @@ LOSETASCHILE_AGENT = {
     # y se avisa a Diego; el saldo dura aunque haya un día raro.
     "tope_diario_usd": 1.0,
 }
+# --- Planes del agente de WhatsApp (decisión de Diego, 2026-12-19) -----------------------
+# Todo agente de cliente opera con Claude Opus 5.5 como mínimo, en todos los planes: el margen
+# se protege con precio, cupos y tope diario, nunca bajando de modelo. Precios en CLP + IVA.
+# Distinto de TIERS (por leads, pipeline histórico): esto es lo que se cobra por el agente.
+# `cupo_*` None = sin cupo. Lo que ocurra primero (conversaciones o respuestas) agota el cupo.
+PLANES_WHATSAPP = {
+    "pymes": {"nombre": "Pymes", "precio_mensual_clp": 79_000, "implementacion_clp": 99_000,
+              "cupo_conversaciones": 200, "cupo_respuestas": 1_000, "tope_diario_usd": 1.0},
+    "esencial": {"nombre": "Esencial", "precio_mensual_clp": 149_000, "implementacion_clp": 190_000,
+                 "cupo_conversaciones": 600, "cupo_respuestas": 3_000, "tope_diario_usd": 1.5},
+    "ventas": {"nombre": "Ventas", "precio_mensual_clp": 249_000, "implementacion_clp": 390_000,
+               "cupo_conversaciones": 1_200, "cupo_respuestas": 6_000, "tope_diario_usd": 2.5},
+    # «Desde»: el precio real se pacta por cliente. Cupo y tope se pisan por cliente (abajo);
+    # sin override, sin cupo y con este tope.
+    "a_medida": {"nombre": "A medida", "precio_mensual_clp": 450_000, "implementacion_clp": 900_000,
+                 "cupo_conversaciones": None, "cupo_respuestas": None, "tope_diario_usd": 2.0},
+}
+# Clientes sin plan asignado: el más chico. Un cliente sin configurar no puede costar más
+# de lo que el plan más barato soporta.
+PLAN_WHATSAPP_DEFAULT = "pymes"
+# Claves de un plan que un override por cliente puede pisar (solo en a_medida).
+PLAN_WHATSAPP_CAMPOS_OVERRIDE = ("cupo_conversaciones", "cupo_respuestas", "tope_diario_usd")
+# Planes fijados por código (no por el perfil del dashboard). PoolEdge: a medida, sin cupo y
+# con el tope que ya tenía su agente (LOSETASCHILE_AGENT, fuente única).
+PLAN_WHATSAPP_CLIENTES = {
+    "losetaschile": {"plan": "a_medida", "cupo_conversaciones": None, "cupo_respuestas": None,
+                     "tope_diario_usd": LOSETASCHILE_AGENT["tope_diario_usd"]},
+    # El agente de ventas de la propia agencia (recibe los leads de la landing): un pico de
+    # leads no puede mandarlo a atención humana por cupo.
+    DEFAULT_INBOUND_CLIENT_ID: {"plan": "a_medida", "cupo_conversaciones": None,
+                                "cupo_respuestas": None, "tope_diario_usd": 2.0},
+}
+WHATSAPP_VENTANA_CONVERSACION_H = 24   # una conversación = ventana de 24 h por contacto
+WHATSAPP_CUPO_UMBRAL_AVISO = 0.8       # al 80% del cupo se avisa al dueño, una vez por mes y umbral
+WHATSAPP_AVISO_CUPO_THROTTLE_MIN = 12 * 60   # cupo agotado / tope diario: reaviso como máximo cada 12 h
+WHATSAPP_AVISO_UMBRAL_REINTENTO_MIN = 60     # aviso del 80% que no salió: se reintenta como máximo cada hora
 # Cierres que no necesitan respuesta («gracias», 👍, stickers) cuando el agente ya habló en
 # el chat: se guarda el mensaje y no se llama al modelo. Silencio antes que error.
 LOSETASCHILE_CIERRES_SIN_RESPUESTA = (
@@ -784,7 +820,7 @@ LOSETASCHILE_CIERRES_SIN_RESPUESTA = (
 LLM_PRECIOS_USD_POR_MTOK = {
     "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0,
                         "cache_write_1h": 8.0},
-    # Sonnet 5.5, el motor del agente general de WhatsApp. Derivado de lo medido el
+    # Sonnet 5.5, hasta el 2026-12-19 el motor del agente general de WhatsApp. Derivado de lo medido el
     # 2026-11-11 (~3 200 entrada + ~100 salida = 0,0074 USD sin caché) y de la
     # proporción 1:2 frente a Opus; confirmar contra el precio oficial.
     "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.10, "cache_write": 2.5,
@@ -902,7 +938,7 @@ MAX_INBOUND_MESSAGE_CHARS = 2000
 
 # La key de Anthropic (ANTHROPIC_API_KEY) es SOLO para el agente de WhatsApp.
 # Decisión de Diego, 2026-11-11: cargó USD 5 sin recarga automática para que
-# Sonnet 5.5 conteste WhatsApp. Prospección, seguimientos, acciones del dashboard
+# el agente de WhatsApp conteste (hoy con Opus 5.5). Prospección, seguimientos, acciones del dashboard
 # y el scheduler no la usan aunque la key exista. Para abrirla a otro uso hace
 # falta una decisión explícita de Diego.
 ANTHROPIC_KEY_WHATSAPP_ONLY = True
@@ -963,18 +999,22 @@ WHATSAPP_ENGINE = {
     "local_backup": False,
     "anthropic": {
         "enabled": True,
-        "model": "claude-sonnet-5-5",
+        # Opus 5.5 como mínimo en todos los planes (Diego, 2026-12-19): Sonnet no es
+        # lo bastante fiable para negocios. El margen lo cuidan PLANES_WHATSAPP.
+        "model": "claude-opus-5-5",
         "key_env": "ANTHROPIC_API_KEY",
         # Explícito a propósito: el SDK obedece ANTHROPIC_BASE_URL del entorno, y en
         # esta máquina esa variable puede apuntar a un proxy que no es la cuenta de ZERO.
         "base_url": "https://api.anthropic.com",
-        # Si Claude tarda más, contesta Groq: el cliente no espera.
-        "timeout_s": 30.0,
+        # Si Claude tarda más, contesta Groq: el cliente no espera. Opus tarda más que
+        # Sonnet; 60 s es lo que ya usa el agente de PoolEdge.
+        "timeout_s": 60.0,
         "max_retries": 1,
         "max_tokens": 2048,
-        # Sonnet 5.5 no acepta {"type": "disabled"} (400): este es su «sin pensar».
-        # Un reply de WhatsApp no necesita razonamiento extendido y sale más barato.
-        "thinking": {"type": "between_tools"},
+        # Opus 5.5 solo acepta omitir `thinking` o {"type": "adaptive"} (siempre activo):
+        # no se manda `thinking`. La profundidad se controla con `effort` (output_config),
+        # como el agente de PoolEdge. Un reply de WhatsApp no necesita razonar mucho.
+        "effort": "low",
         # El prompt de sistema se cachea: desde la segunda llamada en 5 minutos la
         # parte fija se cobra a 0,10 USD por millón en vez de 2.
         "cache_system": True,
