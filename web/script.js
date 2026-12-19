@@ -338,6 +338,14 @@ const priceHint = priceHelp.textContent;
 const initialPrices = Array.from(exchanges, (item) => item.querySelector("strong").textContent.slice(1));
 const clp = new Intl.NumberFormat("es-CL");
 
+const showReset = (visible) => resetPrice.classList.toggle("is-off", !visible);
+const setPriceError = (message) => {
+  samplePrice.toggleAttribute("aria-invalid", Boolean(message));
+  priceHelp.classList.toggle("is-error", Boolean(message));
+  priceHelp.textContent = message || priceHint;
+};
+const PRICE_ERROR = "Solo números enteros, hasta 8 cifras.";
+
 const renderCatalog = () => {
   const exchange = exchanges[activeExample];
   const { shop, item, special } = exchange.dataset;
@@ -348,39 +356,94 @@ const renderCatalog = () => {
   document.querySelector("#customerRequest").textContent = messages[2].textContent;
   sampleReply.replaceChildren(...messages[1].cloneNode(true).childNodes);
   samplePrice.value = sampleReply.querySelector("strong").textContent.slice(1);
-  samplePrice.removeAttribute("aria-invalid");
-  priceHelp.textContent = priceHint;
-  resetPrice.hidden = samplePrice.value === initialPrices[activeExample];
+  setPriceError("");
+  showReset(samplePrice.value !== initialPrices[activeExample]);
 };
 
 samplePrice.addEventListener("focus", () => samplePrice.select());
 samplePrice.addEventListener("input", () => {
   const raw = samplePrice.value.trim().replace(/^\$\s*/, "");
+  // Campo vacío mientras se escribe: no es un error todavía; al salir se repone el último precio.
+  if (raw === "") {
+    setPriceError("");
+    return;
+  }
   const digits = raw.replaceAll(".", "");
   const amount = Number(digits);
   if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(raw) || amount < 1 || digits.length > 8) {
-    samplePrice.setAttribute("aria-invalid", "true");
-    priceHelp.textContent = "Usa un precio entero de hasta 8 cifras. Se mantiene el último precio válido.";
-    resetPrice.hidden = false;
+    setPriceError(PRICE_ERROR);
+    showReset(true);
     return;
   }
-  samplePrice.removeAttribute("aria-invalid");
-  priceHelp.textContent = priceHint;
+  setPriceError("");
   const formatted = clp.format(amount);
   exchanges[activeExample].querySelector("strong").textContent = "$" + formatted;
   sampleReply.querySelector("strong").textContent = "$" + formatted;
-  resetPrice.hidden = formatted === initialPrices[activeExample];
+  showReset(formatted !== initialPrices[activeExample]);
 });
 samplePrice.addEventListener("blur", () => {
-  if (!samplePrice.hasAttribute("aria-invalid")) {
-    samplePrice.value = sampleReply.querySelector("strong").textContent.slice(1);
-  }
+  // Al salir del campo siempre queda el último precio válido, ya formateado.
+  samplePrice.value = sampleReply.querySelector("strong").textContent.slice(1);
+  setPriceError("");
 });
 resetPrice.addEventListener("click", () => {
   exchanges[activeExample].querySelector("strong").textContent = "$" + initialPrices[activeExample];
   renderCatalog();
   samplePrice.focus({ preventScroll: true });
 });
+
+// ---- Alto reservado -------------------------------------------------------
+// El chat, la respuesta, el catálogo y la bandeja cambian de texto según el rubro y el precio.
+// Se mide cada uno con el peor caso (precio de 8 cifras, cada rubro, aviso de error) y se
+// fija ese alto mínimo, para que nada en la página salte al usar la demostración.
+const LONGEST_PRICE = "$99.999.999";
+const reserveTargets = [
+  ".conversation", "#sampleReply", ".catalog .source", "#derivacion .inbox", "#derivacion .notice",
+].map((selector) => document.querySelector(selector)).filter(Boolean);
+
+const swapText = (pairs) => {
+  const saved = pairs.map(([node]) => node.textContent);
+  pairs.forEach(([node, text]) => { node.textContent = text; });
+  return () => pairs.forEach(([node], i) => { node.textContent = saved[i]; });
+};
+
+const reserveHeights = () => {
+  reserveTargets.forEach((el) => { el.style.minHeight = ""; });
+  const max = new Map(reserveTargets.map((el) => [el, el.offsetHeight]));
+  const measure = () => reserveTargets.forEach((el) => max.set(el, Math.max(max.get(el), el.offsetHeight)));
+  const replySnapshot = Array.from(sampleReply.childNodes, (n) => n.cloneNode(true));
+  const helpClass = priceHelp.className;
+  const chatPrices = Array.from(exchanges, (ex) => [ex.querySelector("strong"), LONGEST_PRICE]);
+  const restoreChat = swapText(chatPrices);
+  priceHelp.classList.add("is-error");
+  const variants = Array.from(exchanges).flatMap((exchange) => [priceHint, PRICE_ERROR].map((help) => [exchange, help]));
+  variants.forEach(([exchange, help]) => {
+    const { shop, item, special, reason, notice } = exchange.dataset;
+    const messages = exchange.querySelectorAll("p");
+    sampleReply.replaceChildren(...messages[1].cloneNode(true).childNodes);
+    const restore = swapText([
+      [document.querySelector("#catalogShop"), shop],
+      [document.querySelector("#catalogItem"), item],
+      [document.querySelector("#catalogSpecial"), special],
+      [priceHelp, help],
+      [document.querySelector("#handoffShop"), shop],
+      [document.querySelector("#reason"), reason],
+      [document.querySelector("#ownerMessage"), notice],
+      [document.querySelector("#customerRequest"), messages[2].textContent],
+    ]);
+    measure();
+    restore();
+  });
+  restoreChat();
+  priceHelp.className = helpClass;
+  sampleReply.replaceChildren(...replySnapshot);
+  reserveTargets.forEach((el) => {
+    const box = getComputedStyle(el).boxSizing === "border-box" ? 0
+      : parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom)
+        + parseFloat(getComputedStyle(el).borderTopWidth) + parseFloat(getComputedStyle(el).borderBottomWidth);
+    el.style.minHeight = max.get(el) - box + "px";
+  });
+};
 
 let firstView;
 const playExample = (index, animate = true) => {
@@ -416,6 +479,16 @@ takeChat.addEventListener("click", () => {
 });
 reducedMotion.addEventListener("change", finishExample);
 playExample(0, false);
+reserveHeights();
+document.fonts?.ready.then(reserveHeights);
+let reserveFrame;
+let lastWidth = innerWidth;
+window.addEventListener("resize", () => {
+  if (innerWidth === lastWidth) return; // en móvil, la barra del navegador cambia solo el alto
+  lastWidth = innerWidth;
+  cancelAnimationFrame(reserveFrame);
+  reserveFrame = requestAnimationFrame(reserveHeights);
+});
 if (!reducedMotion.matches && "IntersectionObserver" in window) {
   const conversation = document.querySelector(".conversation");
   exchanges[0].querySelectorAll("p:not(:first-child)").forEach((p) => p.classList.add("pending"));

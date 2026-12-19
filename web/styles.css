@@ -483,8 +483,23 @@ main > section:not(.hero, .legal-section) {
   padding: 0;
   font-variant-numeric: tabular-nums;
 }
-.price-field:focus-within { outline: 2px solid var(--gold-deep); }
+/* El campo hereda las reglas globales de input (borde, radio, sombra y anillo de foco);
+   aquí se anulan para que el único foco visible sea el del recuadro dorado. */
+.price-field input,
+.price-field input:focus,
+.price-field input:focus-visible {
+  min-height: 44px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+}
+.price-field:focus-within { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+.price-field:has([aria-invalid="true"]) { border-bottom-color: #b4532a; }
 #priceHelp { margin: 20px 0 0; line-height: 1.5; }
+#priceHelp.is-error { color: #9a4321; }
+/* «Restaurar precio» conserva su lugar aunque esté oculto: la tarjeta no cambia de alto. */
+#resetPrice.is-off { visibility: hidden; }
 #resetPrice {
   border: 0;
   background: none;
