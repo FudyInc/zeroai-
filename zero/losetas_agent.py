@@ -30,8 +30,9 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
-from . import consumo
+from . import consumo, planes
 from .alerts import notify_owner
+from .planes import TopeDiarioAlcanzado  # noqa: F401 — se importa desde aquí
 from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_CIERRES_SIN_RESPUESTA, LOSETASCHILE_SALUDO_ANUNCIO,
                      LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA, LOSETASCHILE_BORDER_MODELS, LOSETASCHILE_PAVER_PRICE_IDS,
                      LOSETASCHILE_PRICE_ID_CONTRAESQUINA, LOSETASCHILE_PRICE_ID_CURVA,
@@ -433,10 +434,6 @@ def _bloques_usuario(user: str) -> List[Dict[str, Any]]:
             {"type": "text", "text": user[corte:]}]
 
 
-class TopeDiarioAlcanzado(RuntimeError):
-    """El agente ya gastó hoy el tope diario configurado."""
-
-
 def _system_con_cache(system: str) -> List[Dict[str, Any]]:
     """El manual del agente, cacheado con el TTL de la config (1 h: es igual para todos los chats)."""
     cache: Dict[str, Any] = {"type": "ephemeral"}
@@ -454,9 +451,7 @@ def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
     key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
     if not key:
         raise RuntimeError("Falta ANTHROPIC_API_KEY para el agente")
-    tope = cfg.get("tope_diario_usd")
-    if tope is not None and consumo.gasto_hoy("losetaschile") >= float(tope):
-        raise TopeDiarioAlcanzado(f"Tope diario de USD {float(tope):.2f} alcanzado")
+    planes.verificar_tope("losetaschile")  # tope del plan (a_medida; override = LOSETASCHILE_AGENT)
     client = anthropic.Anthropic(api_key=key, base_url="https://api.anthropic.com",
                                  timeout=float(cfg["timeout_s"]), max_retries=1)
     try:
@@ -542,7 +537,7 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
         if isinstance(exc, TopeDiarioAlcanzado):
             motivo = "Tope diario de gasto del agente alcanzado"
             notify_owner("⚠️ El agente de PoolEdge llegó al tope de gasto de hoy "
-                         f"(USD {float(LOSETASCHILE_AGENT.get('tope_diario_usd') or 0):.2f}). "
+                         f"(USD {float(planes.tope_diario_usd('losetaschile') or 0):.2f}). "
                          "Hasta medianoche los mensajes nuevos quedan en Atención.",
                          kind="tope_diario_claude", throttle_minutes=12 * 60)
         else:

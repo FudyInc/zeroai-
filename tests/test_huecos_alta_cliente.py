@@ -39,16 +39,16 @@ class ChecklistPuenteWebTest(unittest.TestCase):
 
 
 class QuoteModeDefaultTest(unittest.TestCase):
-    def test_default_es_manual(self):
-        self.assertEqual(QUOTE_MODE_DEFAULT, "manual")
+    def test_default_es_precios(self):
+        self.assertEqual(QUOTE_MODE_DEFAULT, "precios")
 
-    def test_cliente_sin_perfil_no_cotiza_automatico(self):
+    def test_cliente_sin_perfil_dice_precios_sin_cotizar_automatico(self):
         import api
         mem = SessionMemory(None)
         mem.register_client("tienda", "STARTER")
         with mock.patch.object(api, "make_memory", return_value=mem):
             listo = api.whatsapp_client_readiness("tienda")
-        self.assertEqual(listo["quote_mode"], "manual")
+        self.assertEqual(listo["quote_mode"], "precios")
         self.assertEqual(listo["response_mode"], "automatic")   # el modo de respuesta no cambia
 
 

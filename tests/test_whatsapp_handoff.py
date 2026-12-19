@@ -8,7 +8,8 @@ from zero.agents import build_agents
 from zero.crm import CRM
 from zero.config import (LOSETASCHILE_FALLBACK_GREETINGS as WHATSAPP_FALLBACK_GREETINGS,
                          LOSETASCHILE_FALLBACK_GREETINGS_NAMED as WHATSAPP_FALLBACK_GREETINGS_NAMED,
-                         WHATSAPP_HUMAN_REQUEST_ACK, WHATSAPP_REVIEW_NOTICES)
+                         WHATSAPP_HUMAN_REQUEST_ACK, WHATSAPP_REVIEW_NOTICES,
+                         WHATSAPP_DERIVACION_NOTICES)
 from zero.contracts import AgentResponse
 from zero.memory import SessionMemory
 from zero.losetas_shipping import (DELIVERY_LOCATION_PROMPT, DELIVERY_POLL_LOCATION,
@@ -179,8 +180,11 @@ class WhatsAppHandoffTest(unittest.TestCase):
         self.assertEqual(dispatch.call_count, 2)
         self.assertTrue(result["manual_review"])
         body = self.zero._deliver.call_args.args[3]["body"]
-        self.assertIn(body, WHATSAPP_REVIEW_NOTICES)
+        # Derivación genérica (2026-12-19): el chat queda pausado y el cliente sabe que le
+        # responde una persona.
+        self.assertIn(body, WHATSAPP_DERIVACION_NOTICES)
         self.assertNotIn("$99.000", body)
+        self.assertTrue(self.zero.memory.clients["petlabs"].get("whatsapp_handoffs"))
 
     def test_supplied_measurements_are_not_requested_again(self):
         self.memory.add_turn("losetaschile", "56933333333", "lead", "Mi piscina mide 7 por 3 metros")

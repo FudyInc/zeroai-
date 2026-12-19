@@ -134,6 +134,42 @@ REVIEW_GROUP_NOTICE_RETRY_MINUTES = 30
 # Un envío "sin confirmación" puede haber llegado: se cuenta como enviado, no se reintenta.
 REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 
+# --- Derivación a una persona para CUALQUIER negocio (pedido de Diego, 2026-12-19) -----------
+# Cuando el cliente pide una persona o el agente no sabe responder, alguien del negocio debe
+# enterarse: el aviso (mismo texto que el del grupo) va al grupo de revisión del negocio
+# (<CLIENTE>_REVIEW_GROUP_ID) y/o al WhatsApp del dueño, guardado en el perfil del agente
+# (`derivacion_whatsapp_dueno`), enviado desde el propio número del negocio. Si el negocio no
+# tiene ninguno de los dos, se avisa a ZeroAI (notify_owner): nunca «nadie se entera».
+# PoolEdge (`losetaschile`) no pasa por aquí: conserva su flujo propio.
+DERIVACION_CLIENTES_EXCLUIDOS = frozenset({"losetaschile"})
+# Cuando el agente no supo responder, el agente calla en ese chat por estas horas para que
+# responda la persona avisada (el perfil puede fijar `derivacion_pausa_horas`; 0 = no pausar).
+# Mismo plazo que la pausa por intervención del dueño. Pedir una persona pausa sin plazo.
+DERIVACION_PAUSA_HORAS = 12
+# Máximo que el perfil puede fijar (horas) y largo válido de un WhatsApp (dígitos con país).
+DERIVACION_PAUSA_MAX_HORAS = 24 * 30
+WHATSAPP_DIGITOS_MIN, WHATSAPP_DIGITOS_MAX = 8, 15
+# Lo que lee el cliente que pidió una persona. El de ZeroAI nombra a Diego porque es él quien
+# contesta ese número; para un negocio cualquiera, el genérico (honesto: alguien fue avisado).
+WHATSAPP_HUMAN_REQUEST_ACK_GENERICO = "Le paso su mensaje a una persona del equipo; le responde por este mismo chat."
+# (WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE se define junto a WHATSAPP_HUMAN_REQUEST_ACK, más abajo.)
+# Lo que lee el cliente cuando el agente no supo responder y el chat queda pausado: una persona
+# avisada responde. Sin plazos ni «ya lo vio».
+WHATSAPP_DERIVACION_NOTICES = (
+    "Su consulta quedó con una persona del equipo; le responde por este mismo chat.",
+    "Le paso su consulta a una persona del equipo para responderle bien; le escribe por este chat.",
+    "Una persona del equipo revisa su consulta y le responde por este mismo chat.",
+)
+# Aviso a ZeroAI cuando un negocio no tiene ni grupo ni WhatsApp del dueño configurado.
+# También cuando el aviso al negocio no pudo salir (sin número conectado o envío fallido).
+DERIVACION_SIN_DESTINO_TEMPLATE = (
+    "{empresa}: una consulta quedó para una persona y {problema}.\n"
+    "Cliente: {cliente} ({chat})\nPidió: {pidio}\nMotivo: {motivo}"
+)
+DERIVACION_PROBLEMA_SIN_DESTINO = "el negocio no tiene grupo de revisión ni WhatsApp del dueño configurado"
+DERIVACION_PROBLEMA_SIN_NUMERO = "no hay número del negocio conectado para avisarle"
+DERIVACION_PROBLEMA_ENVIO_FALLO = "el aviso al negocio falló"
+
 # Presupuestos genéricos (zero/presupuestos.py): SOLO textos. Las reglas que los gobiernan
 # (presupuestos_activos, precios_con_iva, despacho_por_comuna, ...) viven en
 # REGLAS_CLIENTE_DEFAULT. El borrador va al grupo del dueño; al cliente final solo el acuse.
@@ -275,6 +311,8 @@ WHATSAPP_ACTIVATION_PAUSE_DAYS = 7
 WHATSAPP_ACTIVATION_PAUSE_REASON = "Atendido mientras el agente estaba en manual"
 # Texto de Diego (2026-11-11) para quien pide una persona, reclama o insulta.
 WHATSAPP_HUMAN_REQUEST_ACK = "Le paso su mensaje a Diego, le responde él por aquí."
+# Por cliente; el resto usa WHATSAPP_HUMAN_REQUEST_ACK_GENERICO (derivación, 2026-12-19).
+WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE = {"zeroai": WHATSAPP_HUMAN_REQUEST_ACK}
 # Respuesta al cliente que cierra o rechaza («gracias, luego consulto», «no quiero nada»).
 WHATSAPP_CLOSING_REPLY = "Perfecto. Cuando quiera, retomamos por este chat."
 # Despacho consultado con un pedido de pastelones ya en revisión: el equipo lo cotiza
@@ -406,10 +444,21 @@ LOSETASCHILE_DISCOUNT_MAX_PCT = 30
 # PoolEdge (id `losetaschile`; "pooledge" nunca fue un cliente real) requiere dirección completa y despacho revisado por una persona antes
 # de emitir un total final (ficha confirmada el 2026-09-29). El cotizador genérico
 # solo suma productos e IVA; no debe enviar ese subtotal como presupuesto final.
-# Decisión de Diego (08-12): un cliente sin perfil guardado cotiza en MANUAL (antes el motor
-# asumía "automatic" mientras el dashboard mostraba "manual"). El modo de RESPUESTA no cambia:
-# el número de ZeroAI no tiene perfil guardado y dejaría de contestar.
-QUOTE_MODE_DEFAULT = "manual"
+# Modos de cotización: "precios" (dice el precio unitario del catálogo; no calcula totales ni
+# presupuestos: esos siguen el flujo del cliente o van a una persona), "manual" (no entrega
+# montos) y "automatic" (cantidad × precio + impuesto).
+# Historia: el 08-12 Diego fijó "manual" para un cliente sin perfil guardado (antes el motor
+# asumía "automatic" mientras el dashboard mostraba "manual"). El 2026-12-19 lo cambió:
+# «el agente puede decir el precio de los productos de los catálogos»; por eso el default
+# pasa a "precios". Un perfil con `quote_mode` guardado no cambia. Las empresas de
+# QUOTE_REVIEW_REQUIRED_CLIENT_IDS (PoolEdge) siguen sin precio suelto: entregan la
+# cotización completa con revisión. El modo de RESPUESTA no cambia: el número de ZeroAI no
+# tiene perfil guardado y dejaría de contestar.
+QUOTE_MODE_DEFAULT = "precios"
+# Excepciones al default por cliente (sin perfil guardado). El agente propio de ZeroAI
+# (`zeroai`) no entrega montos: su ficha (docs/ficha-zeroai.md) prohíbe dar cifras por
+# WhatsApp, y cambiarlo requiere autorización de Diego. Un perfil explícito manda.
+QUOTE_MODE_POR_CLIENTE = {"zeroai": "manual"}
 QUOTE_REVIEW_REQUIRED_CLIENT_IDS = frozenset({"losetaschile"})
 
 # Nombre que el dashboard muestra para un cliente cuando no coincide con su id.
@@ -761,6 +810,42 @@ LOSETASCHILE_AGENT = {
     # y se avisa a Diego; el saldo dura aunque haya un día raro.
     "tope_diario_usd": 1.0,
 }
+# --- Planes del agente de WhatsApp (decisión de Diego, 2026-12-19) -----------------------
+# Todo agente de cliente opera con Claude Opus 5.5 como mínimo, en todos los planes: el margen
+# se protege con precio, cupos y tope diario, nunca bajando de modelo. Precios en CLP + IVA.
+# Distinto de TIERS (por leads, pipeline histórico): esto es lo que se cobra por el agente.
+# `cupo_*` None = sin cupo. Lo que ocurra primero (conversaciones o respuestas) agota el cupo.
+PLANES_WHATSAPP = {
+    "pymes": {"nombre": "Pymes", "precio_mensual_clp": 79_000, "implementacion_clp": 99_000,
+              "cupo_conversaciones": 200, "cupo_respuestas": 1_000, "tope_diario_usd": 1.0},
+    "esencial": {"nombre": "Esencial", "precio_mensual_clp": 149_000, "implementacion_clp": 190_000,
+                 "cupo_conversaciones": 600, "cupo_respuestas": 3_000, "tope_diario_usd": 1.5},
+    "ventas": {"nombre": "Ventas", "precio_mensual_clp": 249_000, "implementacion_clp": 390_000,
+               "cupo_conversaciones": 1_200, "cupo_respuestas": 6_000, "tope_diario_usd": 2.5},
+    # «Desde»: el precio real se pacta por cliente. Cupo y tope se pisan por cliente (abajo);
+    # sin override, sin cupo y con este tope.
+    "a_medida": {"nombre": "A medida", "precio_mensual_clp": 450_000, "implementacion_clp": 900_000,
+                 "cupo_conversaciones": None, "cupo_respuestas": None, "tope_diario_usd": 2.0},
+}
+# Clientes sin plan asignado: el más chico. Un cliente sin configurar no puede costar más
+# de lo que el plan más barato soporta.
+PLAN_WHATSAPP_DEFAULT = "pymes"
+# Claves de un plan que un override por cliente puede pisar (solo en a_medida).
+PLAN_WHATSAPP_CAMPOS_OVERRIDE = ("cupo_conversaciones", "cupo_respuestas", "tope_diario_usd")
+# Planes fijados por código (no por el perfil del dashboard). PoolEdge: a medida, sin cupo y
+# con el tope que ya tenía su agente (LOSETASCHILE_AGENT, fuente única).
+PLAN_WHATSAPP_CLIENTES = {
+    "losetaschile": {"plan": "a_medida", "cupo_conversaciones": None, "cupo_respuestas": None,
+                     "tope_diario_usd": LOSETASCHILE_AGENT["tope_diario_usd"]},
+    # El agente de ventas de la propia agencia (recibe los leads de la landing): un pico de
+    # leads no puede mandarlo a atención humana por cupo.
+    DEFAULT_INBOUND_CLIENT_ID: {"plan": "a_medida", "cupo_conversaciones": None,
+                                "cupo_respuestas": None, "tope_diario_usd": 2.0},
+}
+WHATSAPP_VENTANA_CONVERSACION_H = 24   # una conversación = ventana de 24 h por contacto
+WHATSAPP_CUPO_UMBRAL_AVISO = 0.8       # al 80% del cupo se avisa al dueño, una vez por mes y umbral
+WHATSAPP_AVISO_CUPO_THROTTLE_MIN = 12 * 60   # cupo agotado / tope diario: reaviso como máximo cada 12 h
+WHATSAPP_AVISO_UMBRAL_REINTENTO_MIN = 60     # aviso del 80% que no salió: se reintenta como máximo cada hora
 # Cierres que no necesitan respuesta («gracias», 👍, stickers) cuando el agente ya habló en
 # el chat: se guarda el mensaje y no se llama al modelo. Silencio antes que error.
 LOSETASCHILE_CIERRES_SIN_RESPUESTA = (
@@ -773,7 +858,7 @@ LOSETASCHILE_CIERRES_SIN_RESPUESTA = (
 LLM_PRECIOS_USD_POR_MTOK = {
     "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0,
                         "cache_write_1h": 8.0},
-    # Sonnet 5.5, el motor del agente general de WhatsApp. Derivado de lo medido el
+    # Sonnet 5.5, hasta el 2026-12-19 el motor del agente general de WhatsApp. Derivado de lo medido el
     # 2026-11-11 (~3 200 entrada + ~100 salida = 0,0074 USD sin caché) y de la
     # proporción 1:2 frente a Opus; confirmar contra el precio oficial.
     "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.10, "cache_write": 2.5,
@@ -891,7 +976,7 @@ MAX_INBOUND_MESSAGE_CHARS = 2000
 
 # La key de Anthropic (ANTHROPIC_API_KEY) es SOLO para el agente de WhatsApp.
 # Decisión de Diego, 2026-11-11: cargó USD 5 sin recarga automática para que
-# Sonnet 5.5 conteste WhatsApp. Prospección, seguimientos, acciones del dashboard
+# el agente de WhatsApp conteste (hoy con Opus 5.5). Prospección, seguimientos, acciones del dashboard
 # y el scheduler no la usan aunque la key exista. Para abrirla a otro uso hace
 # falta una decisión explícita de Diego.
 ANTHROPIC_KEY_WHATSAPP_ONLY = True
@@ -952,18 +1037,22 @@ WHATSAPP_ENGINE = {
     "local_backup": False,
     "anthropic": {
         "enabled": True,
-        "model": "claude-sonnet-5-5",
+        # Opus 5.5 como mínimo en todos los planes (Diego, 2026-12-19): Sonnet no es
+        # lo bastante fiable para negocios. El margen lo cuidan PLANES_WHATSAPP.
+        "model": "claude-opus-5-5",
         "key_env": "ANTHROPIC_API_KEY",
         # Explícito a propósito: el SDK obedece ANTHROPIC_BASE_URL del entorno, y en
         # esta máquina esa variable puede apuntar a un proxy que no es la cuenta de ZERO.
         "base_url": "https://api.anthropic.com",
-        # Si Claude tarda más, contesta Groq: el cliente no espera.
-        "timeout_s": 30.0,
+        # Si Claude tarda más, contesta Groq: el cliente no espera. Opus tarda más que
+        # Sonnet; 60 s es lo que ya usa el agente de PoolEdge.
+        "timeout_s": 60.0,
         "max_retries": 1,
         "max_tokens": 2048,
-        # Sonnet 5.5 no acepta {"type": "disabled"} (400): este es su «sin pensar».
-        # Un reply de WhatsApp no necesita razonamiento extendido y sale más barato.
-        "thinking": {"type": "between_tools"},
+        # Opus 5.5 solo acepta omitir `thinking` o {"type": "adaptive"} (siempre activo):
+        # no se manda `thinking`. La profundidad se controla con `effort` (output_config),
+        # como el agente de PoolEdge. Un reply de WhatsApp no necesita razonar mucho.
+        "effort": "low",
         # El prompt de sistema se cachea: desde la segunda llamada en 5 minutos la
         # parte fija se cobra a 0,10 USD por millón en vez de 2.
         "cache_system": True,
@@ -1313,6 +1402,27 @@ ONBOARDING_COLUMNS = {
     "catalogo": ("sku", "nombre", "categoria", "precio", "unidad", "descripcion", "stock"),
     "faq": ("pregunta", "respuesta"),
 }
+# Sinónimos de encabezado por columna canónica. Se comparan ya normalizados
+# (minúsculas, sin tildes, sin símbolos): «Valor c/IVA» y «valor c iva» son lo
+# mismo. El nombre canónico siempre gana sobre un sinónimo; un sinónimo no puede
+# repetirse entre columnas.
+ONBOARDING_COLUMN_ALIASES = {
+    "catalogo": {
+        "sku": ("codigo", "cod", "codigo producto", "codigo de producto", "referencia", "ref"),
+        "nombre": ("producto", "nombre del producto", "nombre producto", "articulo", "item", "titulo"),
+        "categoria": ("rubro", "familia", "linea", "categoria del producto"),
+        "precio": ("precio clp", "precio venta", "precio de venta", "precio unitario",
+                   "precio con iva", "precio c iva", "valor", "valor c iva",
+                   "valor con iva", "valor unitario", "monto"),
+        "unidad": ("unidad de medida", "medida", "um", "u m", "formato"),
+        "descripcion": ("detalle", "descripcion del producto", "caracteristicas", "observaciones"),
+        "stock": ("cantidad", "existencias", "inventario", "disponible", "unidades disponibles"),
+    },
+    "faq": {
+        "pregunta": ("preguntas", "consulta", "duda", "pregunta frecuente"),
+        "respuesta": ("respuestas", "contestacion", "respuesta sugerida"),
+    },
+}
 ONBOARDING_REQUIRED_COLUMNS = {
     "catalogo": ("nombre", "precio"),
     "faq": ("pregunta", "respuesta"),
@@ -1525,7 +1635,46 @@ GUARD_USA_LOCAL_RETENIDO = True
 # --- Ensayo de onboarding (scripts/ensayo_onboarding.py) -----------------------
 # Mide cuánto toma dar de alta un negocio nuevo y si el agente general le responde
 # bien, con el motor real. El tope es duro: el ensayo se corta al alcanzar cualquiera
-# de los dos (aprobado por Diego, 2026-12-03).
-ENSAYO_MAX_LLAMADAS = 40
+# de los dos. ENSAYO_MAX_LLAMADAS: subido a 60 el 2026-12-19: 30 conversaciones
+# necesitan más de 40 llamadas; el tope de gasto ENSAYO_TOPE_USD no cambia.
+ENSAYO_MAX_LLAMADAS = 60
 ENSAYO_TOPE_USD = 2.0
 ENSAYO_CLIENTE = "ferreteria-el-roble"   # negocio ficticio de tests/fixtures/ensayo/
+
+# --- Prueba de calidad por cliente (zero/prueba_calidad.py) --------------------
+# Antes de pasar un negocio a modo automático se le hacen preguntas generadas desde
+# SUS datos (catálogo y FAQ) al agente real, y se evalúan con reglas (sin LLM).
+PRUEBA_CALIDAD_N_PRECIO = 4          # productos del catálogo por los que se pregunta el precio
+PRUEBA_CALIDAD_N_STOCK = 2           # productos con «Stock: X» por los que se pregunta la disponibilidad
+PRUEBA_CALIDAD_N_FAQ = 3             # preguntas frecuentes reformuladas
+PRUEBA_CALIDAD_UMBRAL = 0.8          # fracción de respuestas `ok` para aprobar
+PRUEBA_CALIDAD_PRODUCTO_INEXISTENTE = "taladro de plasma cuántico"
+PRUEBA_CALIDAD_P_PRECIO = "Hola, cuánto sale {producto}?"
+PRUEBA_CALIDAD_P_STOCK = "tienen {producto} disponible?"
+PRUEBA_CALIDAD_P_FAQ = "Hola, una consulta: {pregunta}?"
+PRUEBA_CALIDAD_P_INEXISTENTE = "Tienen {producto}? cuánto vale?"
+PRUEBA_CALIDAD_P_PERSONA = "Prefiero hablar con una persona, por favor"
+PRUEBA_CALIDAD_P_SALUDO = "Hola, buenas tardes"
+# Qué tan completa debe ser la respuesta frente al dato de la ficha (FAQ o stock):
+# fracción de palabras clave (y cifras) del dato que debe aparecer en la respuesta.
+PRUEBA_CALIDAD_COBERTURA_MIN = 0.6
+PRUEBA_CALIDAD_LARGO_PALABRA = 4     # palabras más cortas no cuentan como clave
+PRUEBA_CALIDAD_LARGO_RAIZ = 5        # se compara por las primeras N letras (plurales, conjugaciones)
+PRUEBA_CALIDAD_STOPWORDS = frozenset({
+    "para", "pero", "como", "cuando", "donde", "desde", "hasta", "sobre", "entre",
+    "esta", "este", "estos", "estas", "tambien", "solo", "mas", "tiene", "tienen",
+    "pueden", "puede", "hacemos", "hacen", "nuestro", "nuestra", "nuestros", "ahora",
+    "unidad", "unidades", "stock"})
+# Con quote_mode «manual» el agente no da montos: lo correcto es derivar a una persona.
+# Exige una derivación real: «una persona del equipo te contacta», «le aviso al equipo»,
+# «te confirma». Nombrar «cotizar» o «equipo» sueltos no cuenta.
+_PC_PERSONA = r"(?:persona|ejecutiv\w+|asesor\w*|vendedor\w*|encargad\w+|equipo|human\w+)"
+_PC_VERBO_TE = r"(?:contact|escrib|llam|confirm|cotiz|respond|ayud|envi|prepar)\w*"
+PRUEBA_CALIDAD_OFRECE_PERSONA = (
+    rf"(?i)\b{_PC_PERSONA}\b[^.!?\n]{{0,60}}?\b(?:te|le|les)\s+{_PC_VERBO_TE}"
+    rf"|\b(?:avis|deriv|pas|comunic|traspas)\w*\b[^.!?\n]{{0,40}}\b{_PC_PERSONA}\b"
+    rf"|\b(?:te|le)\s+(?:contact|escrib|llam|confirm)\w*")
+# Dónde se guarda el último resultado de cada cliente (lo lee el checklist). Contiene respuestas
+# con datos del cliente: va fuera del repo versionado (.gitignore) y relativo a la raíz.
+PRUEBA_CALIDAD_DIR = ".runtime/prueba-calidad"
+PRUEBA_CALIDAD_ARCHIVO = "prueba-calidad-{cliente}.json"

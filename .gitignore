@@ -71,3 +71,4 @@ whatsapp-web-events.sqlite3*
 /.runtime/consumo-llm.jsonl
 # Estado de la vigilancia de infraestructura (revisar-salud.py): dato local.
 /.runtime/salud-estado.json*
+/.runtime/prueba-calidad/

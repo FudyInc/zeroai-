@@ -15,6 +15,7 @@ import binascii
 import json
 import logging
 import re
+import math
 import os
 import subprocess
 import threading
@@ -22,7 +23,7 @@ import time
 import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Dict, Literal, Optional
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -45,13 +46,14 @@ from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLA
                          ONBOARDING_LOCKED_CLIENTS, ONBOARDING_MAX_BYTES,
                          PUBLIC_FORM_MAX_PER_HOUR_PER_IP,
                          PUBLIC_FORM_MAX_PER_HOUR_TOTAL, PUBLIC_FORM_SOURCES,
-                         QUOTE_MODE_DEFAULT, QUOTE_REVIEW_REQUIRED_CLIENT_IDS, TIERS)
+                         QUOTE_REVIEW_REQUIRED_CLIENT_IDS, TIERS)
 from zero.channels import make_outbox
 from zero.icp import normalize_icp
 from zero.orchestrator import Zero
 from zero.quotes import client_pricing, compute_quote, format_quote, normalize_pricing
 from zero import onboarding
-from zero.client_data import client_data, regla_default, reglas_validas
+from zero.client_data import (client_data, default_quote_mode, effective_quote_mode,
+                              regla_default, reglas_validas)
 from zero import runs, tasks, telemetry, progress_log
 from zero.store import crm_status, estado_status, make_crm, make_memory
 from zero.vendors import clients_count_for
@@ -1695,7 +1697,7 @@ def _whatsapp_anthropic_backend():
             api_key=key, model=cfg["model"], base_url=cfg.get("base_url"),
             timeout=float(cfg.get("timeout_s") or 30.0),
             max_retries=int(cfg.get("max_retries") if cfg.get("max_retries") is not None else 1),
-            max_tokens_cap=cfg.get("max_tokens"), thinking=cfg.get("thinking"),
+            max_tokens_cap=cfg.get("max_tokens"), thinking=cfg.get("thinking"), effort=cfg.get("effort"),
             cache_system=bool(cfg.get("cache_system")), require_text=True)
     except Exception:   # noqa: BLE001 — sin SDK o mal configurado: sigue la nube
         return None
@@ -1946,7 +1948,7 @@ def whatsapp_client_readiness(client: str):
             "response_rules": bool(profile.get("tone") or profile.get("instructions")),
             "pricing_items": len(pricing["items"]),
             "quote_engine": "unit_price_plus_tax",
-            "quote_mode": profile.get("quote_mode") or QUOTE_MODE_DEFAULT,
+            "quote_mode": effective_quote_mode(client, profile),
             "response_mode": profile.get("response_mode") or "automatic",
             "number": number,
             "number_bound": bool(number)}
@@ -3010,19 +3012,27 @@ class AgentProfileBody(BaseModel):
     tone: str = ""
     instructions: str = ""
     whatsapp_number: str = ""
-    quote_mode: Literal["manual", "automatic"] = QUOTE_MODE_DEFAULT
+    quote_mode: Optional[Literal["precios", "manual", "automatic"]] = None
     response_mode: Literal["manual", "automatic"] = "manual"
+    # Derivación a una persona (2026-12-19). None = no se envió: se conserva lo guardado, para
+    # que un dashboard que aún no muestra estos campos no los borre al guardar el perfil.
+    derivacion_whatsapp_dueno: Optional[str] = None
+    derivacion_pausa_horas: Optional[float] = None
 
 
 @app.get("/api/agent-profile")
 def get_agent_profile(client: str):
     memory = make_memory(STATE_PATH)
-    return {"client": client, "profile": memory.get_client_agent_profile(client)}
+    profile = memory.get_client_agent_profile(client)
+    return {"client": client, "profile": profile,
+            "quote_mode_efectivo": effective_quote_mode(client, profile)}
 
 
 @app.post("/api/agent-profile")
 def set_agent_profile(client: str, body: AgentProfileBody):
     memory = make_memory(STATE_PATH)
+    if hasattr(memory, "reload"):
+        memory.reload()   # no pisar lo que otro proceso guardó desde que se leyó
     number = "".join(c for c in body.whatsapp_number if c.isdigit())
     if body.whatsapp_number.strip() and not 8 <= len(number) <= 15:
         raise HTTPException(status_code=400, detail="el número de WhatsApp debe tener 8 a 15 dígitos")
@@ -3033,16 +3043,85 @@ def set_agent_profile(client: str, body: AgentProfileBody):
             if other != client and "".join(c for c in str(memory.get_client_agent_profile(other).get("whatsapp_number") or "")
                                           if c.isdigit()) == number:
                 raise HTTPException(status_code=409, detail=f"el número ya está asociado a {other}")
+    previo = memory.get_client_agent_profile(client)
+    dueno = (previo.get("derivacion_whatsapp_dueno") or "" if body.derivacion_whatsapp_dueno is None
+             else "".join(c for c in body.derivacion_whatsapp_dueno if c.isdigit()))
+    from zero.config import DERIVACION_PAUSA_MAX_HORAS, WHATSAPP_DIGITOS_MAX, WHATSAPP_DIGITOS_MIN
+    if (body.derivacion_whatsapp_dueno or "").strip() and \
+            not WHATSAPP_DIGITOS_MIN <= len(dueno) <= WHATSAPP_DIGITOS_MAX:
+        raise HTTPException(status_code=400, detail=(f"el WhatsApp del dueño debe tener {WHATSAPP_DIGITOS_MIN} "
+                                                     f"a {WHATSAPP_DIGITOS_MAX} dígitos, con código de país"))
+    pausa = previo.get("derivacion_pausa_horas") if body.derivacion_pausa_horas is None \
+        else body.derivacion_pausa_horas
+    if pausa is not None and (isinstance(pausa, bool) or not isinstance(pausa, (int, float))
+                              or not 0 <= pausa <= DERIVACION_PAUSA_MAX_HORAS):
+        if body.derivacion_pausa_horas is None:
+            pausa = None          # un valor viejo inválido se descarta (vuelve el default)
+        else:
+            raise HTTPException(status_code=400, detail=(
+                f"la pausa de derivación debe ir de 0 a {DERIVACION_PAUSA_MAX_HORAS} horas"))
+    # Un cliente sin `quote_mode` guardado que manda el modo por defecto lo deja sin guardar:
+    # así un cambio futuro del default sigue aplicándole (el dashboard solo muestra el efectivo).
+    modo = body.quote_mode or default_quote_mode(client)
+    sin_modo = not previo.get("quote_mode") and modo == default_quote_mode(client)
     profile = {"tone": body.tone.strip()[:300],
                "instructions": body.instructions.strip()[:1200],
                "whatsapp_number": number,
-               "quote_mode": body.quote_mode,
+               **({} if sin_modo else {"quote_mode": modo}),
                "response_mode": body.response_mode,
-               "offer_flow": client == "zeroai"}
+               "offer_flow": client == "zeroai",
+               **({"derivacion_whatsapp_dueno": dueno} if dueno else {}),
+               **({"derivacion_pausa_horas": pausa} if pausa is not None else {})}
+    # El plan (precio y cupos) no se edita desde aquí: lo cambia POST /api/whatsapp-plan, que
+    # ningún rol de contenido tiene. Este endpoint solo lo conserva al guardar el perfil.
+    previous = memory.get_client_agent_profile(client)
+    profile.update({k: previous[k] for k in ("plan", "plan_override") if previous.get(k)})
     paused = _switch_response_mode(memory, client, body.response_mode)
     memory.set_client_agent_profile(client, profile)
     memory.save()
     return {"client": client, "profile": profile, "paused_chats": len(paused)}
+
+
+@app.get("/api/whatsapp-plan")
+def get_whatsapp_plan(client: str):
+    """Plan del agente de WhatsApp del cliente y su consumo del mes (solo lectura)."""
+    from zero import planes
+    return planes.estado(make_memory(STATE_PATH), client)
+
+
+class WhatsappPlanBody(BaseModel):
+    plan: Literal["pymes", "esencial", "ventas", "a_medida"]
+    # Solo a_medida: cupo_conversaciones, cupo_respuestas, tope_diario_usd (null = sin límite).
+    plan_override: Dict[str, Optional[float]] = {}
+
+
+@app.post("/api/whatsapp-plan")
+def set_whatsapp_plan(client: str, body: WhatsappPlanBody):
+    """Asigna el plan del agente de WhatsApp. Sin permiso para roles de contenido (fail-closed)."""
+    from zero import planes
+    from zero.config import PLAN_WHATSAPP_CAMPOS_OVERRIDE, PLAN_WHATSAPP_CLIENTES
+    if client in PLAN_WHATSAPP_CLIENTES:
+        raise HTTPException(status_code=409, detail="el plan de este cliente está fijado en config.py")
+    override = body.plan_override
+    if override and body.plan != "a_medida":
+        raise HTTPException(status_code=400, detail="plan_override solo aplica al plan a_medida")
+    if (set(override) - set(PLAN_WHATSAPP_CAMPOS_OVERRIDE)
+            or any(v is not None and not (math.isfinite(v) and v >= 0) for v in override.values())):
+        raise HTTPException(status_code=400, detail="plan_override inválido: "
+                            f"claves {list(PLAN_WHATSAPP_CAMPOS_OVERRIDE)}, valores >= 0")
+    memory = make_memory(STATE_PATH)
+    if hasattr(memory, "reload"):
+        memory.reload()
+    if client not in memory.clients:
+        raise HTTPException(status_code=404, detail="cliente no encontrado")
+    profile = dict(memory.get_client_agent_profile(client))
+    profile["plan"] = body.plan
+    profile.pop("plan_override", None)
+    if override:
+        profile["plan_override"] = override
+    memory.set_client_agent_profile(client, profile)
+    memory.save()
+    return planes.estado(memory, client)
 
 
 def _switch_response_mode(memory, client: str, mode: str) -> list:
