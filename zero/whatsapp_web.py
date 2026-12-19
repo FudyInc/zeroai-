@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from . import config
-from .config import (LOSETASCHILE_WHATSAPP_CATALOG_URL, PRESUPUESTO_BORRADOR_PREFIJO,
+from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_WHATSAPP_CATALOG_URL, PRESUPUESTO_BORRADOR_PREFIJO,
                      PRESUPUESTO_GRUPO_PREFIJOS,
                      REVIEW_GROUP_NOTICE_PREFIX,
                      WHATSAPP_HUMAN_DELIVERY)
@@ -754,7 +754,8 @@ class WhatsAppWebSender:
             payload["link_preview"] = False
         cfg = WHATSAPP_HUMAN_DELIVERY
         if msg.get("humanize") and cfg["enabled"]:
-            parts = (agent_bubbles(payload["text"], cfg["max_parts"]) if msg.get("agent_bubbles") else
+            parts = (agent_bubbles(payload["text"], LOSETASCHILE_AGENT["max_burbujas"])
+                     if msg.get("agent_bubbles") else
                      split_whatsapp_parts(payload["text"], cfg["max_parts"], cfg["min_split_chars"]))
             sent_parts = []
             for number, part in enumerate(parts):

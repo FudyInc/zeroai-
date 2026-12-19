@@ -689,6 +689,11 @@ LOSETASCHILE_AGENT = {
     "max_tokens": 4000,
     "timeout_s": 60.0,
     "turnos_historial": 80,
+    # Diego, 2026-12-19: «respuestas más cortas y precisas, saturamos mucho el chat».
+    # Largo máximo del texto, sin contar las líneas de opciones («• …»). Si se pasa, se pide
+    # una versión más corta una vez; si sigue larga se envía igual (no es un error de datos).
+    "max_caracteres": 280,
+    "max_burbujas": 2,
 }
 # Consumo del LLM de pago (zero/consumo.py): USD por millón de tokens, precios oficiales
 # de Anthropic. Un modelo que no está aquí se registra igual, sin costo (no se inventa).

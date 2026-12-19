@@ -151,6 +151,30 @@ class AccionesTest(unittest.TestCase):
         self.assertEqual(res["reply"], buena["mensaje"])
         self.assertIn("nombre del cliente", llamar.llamadas[1][1])
 
+    def test_respuesta_larga_se_acorta_una_vez(self):
+        larga = {"mensaje": "Buenas tardes. " + "Nuestros bordes son de hormigón vibrado. " * 9 +
+                 "¿Qué medidas tiene su piscina?", "acciones": []}
+        corta = {"mensaje": "Buenas tardes. ¿Qué medidas tiene su piscina?", "acciones": []}
+        llamar = modelo(larga, corta)
+        res = responder("Hola", [], knowledge=FICHA, pricing_raw=PRICING, nombres=[], llamar=llamar)
+        self.assertEqual(res["reply"], corta["mensaje"])
+        self.assertIn("demasiado larga", llamar.llamadas[1][1])
+
+    def test_si_sigue_larga_sale_igual(self):
+        # El largo no es un error de datos: el segundo intento se envía aunque siga largo.
+        larga = {"mensaje": "Buenas tardes. " + "Nuestros bordes son de hormigón vibrado. " * 9,
+                 "acciones": []}
+        llamar = modelo(larga, larga)
+        res = responder("Hola", [], knowledge=FICHA, pricing_raw=PRICING, nombres=[], llamar=llamar)
+        self.assertEqual(res["reply"], larga["mensaje"].strip())
+        self.assertEqual(len(llamar.llamadas), 2)
+
+    def test_las_opciones_no_cuentan_para_el_largo(self):
+        from zero.losetas_agent import demasiado_larga
+        opciones = "\n".join(f"• Opción número {i} con su descripción" for i in range(12))
+        self.assertFalse(demasiado_larga("¿Cuál prefiere?\n\n" + opciones))
+        self.assertTrue(demasiado_larga("x " * 200))
+
     def test_si_sigue_mal_no_se_envia(self):
         mala = {"mensaje": "Le confirmo en 5 días", "acciones": []}
         res = res_de((mala, mala))
