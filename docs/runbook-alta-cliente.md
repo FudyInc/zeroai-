@@ -330,10 +330,9 @@ consume saldo.
 - **Un cliente nuevo no tiene esa tarjeta ni ese aviso** (hueco 4): vigila el saldo directamente en la
   consola de Anthropic. Sin saldo, el agente responde con el respaldo gratis, y el aviso "Sin saldo en
   Anthropic" aparece en las alarmas de motor (`salud_clientes.py:15`).
-- **El costo de un cliente genérico no se separa por cliente:** las llamadas del agente general se
-  registran bajo `whatsapp-general` (`zero/backends.py:45`, `zero/config.py:535`), así que
-  `--cliente <id>` no lo aísla (hueco 5). Para el costo total de lo genérico usa
-  `--cliente whatsapp-general`.
+- **El costo del agente general se anota por cliente** (`consumo.a_nombre_de`, en `converse_result`),
+  así que `scripts/costo_llm.py --cliente <id>` lo aísla. `whatsapp-general` queda solo para llamadas
+  sin cliente (p. ej. simulaciones sin `client_id`). El plan y el consumo del mes: `GET /api/whatsapp-plan`.
 
 ## 8. Salud, avisos y respaldo
 
@@ -437,9 +436,7 @@ Se puede prometer, porque existe y está probado en el código:
 4. **Saldo de Anthropic solo para PoolEdge.** La tarjeta (`Whatsapp.jsx:118`), los endpoints
    (`api.py:1909-1925`, `if client != CLIENT`) y el aviso de `revisar-salud` (`scripts/revisar-salud.py:303-321`,
    `zero/pooledge_credit.py:12`) están amarrados a `losetaschile`. Un cliente nuevo no tiene vigilancia de saldo.
-5. **El costo de los clientes genéricos no se separa por cliente:** se registra como `whatsapp-general`
-   (`zero/backends.py:45`, `:66`, `:92`; `zero/config.py:535`). `scripts/costo_llm.py --cliente <id>` no sirve
-   para un cliente nuevo.
+5. (Resuelto) El costo del agente general ya se anota por cliente; `scripts/costo_llm.py --cliente <id>` sirve.
 6. **Resuelto en código local el 2026-12-09.** La pausa por respuesta del equipo desde el teléfono
    aplica por defecto a todos los clientes del puente WhatsApp Web (paso 5.2).
 7. **`revisar-salud` ignora a los clientes en modo manual** (`zero/salud_clientes.py:66-67`), incluido el puente

@@ -2474,10 +2474,6 @@ class Zero:
         # PoolEdge (agent_led) revisa su propio tope dentro de losetas_agent.
         blocked_reason = (planes.admitir(self.memory, client_id, key, controlar_tope=not agent_led)
                           if channel == "whatsapp" else None)
-        if channel == "whatsapp":
-            # Antes de redactar: más abajo se relee la memoria del disco y un contador sin
-            # guardar se perdería.
-            self.memory.save()
         if agent_led and not blocked_reason:
             from .losetas_agent import responder as agent_reply
             res = agent_reply(
@@ -2525,7 +2521,12 @@ class Zero:
                 self.memory.path is not None or type(self.memory) is not SessionMemory):
             fresh_memory = (type(self.memory)(str(self.memory.path)) if self.memory.path is not None
                             else type(self.memory)())
+            # El contador del plan viaja a la memoria recién leída y se guarda con el save normal
+            # del turno: un save extra aquí agrandaría la carrera de último-escritor-gana.
+            uso_plan = (self.memory.clients.get(client_id) or {}).get("uso_whatsapp")
             self.memory = fresh_memory
+            if uso_plan is not None:
+                self.memory.clients.setdefault(client_id, {})["uso_whatsapp"] = uso_plan
             fresh_profile = self.memory.get_client_agent_profile(client_id)
             if fresh_profile.get("response_mode") == "manual" or \
                     fresh_memory.get_whatsapp_handoff(client_id, handoff_key):

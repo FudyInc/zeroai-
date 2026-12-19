@@ -15,6 +15,7 @@ import binascii
 import json
 import logging
 import re
+import math
 import os
 import subprocess
 import threading
@@ -3020,6 +3021,8 @@ def get_agent_profile(client: str):
 @app.post("/api/agent-profile")
 def set_agent_profile(client: str, body: AgentProfileBody):
     memory = make_memory(STATE_PATH)
+    if hasattr(memory, "reload"):
+        memory.reload()   # no pisar lo que otro proceso guardó desde que se leyó
     number = "".join(c for c in body.whatsapp_number if c.isdigit())
     if body.whatsapp_number.strip() and not 8 <= len(number) <= 15:
         raise HTTPException(status_code=400, detail="el número de WhatsApp debe tener 8 a 15 dígitos")
@@ -3070,10 +3073,14 @@ def set_whatsapp_plan(client: str, body: WhatsappPlanBody):
     if override and body.plan != "a_medida":
         raise HTTPException(status_code=400, detail="plan_override solo aplica al plan a_medida")
     if (set(override) - set(PLAN_WHATSAPP_CAMPOS_OVERRIDE)
-            or any(v is not None and v < 0 for v in override.values())):
+            or any(v is not None and not (math.isfinite(v) and v >= 0) for v in override.values())):
         raise HTTPException(status_code=400, detail="plan_override inválido: "
                             f"claves {list(PLAN_WHATSAPP_CAMPOS_OVERRIDE)}, valores >= 0")
     memory = make_memory(STATE_PATH)
+    if hasattr(memory, "reload"):
+        memory.reload()
+    if client not in memory.clients:
+        raise HTTPException(status_code=404, detail="cliente no encontrado")
     profile = dict(memory.get_client_agent_profile(client))
     profile["plan"] = body.plan
     profile.pop("plan_override", None)

@@ -123,13 +123,14 @@ class AvisoYAgotadoTest(unittest.TestCase):
                 planes.admitir(m, "acme", f"d{i}", controlar_tope=False, ahora=T0 + timedelta(days=30))
             self.assertEqual(aviso.call_count, 2)
 
-    def test_aviso_que_no_salio_se_reintenta(self):
+    def test_aviso_que_no_salio_no_marca_el_umbral(self):
         m = _memoria()
         with _plan_chico(cupo_conversaciones=5, cupo_respuestas=None), \
                 mock.patch.object(planes, "notify_owner", return_value={"status": "error"}) as aviso:
             for i in range(5):
                 planes.admitir(m, "acme", f"c{i}", controlar_tope=False, ahora=T0)
-        self.assertEqual(aviso.call_count, 2)  # 4.ª y 5.ª conversación
+        self.assertEqual(m.clients["acme"]["uso_whatsapp"]["avisos"], [])
+        self.assertEqual(aviso.call_count, 1)  # la 5.ª cae dentro del throttle de reintento
 
     def test_aviso_de_respuestas(self):
         m = _memoria()
@@ -300,6 +301,125 @@ class MotorOpusTest(unittest.TestCase):
             b.complete("s", "u", "claude-opus-5-5")
             clientes = [f["cliente"] for f in consumo._filas(None, Path(d) / "c.jsonl")]
         self.assertEqual(clientes, ["petlabs", config.CONSUMO_CLIENTE_DEFAULT])
+
+
+class FallaAbiertaTest(unittest.TestCase):
+    """Un contador roto nunca deja al cliente sin respuesta."""
+
+    def test_estructuras_corruptas_se_reparan(self):
+        for roto in ({}, {"mes": "2026-12"}, {"mes": "2026-12", "ventanas": [], "avisos": {},
+                                              "conversaciones": "x", "respuestas": -3},
+                     "basura", None, {"ventanas": {"c": "no-es-fecha"}}):
+            m = _memoria()
+            m.clients["acme"]["uso_whatsapp"] = roto
+            self.assertIsNone(planes.admitir(m, "acme", "c", controlar_tope=False, ahora=T0))
+            planes.registrar_respuesta(m, "acme", ahora=T0)
+            uso = m.clients["acme"]["uso_whatsapp"]
+            self.assertEqual((uso["conversaciones"], uso["respuestas"]), (1, 1), roto)
+
+    def test_cliente_que_no_es_dict(self):
+        m = _memoria()
+        m.clients["acme"] = "roto"
+        self.assertIsNone(planes.admitir(m, "acme", "c", controlar_tope=False, ahora=T0))
+
+    def test_admitir_que_levanta_deja_pasar(self):
+        with mock.patch.object(planes, "_uso", side_effect=RuntimeError("supabase")):
+            self.assertIsNone(planes.admitir(_memoria(), "acme", "c", ahora=T0))
+            planes.registrar_respuesta(_memoria(), "acme", ahora=T0)  # no levanta
+
+    def test_gasto_que_levanta_deja_pasar(self):
+        with mock.patch.object(consumo, "gasto_hoy", side_effect=OSError("disco")):
+            self.assertIsNone(planes.admitir(_memoria(), "acme", "c", ahora=T0))
+
+    def test_handle_inbound_responde_aunque_falle_el_plan(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        m = SessionMemory(str(Path(tmp.name) / "state.json"))
+        m.register_client("petlabs", "STARTER")
+        m.set_client_agent_profile("petlabs", {"whatsapp_number": "56922222222",
+                                               "response_mode": "automatic"})
+        crm = CRM(None)
+        crm.upsert("petlabs", {"phone": "56933333333", "source": "test"})
+        z = Zero(build_agents(mock=True), memory=m, crm=crm)
+        z._deliver = mock.Mock(return_value={"status": "sent", "via": "whatsapp_web"})
+        with mock.patch.object(planes, "_uso", side_effect=RuntimeError("roto")), \
+                mock.patch.object(z, "converse_result",
+                                  return_value={"reply": "Hola.", "intent": "general"}):
+            out = z.handle_inbound("56933333333", "Hola", to_phone_id="56922222222",
+                                   whatsapp_chat_id="56933333333@c.us")
+        self.assertEqual(out["delivery"]["status"], "sent")
+
+
+class OverrideInvalidoTest(unittest.TestCase):
+    def test_invalidos_caen_al_valor_del_plan(self):
+        for malo in (-1, "x", float("nan"), float("inf"), True, [1]):
+            m = _memoria(perfil={"plan": "a_medida", "plan_override": {
+                "cupo_conversaciones": malo, "cupo_respuestas": malo, "tope_diario_usd": malo}})
+            plan = planes.plan_efectivo(m, "acme")
+            self.assertEqual((plan["cupo_conversaciones"], plan["cupo_respuestas"],
+                              plan["tope_diario_usd"]), (None, None, 2.0), malo)
+
+    def test_override_que_no_es_dict(self):
+        m = _memoria(perfil={"plan": "a_medida", "plan_override": "basura"})
+        self.assertEqual(planes.plan_efectivo(m, "acme")["tope_diario_usd"], 2.0)
+
+    def test_api_rechaza_no_finitos_y_clientes_inexistentes(self):
+        import api
+        from fastapi import HTTPException
+        m = _memoria()
+        with mock.patch.object(api, "make_memory", return_value=m):
+            for v in (float("nan"), float("inf"), -1.0):
+                with self.assertRaises(HTTPException) as e:
+                    api.set_whatsapp_plan("acme", api.WhatsappPlanBody(
+                        plan="a_medida", plan_override={"tope_diario_usd": v}))
+                self.assertEqual(e.exception.status_code, 400)
+            with self.assertRaises(HTTPException) as e:
+                api.set_whatsapp_plan("fantasma", api.WhatsappPlanBody(plan="pymes"))
+            self.assertEqual(e.exception.status_code, 404)
+        self.assertNotIn("fantasma", m.clients)
+
+
+class ClientesDeLaAgenciaTest(unittest.TestCase):
+    def test_zeroai_a_medida_sin_cupo_con_tope_2(self):
+        plan = planes.plan_efectivo(_memoria(config.DEFAULT_INBOUND_CLIENT_ID),
+                                    config.DEFAULT_INBOUND_CLIENT_ID)
+        self.assertEqual((plan["plan"], plan["cupo_conversaciones"], plan["cupo_respuestas"],
+                          plan["tope_diario_usd"]), ("a_medida", None, None, 2.0))
+
+    def test_modo_manual_no_consume_cupo(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        m = SessionMemory(str(Path(tmp.name) / "state.json"))
+        m.register_client("seguros", "STARTER")
+        m.set_client_agent_profile("seguros", {"whatsapp_number": "56922222222",
+                                               "response_mode": "manual"})
+        crm = CRM(None)
+        crm.upsert("seguros", {"phone": "56933333333", "source": "test"})
+        z = Zero(build_agents(mock=True), memory=m, crm=crm)
+        z._deliver = mock.Mock()
+        z.handle_inbound("56933333333", "Hola", to_phone_id="56922222222",
+                         whatsapp_chat_id="56933333333@c.us")
+        z._deliver.assert_not_called()
+        self.assertNotIn("uso_whatsapp", z.memory.clients["seguros"])
+
+
+class ReintentoAvisoTest(unittest.TestCase):
+    def test_aviso_fallido_no_se_reintenta_en_cada_mensaje(self):
+        m = _memoria()
+        with _plan_chico(cupo_conversaciones=5, cupo_respuestas=None), \
+                mock.patch.object(planes, "notify_owner", return_value={"status": "error"}) as aviso:
+            for i in range(5):
+                planes.admitir(m, "acme", f"c{i}", controlar_tope=False, ahora=T0)
+            self.assertEqual(aviso.call_count, 1)
+            planes.admitir(m, "acme", "z", controlar_tope=False,
+                           ahora=T0 + timedelta(minutes=config.WHATSAPP_AVISO_UMBRAL_REINTENTO_MIN + 1))
+            self.assertEqual(aviso.call_count, 2)
+
+    def test_zona_horaria_unica(self):
+        self.assertEqual(config.WHATSAPP_TIME_ZONE, "America/Santiago")
+        import inspect
+        self.assertNotIn("America/Santiago", inspect.getsource(consumo))
+        self.assertNotIn("America/Santiago", inspect.getsource(planes))
 
 
 class EndpointTest(unittest.TestCase):

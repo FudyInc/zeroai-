@@ -750,10 +750,15 @@ PLAN_WHATSAPP_CAMPOS_OVERRIDE = ("cupo_conversaciones", "cupo_respuestas", "tope
 PLAN_WHATSAPP_CLIENTES = {
     "losetaschile": {"plan": "a_medida", "cupo_conversaciones": None, "cupo_respuestas": None,
                      "tope_diario_usd": LOSETASCHILE_AGENT["tope_diario_usd"]},
+    # El agente de ventas de la propia agencia (recibe los leads de la landing): un pico de
+    # leads no puede mandarlo a atención humana por cupo.
+    DEFAULT_INBOUND_CLIENT_ID: {"plan": "a_medida", "cupo_conversaciones": None,
+                                "cupo_respuestas": None, "tope_diario_usd": 2.0},
 }
 WHATSAPP_VENTANA_CONVERSACION_H = 24   # una conversación = ventana de 24 h por contacto
 WHATSAPP_CUPO_UMBRAL_AVISO = 0.8       # al 80% del cupo se avisa al dueño, una vez por mes y umbral
 WHATSAPP_AVISO_CUPO_THROTTLE_MIN = 12 * 60   # cupo agotado / tope diario: reaviso como máximo cada 12 h
+WHATSAPP_AVISO_UMBRAL_REINTENTO_MIN = 60     # aviso del 80% que no salió: se reintenta como máximo cada hora
 # Cierres que no necesitan respuesta («gracias», 👍, stickers) cuando el agente ya habló en
 # el chat: se guarda el mensaje y no se llama al modelo. Silencio antes que error.
 LOSETASCHILE_CIERRES_SIN_RESPUESTA = (

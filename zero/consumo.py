@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from .config import (CONSUMO_LLM_ARCHIVO, LLM_PRECIOS_USD_POR_MTOK,
-                     LLM_SIN_SALDO_MARCAS_400, LLM_SIN_SALDO_MARCAS_429)
+                     LLM_SIN_SALDO_MARCAS_400, LLM_SIN_SALDO_MARCAS_429, WHATSAPP_TIME_ZONE)
 
 _RAIZ = Path(__file__).resolve().parents[1]
 _lock = threading.Lock()
@@ -129,7 +129,7 @@ def gasto_hoy(cliente: str, *, ruta: Optional[Any] = None,
               ahora: Optional[datetime] = None) -> float:
     """USD gastados hoy, según el día de Chile (el tope diario se corta a medianoche local)."""
     from zoneinfo import ZoneInfo
-    local = (ahora or datetime.now(timezone.utc)).astimezone(ZoneInfo("America/Santiago"))
+    local = (ahora or datetime.now(timezone.utc)).astimezone(ZoneInfo(WHATSAPP_TIME_ZONE))
     inicio = local.replace(hour=0, minute=0, second=0, microsecond=0)
     return gasto_desde(cliente, inicio, ruta=ruta)
 

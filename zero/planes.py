@@ -12,6 +12,7 @@ el mensaje pasa a atención humana; no hay cobro automático de excedentes.
 """
 from __future__ import annotations
 
+import logging
 import math
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
@@ -20,7 +21,8 @@ from zoneinfo import ZoneInfo
 from . import consumo
 from .alerts import notify_owner
 from .config import (PLAN_WHATSAPP_CAMPOS_OVERRIDE, PLAN_WHATSAPP_CLIENTES, PLAN_WHATSAPP_DEFAULT,
-                     PLANES_WHATSAPP, WHATSAPP_AVISO_CUPO_THROTTLE_MIN, WHATSAPP_CUPO_UMBRAL_AVISO,
+                     PLANES_WHATSAPP, WHATSAPP_AVISO_CUPO_THROTTLE_MIN,
+                     WHATSAPP_AVISO_UMBRAL_REINTENTO_MIN, WHATSAPP_CUPO_UMBRAL_AVISO,
                      WHATSAPP_TIME_ZONE, WHATSAPP_VENTANA_CONVERSACION_H)
 
 
@@ -33,11 +35,14 @@ def _ahora(ahora: Optional[datetime]) -> datetime:
 
 
 def _numero(valor: Any) -> Optional[float]:
+    """Número finito y no negativo, o None si el valor no sirve."""
+    if isinstance(valor, bool):
+        return None
     try:
         n = float(valor)
     except (TypeError, ValueError):
         return None
-    return n if n >= 0 else None
+    return n if math.isfinite(n) and n >= 0 else None
 
 
 def plan_efectivo(memory: Any, cliente: str) -> Dict[str, Any]:
@@ -48,16 +53,25 @@ def plan_efectivo(memory: Any, cliente: str) -> Dict[str, Any]:
     """
     fijo = PLAN_WHATSAPP_CLIENTES.get(cliente) or {}
     perfil = memory.get_client_agent_profile(cliente) if memory is not None else {}
+    perfil = perfil if isinstance(perfil, dict) else {}
     nombre = fijo.get("plan") or perfil.get("plan")
     if nombre not in PLANES_WHATSAPP:
         nombre = PLAN_WHATSAPP_DEFAULT
     plan = {"plan": nombre, **PLANES_WHATSAPP[nombre]}
     if nombre == "a_medida":
-        override = {**(perfil.get("plan_override") or {}), **fijo}
+        propio = perfil.get("plan_override")
+        override = {**(propio if isinstance(propio, dict) else {}), **fijo}
         for campo in PLAN_WHATSAPP_CAMPOS_OVERRIDE:
-            if campo in override:
-                valor = override[campo]
-                plan[campo] = None if valor is None else _numero(valor)
+            if campo not in override:
+                continue
+            valor = override[campo]
+            if valor is None:
+                plan[campo] = None            # null explícito: sin límite
+            elif _numero(valor) is not None:
+                plan[campo] = _numero(valor)
+            else:
+                logging.warning("override inválido de %s para %s: %r (se usa el del plan)",
+                                campo, cliente, valor)
     return plan
 
 
@@ -82,19 +96,34 @@ def inicio_de_mes(ahora: datetime) -> datetime:
     return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
 
 
+def _entero(valor: Any) -> int:
+    return valor if isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0 else 0
+
+
 def _uso(memory: Any, cliente: str, ahora: datetime, *, crear: bool = True) -> Dict[str, Any]:
     """El contador del mes en curso. Al cambiar de mes (Chile) arranca de cero; las ventanas de
-    24 h aún abiertas se conservan, porque ya se contaron en el mes anterior."""
+    24 h aún abiertas se conservan, porque ya se contaron en el mes anterior. Una estructura
+    incompleta o corrupta se repara (los campos que no sirven vuelven a cero): contar nunca
+    puede levantar."""
     mes = _mes(ahora)
-    estado = memory.clients.setdefault(cliente, {}) if crear else memory.clients.get(cliente, {})
+    estado = memory.clients.get(cliente)
+    if not isinstance(estado, dict):
+        estado = {}
+        if crear:
+            memory.clients[cliente] = estado
     uso = estado.get("uso_whatsapp")
-    if not isinstance(uso, dict):
-        uso = {}
+    uso = uso if isinstance(uso, dict) else {}
+    ventanas = uso.get("ventanas") if isinstance(uso.get("ventanas"), dict) else {}
+    avisos = uso.get("avisos") if isinstance(uso.get("avisos"), list) else []
+    intentos = uso.get("avisos_intentos") if isinstance(uso.get("avisos_intentos"), dict) else {}
     if uso.get("mes") != mes:
-        uso = {"mes": mes, "conversaciones": 0, "respuestas": 0, "avisos": [],
-               "ventanas": uso.get("ventanas") or {}}
+        uso = {"mes": mes, "conversaciones": 0, "respuestas": 0}
+        avisos, intentos = [], {}
+    uso = {"mes": mes, "conversaciones": _entero(uso.get("conversaciones")),
+           "respuestas": _entero(uso.get("respuestas")), "avisos": avisos,
+           "avisos_intentos": intentos, "ventanas": ventanas}
     corte = ahora - timedelta(hours=WHATSAPP_VENTANA_CONVERSACION_H)
-    uso["ventanas"] = {c: t for c, t in uso["ventanas"].items() if _iso(t) > corte}
+    uso["ventanas"] = {c: t for c, t in ventanas.items() if _iso(t) > corte}
     if crear:
         estado["uso_whatsapp"] = uso
     return uso
@@ -102,18 +131,24 @@ def _uso(memory: Any, cliente: str, ahora: datetime, *, crear: bool = True) -> D
 
 def _iso(valor: Any) -> datetime:
     try:
-        return datetime.fromisoformat(str(valor))
+        fecha = datetime.fromisoformat(str(valor))
     except ValueError:
         return datetime.min.replace(tzinfo=timezone.utc)
+    return fecha if fecha.tzinfo else fecha.replace(tzinfo=timezone.utc)
 
 
-def _avisar_umbral(cliente: str, plan: Dict[str, Any], uso: Dict[str, Any]) -> None:
+def _avisar_umbral(cliente: str, plan: Dict[str, Any], uso: Dict[str, Any],
+                   ahora: datetime) -> None:
     """Al llegar al 80% de un cupo, avisa al dueño: una vez por mes, por cliente y por umbral."""
     for tipo, cupo in (("conversaciones", plan.get("cupo_conversaciones")),
                        ("respuestas", plan.get("cupo_respuestas"))):
         marca = f"{tipo}_{int(WHATSAPP_CUPO_UMBRAL_AVISO * 100)}"
         if not cupo or marca in uso["avisos"] or uso[tipo] < math.ceil(cupo * WHATSAPP_CUPO_UMBRAL_AVISO):
             continue
+        ultimo = uso["avisos_intentos"].get(marca)
+        if ultimo and _iso(ultimo) > ahora - timedelta(minutes=WHATSAPP_AVISO_UMBRAL_REINTENTO_MIN):
+            continue                    # el envío anterior falló hace poco: no reintentar en cada mensaje
+        uso["avisos_intentos"][marca] = ahora.isoformat()
         res = notify_owner(
             f"⚠️ El agente de {cliente} lleva {uso[tipo]} de {int(cupo)} {tipo} del mes "
             f"(plan {plan['nombre']}, {int(WHATSAPP_CUPO_UMBRAL_AVISO * 100)}% del cupo). "
@@ -130,7 +165,7 @@ def _bloqueo(cliente: str, plan: Dict[str, Any], motivo: str, kind: str) -> str:
     return motivo
 
 
-def admitir(memory: Any, cliente: str, contacto: str, *, controlar_tope: bool = True,
+def _admitir(memory: Any, cliente: str, contacto: str, *, controlar_tope: bool = True,
             ahora: Optional[datetime] = None) -> Optional[str]:
     """¿Puede el agente atender este mensaje? None = sí (y se anota la conversación si abre
     una ventana nueva); un texto = no: el motivo, para mandar el mensaje a atención humana sin
@@ -156,16 +191,34 @@ def admitir(memory: Any, cliente: str, contacto: str, *, controlar_tope: bool = 
                         f"({uso['conversaciones']} de {int(cupo_c)})", "cupo_agotado")
     uso["ventanas"][contacto] = ahora.isoformat()
     uso["conversaciones"] += 1
-    _avisar_umbral(cliente, plan, uso)
+    _avisar_umbral(cliente, plan, uso, ahora)
     return None
 
 
+def admitir(memory: Any, cliente: str, contacto: str, *, controlar_tope: bool = True,
+            ahora: Optional[datetime] = None) -> Optional[str]:
+    """Ver `_admitir`. Falla ABIERTO: un error de contabilidad se registra y el mensaje pasa;
+    el cliente final nunca se queda sin respuesta por un contador roto."""
+    try:
+        return _admitir(memory, cliente, contacto, controlar_tope=controlar_tope, ahora=ahora)
+    except Exception:  # noqa: BLE001 — contar no puede tumbar la respuesta
+        logging.exception("planes.admitir falló para %s: el mensaje pasa", cliente)
+        return None
+
+
 def registrar_respuesta(memory: Any, cliente: str, *, ahora: Optional[datetime] = None) -> None:
-    """Anota un turno enviado por el agente. El que llama guarda la memoria."""
+    """Anota un turno enviado por el agente. El que llama guarda la memoria. Nunca levanta."""
+    try:
+        _registrar_respuesta(memory, cliente, ahora)
+    except Exception:  # noqa: BLE001
+        logging.exception("planes.registrar_respuesta falló para %s", cliente)
+
+
+def _registrar_respuesta(memory: Any, cliente: str, ahora: Optional[datetime]) -> None:
     ahora = _ahora(ahora)
     uso = _uso(memory, cliente, ahora)
     uso["respuestas"] += 1
-    _avisar_umbral(cliente, plan_efectivo(memory, cliente), uso)
+    _avisar_umbral(cliente, plan_efectivo(memory, cliente), uso, ahora)
 
 
 def estado(memory: Any, cliente: str, *, ahora: Optional[datetime] = None) -> Dict[str, Any]:
