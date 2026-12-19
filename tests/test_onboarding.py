@@ -194,8 +194,8 @@ class ColumnasFlexiblesTest(unittest.TestCase):
             for col in ONBOARDING_COLUMNS[kind]:
                 for nombre in (col, *cols.get(col, ())):
                     h = onboarding._header_norm(nombre)
-                    self.assertNotIn(h, vistos, f"{kind}: «{nombre}» en {col} y {vistos.get(h)}")
-                    vistos[h] = col
+                    self.assertEqual(vistos.setdefault(h, col), col,
+                                     f"{kind}: «{nombre}» está en {col} y en {vistos[h]}")
 
     def test_encabezados_no_string(self):
         tabla = [(1, [None, "Nombre", 2024, "Precio"]), (2, ["x", "Loseta", "y", 1000])]

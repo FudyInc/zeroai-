@@ -1267,7 +1267,7 @@ ONBOARDING_COLUMN_ALIASES = {
         "sku": ("codigo", "cod", "codigo producto", "codigo de producto", "referencia", "ref"),
         "nombre": ("producto", "nombre del producto", "nombre producto", "articulo", "item", "titulo"),
         "categoria": ("rubro", "familia", "linea", "categoria del producto"),
-        "precio": ("precio $", "precio clp", "precio venta", "precio de venta", "precio unitario",
+        "precio": ("precio clp", "precio venta", "precio de venta", "precio unitario",
                    "precio con iva", "precio c iva", "valor", "valor c iva",
                    "valor con iva", "valor unitario", "monto"),
         "unidad": ("unidad de medida", "medida", "um", "u m", "formato"),
