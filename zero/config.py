@@ -134,6 +134,21 @@ REVIEW_GROUP_NOTICE_RETRY_MINUTES = 30
 # Un envío "sin confirmación" puede haber llegado: se cuenta como enviado, no se reintenta.
 REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 
+# --- Ficha del negocio en WhatsApp (2026-12-19) ---------------------------------------------
+# El agente recibe la ficha COMPLETA (catálogo, FAQ y texto propio) hasta este tope de
+# caracteres. Antes se recortaba a 1600 por palabras del mensaje y el agente negaba productos
+# que sí estaban en el catálogo (seguimientos como «ya, y cuánto serían 2 cajas?» y
+# cotizaciones de varios ítems). Una ficha más larga que el tope se recorta por relevancia,
+# sumando siempre los últimos turnos del chat a la búsqueda. La ficha viaja en el mensaje de
+# usuario, no en el prompt de sistema: la caché no la cubre y cada carácter se paga.
+WHATSAPP_FICHA_MAX_CHARS = 8000
+# Turnos previos que se suman a la búsqueda cuando la ficha supera el tope.
+WHATSAPP_FICHA_TURNOS_BUSQUEDA = 2
+# Clientes que conservan el recorte anterior. PoolEdge tiene su agente propio
+# (losetas_agent) y no debe cambiar si alguna vez cae en este camino.
+WHATSAPP_FICHA_RECORTE_CLIENTES = frozenset({"losetaschile"})
+WHATSAPP_FICHA_RECORTE_CHARS = 1600
+
 # --- Derivación a una persona para CUALQUIER negocio (pedido de Diego, 2026-12-19) -----------
 # Cuando el cliente pide una persona o el agente no sabe responder, alguien del negocio debe
 # enterarse: el aviso (mismo texto que el del grupo) va al grupo de revisión del negocio

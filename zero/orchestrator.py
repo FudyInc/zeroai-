@@ -53,6 +53,8 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUE
     WHATSAPP_FALLBACK_GREETINGS_NAMED,
     WHATSAPP_HUMAN_REQUEST_ACK_GENERICO, WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE,
     WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE,
+    WHATSAPP_FICHA_MAX_CHARS, WHATSAPP_FICHA_TURNOS_BUSQUEDA,
+    WHATSAPP_FICHA_RECORTE_CLIENTES, WHATSAPP_FICHA_RECORTE_CHARS,
     DERIVACION_PROBLEMA_SIN_DESTINO, DERIVACION_PROBLEMA_SIN_NUMERO, DERIVACION_PROBLEMA_ENVIO_FALLO,
     WHATSAPP_REVIEW_NOTICES,
     LOSETASCHILE_REVIEW_NOTICE_PATTERN, LOSETASCHILE_FALLBACK_GREETINGS,
@@ -1809,21 +1811,34 @@ class Zero:
         if local_whatsapp:
             lead_context = {key: lead_context[key] for key in ("name", "role", "company")
                             if lead_context.get(key)}
-            # Short follow-ups often name no product or policy. Use the latest
-            # exchange only to find matching sections of the same knowledge sheet.
-            followup = (bool(re.search(r"\b(?:eso|esto|ese|esa|aquello)\b", message, re.I)) or
-                        bool(re.match(r"^\s*[¿¡]?\s*y\b", message, re.I)) or
-                        bool(re.fullmatch(r"\s*[¿]?\s*cu[aá]nto\s+(?:sale|cuesta)\s*[?]?\s*",
-                                          message, re.I)))
-            retrieval_query = message
-            if open_menu:
-                # «¿Tiene otros modelos?» is about the menu's product, not the whole sheet.
-                retrieval_query += " " + " ".join(
-                    [LOSETAS_CHOICE_PROMPTS[open_menu][0], *LOSETAS_CHOICE_PROMPTS[open_menu][1]])
-            if followup:
-                retrieval_query += " " + " ".join(
-                    str(turn.get("text") or "")[:180] for turn in (history or [])[-2:])
-            knowledge = select_knowledge(knowledge, retrieval_query, max_chars=1600)
+            if client_id not in WHATSAPP_FICHA_RECORTE_CLIENTES:
+                # Ficha completa hasta el tope de config; más larga, por relevancia con los
+                # últimos turnos sumados a la búsqueda (un seguimiento casi nunca nombra el
+                # producto: «ya, y cuánto serían 2 cajas?»).
+                if len(knowledge) > WHATSAPP_FICHA_MAX_CHARS:
+                    knowledge = select_knowledge(
+                        knowledge, " ".join([message] + [
+                            str(turn.get("text") or "")[:180]
+                            for turn in (history or [])[-WHATSAPP_FICHA_TURNOS_BUSQUEDA:]]),
+                        max_chars=WHATSAPP_FICHA_MAX_CHARS)
+            else:
+                # PoolEdge: el recorte de siempre, sin cambios.
+                # Short follow-ups often name no product or policy. Use the latest
+                # exchange only to find matching sections of the same knowledge sheet.
+                followup = (bool(re.search(r"\b(?:eso|esto|ese|esa|aquello)\b", message, re.I)) or
+                            bool(re.match(r"^\s*[¿¡]?\s*y\b", message, re.I)) or
+                            bool(re.fullmatch(r"\s*[¿]?\s*cu[aá]nto\s+(?:sale|cuesta)\s*[?]?\s*",
+                                              message, re.I)))
+                retrieval_query = message
+                if open_menu:
+                    # «¿Tiene otros modelos?» is about the menu's product, not the whole sheet.
+                    retrieval_query += " " + " ".join(
+                        [LOSETAS_CHOICE_PROMPTS[open_menu][0], *LOSETAS_CHOICE_PROMPTS[open_menu][1]])
+                if followup:
+                    retrieval_query += " " + " ".join(
+                        str(turn.get("text") or "")[:180] for turn in (history or [])[-2:])
+                knowledge = select_knowledge(knowledge, retrieval_query,
+                                             max_chars=WHATSAPP_FICHA_RECORTE_CHARS)
             history = select_history(history or [], message, max_turns=6)
         else:
             knowledge = knowledge[:4000]
