@@ -6,12 +6,12 @@
       "date": "2026-12-19",
       "type": "change",
       "title": "Ejemplos de atención y derivación en la landing",
-      "origin": "Pedido de Diego vía core",
-      "summary": "La demostración muestra el precio del catálogo de un negocio ficticio, el motivo de una derivación y el aviso al dueño. Se conservan Satoshi, el contacto con Fernanda, el selector, los cupos y los precios. Reactivación queda marcada como próxima.",
-      "status": "Verificado en desarrollo",
+      "origin": "Pedido de Diego vía core, seguido de la aprobación y solicitud de ampliar el chat y publicar",
+      "summary": "La demostración muestra el precio del catálogo de un negocio ficticio, el motivo de una derivación y el aviso al dueño. Se conservan Satoshi, el contacto con Fernanda, el selector, los cupos y los precios. Reactivación queda marcada como próxima. La vista de WhatsApp crece de 476 a 520 px de ancho máximo, con más espacio entre mensajes y controles táctiles de 44 px.",
+      "status": "Publicado y verificado en producción",
       "scope": "Landing de ZeroAI",
-      "evidence": "Commit anterior 69e1713. Comparación de cuatro mensualidades, cuatro implementaciones y tres cupos. Chromium de 320 a 1440 px, formulario interceptado, 2489 pruebas aprobadas y capturas previas en docs/capturas/landing/.",
-      "pending": "Revisión de capturas, publicación en Vercel, integración en Git y comprobación del envío real al CRM."
+      "evidence": "Commit anterior 69e1713. Comparación de cuatro mensualidades, cuatro implementaciones y tres cupos. Chromium de 320 a 1440 px, formulario interceptado, 2489 pruebas aprobadas y capturas previas en docs/capturas/landing/. Versión editorial 644f526 y ajuste visual publicados en Vercel dpl_AKGNdGB9Wg6o9WyATd3WtjgJY6sx. En la URL pública se midieron 520 px en escritorio y 374 px en móvil de 390 px, sin desplazamiento horizontal de página.",
+      "pending": "Integración de la rama y verificación de un envío real al CRM."
     },
     {
       "id": "2026-12-19-landing-ejemplos-contacto",

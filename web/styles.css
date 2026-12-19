@@ -178,16 +178,16 @@ h1, h2 { text-wrap: balance; }
 
 .hero {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: 1.12fr 1fr;
   align-items: center;
   gap: 6%;
   padding: clamp(54px, 6vw, 94px) 0;
 }
 
 .example {
-  width: min(100%, 476px);
+  width: min(100%, 520px);
   margin: 0 auto;
-  padding: 22px;
+  padding: 24px;
   background: white;
   border-radius: 24px;
   box-shadow: var(--shadow-card), inset 0 0 0 1px #19191412;
@@ -213,7 +213,7 @@ h1, h2 { text-wrap: balance; }
 .chat-preview {
   background: #f5f4f0;
   border-radius: 16px;
-  margin: 14px 0;
+  margin: 16px 0;
 }
 
 .preview-head {
@@ -252,12 +252,12 @@ main svg {
 
 #replay svg { width: 21px; height: 21px; }
 
-.conversation { display: grid; padding: 16px; }
+.conversation { display: grid; padding: 20px 18px; }
 .exchange {
   grid-area: 1 / 1;
   display: grid;
   align-content: center;
-  gap: 10px;
+  gap: 14px;
 }
 
 .exchange[aria-hidden="true"], .pending { visibility: hidden; }
@@ -269,11 +269,11 @@ main svg {
   max-width: 86%;
   margin: 0;
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 11px 15px;
   background: white;
   color: var(--brand-ink);
-  line-height: 1.38;
-  font-size: 15px;
+  line-height: 1.45;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -338,7 +338,7 @@ main svg {
   background: none;
   border: none;
   border-radius: inherit;
-  min-height: 38px;
+  min-height: 44px;
 }
 
 .examples button:hover { color: var(--gold-deep); }
@@ -1156,7 +1156,7 @@ textarea:focus {
   .chapter { margin-bottom: 24px; }
 
   .hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 44px;
     padding: 48px 0;
   }
@@ -1175,15 +1175,16 @@ textarea:focus {
   .inbox, .notice { padding: 16px; }
   .roles h3 { font-size: 19px; }
   .example figcaption { font-size: 18px; }
-  .conversation { padding: 10px; }
+  .conversation { padding: 14px 10px; }
+  .exchange { gap: 12px; }
   .preview-head { padding: 6px; }
   .preview-head small { font-size: 12px; }
-  .conversation p { max-width: 92%; padding: 10px 12px; }
+  .conversation p { max-width: 92%; padding: 11px 12px; font-size: 15.5px; }
   .demo-contact { font-size: 15px; }
   .pricing-currency { font-size: 14px; }
   .hero .eyebrow { font-size: 11px; }
   h1 { font-size: clamp(38px, 12vw, 60px); }
-  .example { padding: 14px; }
+  .example { width: min(96vw, 520px); justify-self: center; margin: 0; padding: 14px; }
   .hero-actions { gap: 8px; }
   .hero-actions .btn { flex-grow: 1; min-height: 50px; padding: 0 14px; font-size: 14px; }
   .pricing-grid article { padding: 22px; }

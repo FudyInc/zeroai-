@@ -21,7 +21,7 @@ los servicios de ZeroAI por WhatsApp. Se carga en `memory.set_client_knowledge`
   de planes corresponde a prospección B2B. Queda pendiente
   la conciliación de la ficha activa con esta oferta. Esta nota no se carga al agente.
 
-- **Revisión editorial del 19 de diciembre de 2026, verificada en desarrollo.**
+- **Revisión editorial del 19 de diciembre de 2026, verificada en producción.**
   La demostración usa comercios ficticios y precios ilustrativos, ajenos a los planes.
   El agente informa precios del catálogo y deriva presupuestos y consultas complejas
   a una persona. Ventas y atención están disponibles. La reactivación está prevista,
