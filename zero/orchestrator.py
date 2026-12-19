@@ -6,6 +6,8 @@ state change, and assembles the client deliverable.
 """
 from __future__ import annotations
 
+from functools import partial
+
 import difflib
 import json
 import hashlib
@@ -19,7 +21,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from .config import (LOSETASCHILE_AGENT, PRESUPUESTO_ACUSE_CLIENTE, REVIEW_GROUP_NOTICE_ASK_CHARS,
+from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUESTO_ACUSE_CLIENTE, REVIEW_GROUP_NOTICE_ASK_CHARS,
                      REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS, REVIEW_GROUP_NOTICE_NO_NAME,
                      REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
                      REVIEW_GROUP_NOTICE_RETRY_MINUTES, REVIEW_GROUP_NOTICE_TEMPLATE,
@@ -2607,14 +2609,24 @@ class Zero:
                             "intent": "pricing", "company": rec.get("company"), **out}
                 try:
                     from .whatsapp_web import send_group_text
-                    group_result = send_group_text(client_id, to_phone_id, group_id,
-                                                   internal_budget)
+                    from .losetas_transport import (factory_question, hold_for_transport,
+                                                    transport_destination)
+                    # Fuera de la zona propia: primero la fábrica responde el flete en
+                    # «Losetas Diego»; el borrador va a revisión con esa respuesta.
+                    transport = (transport_destination(quote.get("delivery_detail"))
+                                 if quote and client_id == "losetaschile" else None)
+                    group_result = send_group_text(
+                        client_id, to_phone_id,
+                        LOSETASCHILE_FACTORY_GROUP_ID if transport else group_id,
+                        factory_question(internal_budget, transport) if transport else
+                        internal_budget)
                     signatures[key] = signature
                     # Build a quote from the paver order so the review flow can
                     # auto-process "ok" replies into a final customer budget.
                     paver_quote = paver_order_to_quote(paver_order, data) if paver_order else None
                     final_quote = quote or paver_quote
-                    store_review_draft(self.memory, client_id, group_result["id"], {
+                    (partial(hold_for_transport, destination=transport) if transport else
+                     store_review_draft)(self.memory, client_id, group_result["id"], {
                         "lead": key, "name": " ".join((
                             name_from_profile or self.memory.clients.get(client_id, {}).get(
                                 "whatsapp_display_names", {}).get(key) or "").split())[:80],
@@ -2631,6 +2643,8 @@ class Zero:
                     self.memory.save()
                     delivery = {"status": "accepted", "via": "whatsapp_web_group",
                                 "id": group_result["id"], "ack": group_result.get("ack")}
+                    if transport:
+                        self.memory.log("transport_question", client=client_id, lead=key)
                 except (RuntimeError, ValueError) as exc:
                     # A send with an uncertain outcome must be reviewed in the
                     # group before any manual retry. Never send the budget to the lead.

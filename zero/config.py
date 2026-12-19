@@ -359,6 +359,44 @@ LOSETASCHILE_CUT_REUSE_RULES = ((10, 3), (25, 2))
 # rendimiento, chofer según zona y peajes. Los km los escribe Diego en el grupo de revisión
 # («despacho 25 km», «despacho 60 km fuera peajes 15000»); el código muestra el desglose
 # y no envía nada hasta que él confirme el monto.
+# Zona de despacho propio (Diego, 2026-12-19): «al norte hasta Catapilco y al sur
+# hasta la ciudad de Talca o alrededores». Fuera de esa franja se cotiza por empresa
+# de transporte: el presupuesto se pregunta primero en el grupo «Losetas Diego»
+# (la fábrica responde cuánto sale el flete) y, con la respuesta, va al grupo de
+# revisión. Coordenadas de los enlaces de Maps que dio Diego.
+LOSETASCHILE_OWN_DISPATCH_NORTH_LAT = -32.5745   # Catapilco, Zapallar
+LOSETASCHILE_OWN_DISPATCH_SOUTH_LAT = -35.4232   # Talca
+LOSETASCHILE_OWN_DISPATCH_NORTH_MARGIN_KM = 0    # «hasta Catapilco»
+LOSETASCHILE_OWN_DISPATCH_SOUTH_MARGIN_KM = 15   # «Talca o alrededores»
+# Grupo de WhatsApp «Losetas Diego», donde la fábrica responde flete y fechas. No es
+# secreto: es el id del grupo en la cuenta del puente.
+LOSETASCHILE_FACTORY_GROUP_ID = "120363422290512708@g.us"
+LOSETASCHILE_TRANSPORT_QUESTION = "¿Cuánto saldría el despacho por empresa de transporte a {destino}?"
+LOSETASCHILE_TRANSPORT_PENDING_LINE = "Costo de envío: pendiente de confirmación del equipo."
+LOSETASCHILE_TRANSPORT_ANSWER_LINE = "Costo de envío por empresa de transporte (Losetas Diego): «{respuesta}»"
+# Lugares fuera de la franja que el cliente escribe como ciudad, comuna o región. Solo
+# hacen falta los de afuera: un lugar de adentro o desconocido sigue el flujo de siempre
+# (borrador directo a revisión). Sin «Retiro» (es también «Retiro en fábrica»).
+LOSETASCHILE_TRANSPORT_PLACES = (
+    # Norte de Catapilco
+    "Papudo", "La Ligua", "Cabildo", "Petorca", "Los Vilos", "Illapel", "Salamanca",
+    "Canela", "Combarbalá", "Ovalle", "Monte Patria", "La Serena", "Coquimbo", "Vicuña",
+    "Andacollo", "Vallenar", "Huasco", "Copiapó", "Caldera", "Chañaral", "Diego de Almagro",
+    "Taltal", "Antofagasta", "Mejillones", "Calama", "Tocopilla", "San Pedro de Atacama",
+    "Iquique", "Alto Hospicio", "Pozo Almonte", "Arica",
+    # Sur de Talca
+    "Linares", "Yerbas Buenas", "Colbún", "Longaví", "Parral", "Cauquenes", "Chanco",
+    "Pelluhue", "San Javier", "Villa Alegre", "Empedrado",
+    "Chillán", "Chillán Viejo", "San Carlos", "Bulnes", "Quirihue", "Coelemu", "Yungay",
+    "Concepción", "Talcahuano", "Hualpén", "San Pedro de la Paz", "Chiguayante", "Coronel",
+    "Lota", "Tomé", "Penco", "Los Ángeles", "Lebu", "Cañete", "Arauco", "Curanilahue",
+    "Mulchén", "Nacimiento", "Angol", "Victoria", "Temuco", "Padre Las Casas", "Villarrica",
+    "Pucón", "Valdivia", "La Unión", "Osorno", "Puerto Montt", "Puerto Varas", "Castro",
+    "Ancud", "Coyhaique", "Punta Arenas", "Puerto Natales",
+    # Regiones completas fuera de la franja
+    "Ñuble", "Biobío", "Bío Bío", "Araucanía", "Los Ríos", "Los Lagos", "Aysén",
+    "Magallanes", "Atacama", "Tarapacá",
+)
 LOSETASCHILE_DISPATCH = {"km_por_litro": 7, "diesel_clp_litro": 1510, "peajes_clp": 10000,
                          "chofer_dentro_clp": 20000, "chofer_fuera_clp": 40000}
 # Descuento manual: solo si Diego lo escribe en el grupo («descuento 5%»). Se aplica a

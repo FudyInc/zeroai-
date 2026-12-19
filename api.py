@@ -2257,6 +2257,9 @@ def _process_review_group_message(memory, message: dict, crm=None) -> dict:
     genérico (zero/presupuestos.py) y, si el mensaje no es sobre uno de sus borradores,
     por el lector de siempre."""
     from zero.losetas_review import handle_review_message
+    if message.get("factory"):
+        from zero.losetas_transport import handle_factory_reply
+        return handle_factory_reply(memory, message)
     if (message.get("client") or "") != "losetaschile":
         from zero import presupuestos
         out = presupuestos.handle_review_message(memory, message, crm)
