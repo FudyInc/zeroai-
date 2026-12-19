@@ -66,7 +66,13 @@ class GrupoRevisionClienteTest(unittest.TestCase):
         self.inbound("Sigo esperando", send=send)
         self.assertEqual(send.call_count, 1)
 
+    def sin_pausa(self):
+        """Sin la pausa de derivación, para probar el antirrebote del aviso por sí solo."""
+        perfil = dict(self.zero.memory.get_client_agent_profile("acme"), derivacion_pausa_horas=0)
+        self.zero.memory.set_client_agent_profile("acme", perfil)
+
     def test_otro_motivo_en_el_mismo_chat_si_avisa(self):
+        self.sin_pausa()
         send = mock.Mock(return_value={"id": "g1", "ack": 0})
         self.inbound(send=send)
         self.answer = {"reply": "", "intent": "handoff", "review_reason": "Pide un descuento"}
@@ -79,6 +85,7 @@ class GrupoRevisionClienteTest(unittest.TestCase):
         self.assertTrue(self.zero.memory.list_knowledge_gaps("acme"))
 
     def test_fallo_de_envio_se_registra_no_reintenta_en_la_ventana_y_luego_si(self):
+        self.sin_pausa()
         send = mock.Mock(side_effect=RuntimeError("sin puente"))
         self.inbound(send=send)
         self.assertTrue(self.zero.memory.list_knowledge_gaps("acme"))

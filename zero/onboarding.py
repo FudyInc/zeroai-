@@ -662,6 +662,7 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
     huecos = len(memory.list_knowledge_gaps(client))
     datos = client_data(memory, client)
     grupo, env = datos.review_group_id(), datos.rules()["review_group_env"]
+    dueno = datos.derivacion()["whatsapp_dueno"]
     items = [
         {"clave": "ficha", "ok": bool(manual) and not roto,
          "detalle": roto or (f"{len(manual)} caracteres escritos a mano" if manual
@@ -675,10 +676,13 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
          "detalle": f"{faqs} preguntas frecuentes",
          "accion": "" if faqs else "sube las preguntas frecuentes (plantilla de FAQ)"},
         _whatsapp_item(client, whatsapp_ok),
-        {"clave": "grupo_revision", "ok": bool(grupo),
-         "detalle": "grupo de revisión definido" if grupo
-                    else f"Falta {env} en .env",
-         "accion": "" if grupo else f"define {env} con el id del grupo de revisión"},
+        # Derivación: alguien del negocio debe enterarse; sirve el grupo o el WhatsApp del dueño.
+        {"clave": "grupo_revision", "ok": bool(grupo or dueno),
+         "detalle": ("grupo de revisión definido" if grupo else
+                     "las derivaciones van al WhatsApp del dueño" if dueno
+                     else f"Falta {env} en .env o el WhatsApp del dueño en el perfil"),
+         "accion": "" if grupo or dueno else
+                   f"define {env} con el id del grupo de revisión, o el WhatsApp del dueño en el perfil del agente"},
         {"clave": "huecos_abiertos", "ok": huecos == 0,
          "detalle": f"{huecos} preguntas que el agente no supo responder",
          "accion": "" if huecos == 0 else "responde los huecos de conocimiento pendientes"},

@@ -3014,6 +3014,10 @@ class AgentProfileBody(BaseModel):
     whatsapp_number: str = ""
     quote_mode: Optional[Literal["precios", "manual", "automatic"]] = None
     response_mode: Literal["manual", "automatic"] = "manual"
+    # Derivación a una persona (2026-12-19). None = no se envió: se conserva lo guardado, para
+    # que un dashboard que aún no muestra estos campos no los borre al guardar el perfil.
+    derivacion_whatsapp_dueno: Optional[str] = None
+    derivacion_pausa_horas: Optional[float] = None
 
 
 @app.get("/api/agent-profile")
@@ -3040,6 +3044,22 @@ def set_agent_profile(client: str, body: AgentProfileBody):
                                           if c.isdigit()) == number:
                 raise HTTPException(status_code=409, detail=f"el número ya está asociado a {other}")
     previo = memory.get_client_agent_profile(client)
+    dueno = (previo.get("derivacion_whatsapp_dueno") or "" if body.derivacion_whatsapp_dueno is None
+             else "".join(c for c in body.derivacion_whatsapp_dueno if c.isdigit()))
+    from zero.config import DERIVACION_PAUSA_MAX_HORAS, WHATSAPP_DIGITOS_MAX, WHATSAPP_DIGITOS_MIN
+    if (body.derivacion_whatsapp_dueno or "").strip() and \
+            not WHATSAPP_DIGITOS_MIN <= len(dueno) <= WHATSAPP_DIGITOS_MAX:
+        raise HTTPException(status_code=400, detail=(f"el WhatsApp del dueño debe tener {WHATSAPP_DIGITOS_MIN} "
+                                                     f"a {WHATSAPP_DIGITOS_MAX} dígitos, con código de país"))
+    pausa = previo.get("derivacion_pausa_horas") if body.derivacion_pausa_horas is None \
+        else body.derivacion_pausa_horas
+    if pausa is not None and (isinstance(pausa, bool) or not isinstance(pausa, (int, float))
+                              or not 0 <= pausa <= DERIVACION_PAUSA_MAX_HORAS):
+        if body.derivacion_pausa_horas is None:
+            pausa = None          # un valor viejo inválido se descarta (vuelve el default)
+        else:
+            raise HTTPException(status_code=400, detail=(
+                f"la pausa de derivación debe ir de 0 a {DERIVACION_PAUSA_MAX_HORAS} horas"))
     # Un cliente sin `quote_mode` guardado que manda el modo por defecto lo deja sin guardar:
     # así un cambio futuro del default sigue aplicándole (el dashboard solo muestra el efectivo).
     modo = body.quote_mode or default_quote_mode(client)
@@ -3049,7 +3069,9 @@ def set_agent_profile(client: str, body: AgentProfileBody):
                "whatsapp_number": number,
                **({} if sin_modo else {"quote_mode": modo}),
                "response_mode": body.response_mode,
-               "offer_flow": client == "zeroai"}
+               "offer_flow": client == "zeroai",
+               **({"derivacion_whatsapp_dueno": dueno} if dueno else {}),
+               **({"derivacion_pausa_horas": pausa} if pausa is not None else {})}
     # El plan (precio y cupos) no se edita desde aquí: lo cambia POST /api/whatsapp-plan, que
     # ningún rol de contenido tiene. Este endpoint solo lo conserva al guardar el perfil.
     previous = memory.get_client_agent_profile(client)

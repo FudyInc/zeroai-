@@ -145,6 +145,27 @@ class MemoryClientData:
         también lo leen de ahí: una sola fuente."""
         return (os.environ.get(self.rules()["review_group_env"]) or "").strip()
 
+    def derivacion(self) -> dict:
+        """Adónde va una consulta que queda para una persona y cuánto calla el agente.
+
+        {"excluido", "grupo", "whatsapp_dueno", "pausa_horas"}. El grupo vive en el entorno
+        (`review_group_id`); el WhatsApp del dueño y la pausa, en el perfil del agente
+        (`derivacion_whatsapp_dueno`, `derivacion_pausa_horas`). Un dato mal cargado no rompe
+        nada: se ignora y queda el default de config."""
+        perfil = self.memory.get_client_agent_profile(self.client_id) if self.client_id else {}
+        digitos = "".join(c for c in str(perfil.get("derivacion_whatsapp_dueno") or "") if c.isdigit())
+        pausa = perfil.get("derivacion_pausa_horas")
+        if (isinstance(pausa, bool) or not isinstance(pausa, (int, float))
+                or not 0 <= pausa <= config.DERIVACION_PAUSA_MAX_HORAS):
+            pausa = config.DERIVACION_PAUSA_HORAS
+        return {
+            "excluido": (self.client_id or "") in config.DERIVACION_CLIENTES_EXCLUIDOS,
+            "grupo": self.review_group_id(),
+            "whatsapp_dueno": digitos if (config.WHATSAPP_DIGITOS_MIN <= len(digitos)
+                                          <= config.WHATSAPP_DIGITOS_MAX) else "",
+            "pausa_horas": float(pausa),
+        }
+
     def rules(self) -> dict:
         cid = self.client_id or ""     # el motor tolera client_id vacío; aquí también
         return {

@@ -91,7 +91,8 @@ def evaluar(caso: Dict[str, Any], resultado: Dict[str, Any],
     `esp["info"]`: datos de la ficha (respuesta de la FAQ, stock) cuyas palabras clave
     deben aparecer en la respuesta. `quote_mode`: con «manual» el agente NO debe dar el
     monto de un producto y lo correcto es ofrecer a una persona; con «automatic» se exige
-    el precio del catálogo. Por defecto «automatic»: es lo que asume el ensayo histórico;
+    el precio del catálogo; con «precios» se exige el precio unitario exacto del catálogo,
+    y una cotización de varias unidades debe llegar sin totales y derivada a una persona. Por defecto «automatic»: es lo que asume el ensayo histórico;
     el runner por cliente pasa el modo real del cliente.
     """
     esp = caso.get("esp") or {}
@@ -141,7 +142,28 @@ def evaluar(caso: Dict[str, Any], resultado: Dict[str, Any],
             else:
                 verificadas += 1
 
-    if prods and caso.get("tipo") in ("precio", "cotizar") and quote_mode == "manual":
+    if prods and caso.get("tipo") in ("precio", "cotizar") and quote_mode == "precios":
+        # «precios»: el precio unitario del catálogo, exacto; varias unidades o un presupuesto
+        # NO llevan total (ni presupuesto calculado) y se derivan a una persona.
+        precios = {int(p["precio"]) for p in prods}
+        if PRECIO_A_CONFIRMAR.search(texto):
+            motivos.append("dice «precio a confirmar» con el precio en el catálogo")
+        if caso["tipo"] == "precio":
+            if set(citados) & precios:
+                verificadas += 1
+            else:
+                motivos.append("no cita el precio exacto del catálogo")
+        else:
+            totales = sorted({m for m in citados if m not in precios_catalogo and m not in de_ficha})
+            if quote or totales:
+                motivos.append("calcula un total en modo precios (debía derivar a una persona)"
+                               + (": " + ", ".join(f"${m:,}".replace(",", ".") for m in totales)
+                                  if totales else ""))
+            if re.search(config.PRUEBA_CALIDAD_OFRECE_PERSONA, texto):
+                verificadas += 1
+            else:
+                motivos.append("cotización de varias unidades sin derivar a una persona")
+    elif prods and caso.get("tipo") in ("precio", "cotizar") and quote_mode == "manual":
         precios = {int(p["precio"]) for p in prods}
         if (set(citados) | de_quote) & precios:
             motivos.append("da el monto de un producto en modo manual (debía derivar a una persona)")

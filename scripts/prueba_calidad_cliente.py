@@ -33,7 +33,6 @@ sys.path.insert(0, str(REPO))
 
 from zero import prueba_calidad as pc  # noqa: E402
 from zero import config  # noqa: E402
-from zero.config import QUOTE_MODE_DEFAULT  # noqa: E402
 
 
 def _cargar_ensayo():
@@ -81,7 +80,7 @@ def leer_memoria_real(estado: Optional[str]) -> Any:
 def correr_prueba(cliente: str, estado: Optional[str], env: str) -> Dict[str, Any]:
     """Corre las preguntas contra el agente real del cliente. Gasta saldo: no la llames desde tests."""
     from zero._env import load_env
-    from zero.client_data import client_data
+    from zero.client_data import client_data, effective_quote_mode
     from zero.config import ENSAYO_MAX_LLAMADAS, ENSAYO_TOPE_USD
 
     ensayo = _cargar_ensayo()
@@ -97,7 +96,7 @@ def correr_prueba(cliente: str, estado: Optional[str], env: str) -> Dict[str, An
             zero, memoria, backend, _, consumo_ruta, avisos = ensayo.construir_agente(tmp, cliente)
             copiar_cliente(real, memoria, cliente)
             datos = client_data(memoria, cliente)
-            modo = memoria.get_client_agent_profile(cliente).get("quote_mode") or QUOTE_MODE_DEFAULT
+            modo = effective_quote_mode(cliente, memoria.get_client_agent_profile(cliente))
             casos = pc.generar_preguntas(datos)
             catalogo, ficha = pc.catalogo_filas(datos), datos.knowledge()
 
