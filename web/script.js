@@ -329,6 +329,59 @@ const setHandoff = (taken) => {
     taken ? "Estás atendiendo" : "Esperando a una persona";
 };
 
+// La demostración usa solo el precio ficticio del rubro. No guarda ni envía cambios.
+const samplePrice = document.querySelector("#samplePrice");
+const resetPrice = document.querySelector("#resetPrice");
+const sampleReply = document.querySelector("#sampleReply");
+const priceHelp = document.querySelector("#priceHelp");
+const priceHint = priceHelp.textContent;
+const initialPrices = Array.from(exchanges, (item) => item.querySelector("strong").textContent.slice(1));
+const clp = new Intl.NumberFormat("es-CL");
+
+const renderCatalog = () => {
+  const exchange = exchanges[activeExample];
+  const { shop, item, special } = exchange.dataset;
+  document.querySelector("#catalogShop").textContent = shop;
+  document.querySelector("#catalogItem").textContent = item;
+  document.querySelector("#catalogSpecial").textContent = special;
+  const messages = exchange.querySelectorAll("p");
+  document.querySelector("#customerRequest").textContent = messages[2].textContent;
+  sampleReply.replaceChildren(...messages[1].cloneNode(true).childNodes);
+  samplePrice.value = sampleReply.querySelector("strong").textContent.slice(1);
+  samplePrice.removeAttribute("aria-invalid");
+  priceHelp.textContent = priceHint;
+  resetPrice.hidden = samplePrice.value === initialPrices[activeExample];
+};
+
+samplePrice.addEventListener("focus", () => samplePrice.select());
+samplePrice.addEventListener("input", () => {
+  const raw = samplePrice.value.trim().replace(/^\$\s*/, "");
+  const digits = raw.replaceAll(".", "");
+  const amount = Number(digits);
+  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(raw) || amount < 1 || digits.length > 8) {
+    samplePrice.setAttribute("aria-invalid", "true");
+    priceHelp.textContent = "Usa un precio entero de hasta 8 cifras. Se mantiene el último precio válido.";
+    resetPrice.hidden = false;
+    return;
+  }
+  samplePrice.removeAttribute("aria-invalid");
+  priceHelp.textContent = priceHint;
+  const formatted = clp.format(amount);
+  exchanges[activeExample].querySelector("strong").textContent = "$" + formatted;
+  sampleReply.querySelector("strong").textContent = "$" + formatted;
+  resetPrice.hidden = formatted === initialPrices[activeExample];
+});
+samplePrice.addEventListener("blur", () => {
+  if (!samplePrice.hasAttribute("aria-invalid")) {
+    samplePrice.value = sampleReply.querySelector("strong").textContent.slice(1);
+  }
+});
+resetPrice.addEventListener("click", () => {
+  exchanges[activeExample].querySelector("strong").textContent = "$" + initialPrices[activeExample];
+  renderCatalog();
+  samplePrice.focus({ preventScroll: true });
+});
+
 let firstView;
 const playExample = (index, animate = true) => {
   firstView?.disconnect();
@@ -342,6 +395,7 @@ const playExample = (index, animate = true) => {
   document.querySelector("#handoffShop").textContent = shop;
   document.querySelector("#reason").textContent = reason;
   document.querySelector("#ownerMessage").textContent = notice;
+  renderCatalog();
   setHandoff(false);
   if (animate) animateExchange(exchange);
 };

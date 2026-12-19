@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-19-landing-catalogo-interactivo",
+      "date": "2026-12-19",
+      "type": "change",
+      "title": "Landing: catálogo editable en lugar de tarjetas de pasos",
+      "origin": "Pedido de Diego: quitar patrones que se ven hechos con IA",
+      "summary": "«Cómo funciona» pasa de tres tarjetas con iconos a un catálogo ficticio con precio editable conectado a la respuesta del agente y al chat. La bandeja muestra la pregunta exacta del cliente. Se quitan la numeración 01/04 y las etiquetas repetidas. Textos más directos. Precios y planes sin cambios.",
+      "status": "Verificado en desarrollo",
+      "scope": "Landing de ZeroAI",
+      "evidence": "Chromium local a 1440 y 390 px: el precio cambia la respuesta y el chat; valores inválidos (p. ej. 000000001) rechazados; restaurar y cambio de rubro funcionan; teclado OK; sin errores de consola ni desborde horizontal.",
+      "pending": "Revisión de Diego, publicación en Vercel y push."
+    },
+    {
       "id": "2026-12-19-landing-editorial",
       "date": "2026-12-19",
       "type": "change",

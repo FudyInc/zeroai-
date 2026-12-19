@@ -36,9 +36,8 @@
       <main id="top">
         <section class="hero">
           <div class="hero-copy">
-            <span class="eyebrow">Agentes de IA para pymes</span>
             <h1>Tu WhatsApp,<br />bien atendido<em>.</em></h1>
-            <p>Tu agente responde con los precios de tu catálogo y resuelve dudas frecuentes. Cuando alguien necesita una cotización, te avisa para que sigas tú.</p>
+            <p>Un agente de IA responde las preguntas de tus clientes con tu catálogo. Si alguien pide una cotización especial, te avisa y te pasa la conversación.</p>
             <div class="hero-actions">
               <button class="btn btn-accent cta-chat" type="button" data-chat-open>
                 Hablar con Fernanda <span class="cta-arrow" aria-hidden="true">→</span>
@@ -62,19 +61,19 @@
                 </button>
               </div>
               <div class="conversation" aria-live="polite">
-                <div class="exchange" data-shop="Pastelería Nube" data-reason="Pide una torta con diseño personalizado para 20 personas." data-notice="Te piden cotizar una torta de chocolate con un logo. Revisa el diseño con el cliente.">
+                <div class="exchange" data-shop="Pastelería Nube" data-item="Torta de chocolate · 20 personas" data-special="Logo personalizado" data-reason="Pide una torta con diseño personalizado para 20 personas." data-notice="Te piden cotizar una torta de chocolate con un logo. Revisa el diseño con el cliente.">
                   <p>¡Hola! ¿Cuánto sale la torta de chocolate para 20?</p>
-                  <p>¡Hola! La de 20 personas cuesta <strong>$32.000</strong>.</p>
+                  <p>¡Hola! La torta para 20 personas cuesta <strong>$32.000</strong>.</p>
                   <p>¿Y si le agregamos el logo de mi empresa?</p>
                   <p>Ese diseño se cotiza aparte. Te paso con el equipo para revisar el logo y darte el valor.</p>
                 </div>
-                <div class="exchange" aria-hidden="true" data-shop="Tienda Orilla" data-reason="Solicita un presupuesto por 30 bolsos bordados." data-notice="Necesitan 30 bolsos con bordado. Confirma el diseño para preparar la cotización.">
+                <div class="exchange" aria-hidden="true" data-shop="Tienda Orilla" data-item="Bolso de lino" data-special="Bordado por encargo" data-reason="Solicita un presupuesto por 30 bolsos bordados." data-notice="Necesitan 30 bolsos con bordado. Confirma el diseño para preparar la cotización.">
                   <p>Hola, ¿cuánto vale el bolso de lino?</p>
                   <p>¡Hola! El bolso de lino cuesta <strong>$18.000</strong>.</p>
                   <p>¿Me cotizas 30 con bordado?</p>
                   <p>Claro. Te paso con el equipo para cotizar el bordado y la cantidad que necesitas.</p>
                 </div>
-                <div class="exchange" aria-hidden="true" data-shop="Taller Pedal" data-reason="La bicicleta tiene un ruido que requiere revisión antes de cotizar." data-notice="Un cliente consulta por un ruido al frenar. Coordina la revisión antes de cotizar.">
+                <div class="exchange" aria-hidden="true" data-shop="Taller Pedal" data-item="Ajuste de frenos" data-special="Cambio de piezas" data-reason="La bicicleta tiene un ruido que requiere revisión antes de cotizar." data-notice="Un cliente consulta por un ruido al frenar. Coordina la revisión antes de cotizar.">
                   <p>¿Cuánto cuesta ajustar los frenos de mi bici?</p>
                   <p>El ajuste de frenos cuesta <strong>$12.000</strong>.</p>
                   <p>Hace un ruido fuerte. ¿Habrá que cambiar piezas?</p>
@@ -89,36 +88,49 @@
         </section>
 
         <section class="system-section" id="sistema">
-          <div class="chapter"><span>01 / 04</span> Cómo funciona</div>
           <div class="intro">
-            <h2>Tu catálogo es el punto de partida.</h2>
-            <p>Preparamos un agente de WhatsApp para tu negocio. Antes de activarlo, probamos cómo responde a las preguntas que recibes a diario.</p>
+            <h2>Del catálogo al chat.</h2>
+            <p>Nos mandas tu catálogo y tus preguntas frecuentes en Excel o CSV, con las columnas que ya usas. Antes de activar el agente, probamos qué puede responder y cuándo debe avisarte.</p>
           </div>
-          <div class="system-grid" data-reveal>
-            <article>
-              <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 3h14l6 6v20H6zM20 3v7h6M11 16h10m-10 6h7"/></svg>
-              <h3>Comparte tus archivos</h3>
-              <p>Recibimos tu catálogo y preguntas frecuentes en CSV o Excel, con tus propias columnas.</p>
-            </article>
-            <article>
-              <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 5h24v18H13l-7 5v-5H4zM10 14l4 4 8-8"/></svg>
-              <h3>Probamos las respuestas</h3>
-              <p>Revisamos precios, dudas frecuentes y casos que debe tomar una persona.</p>
-            </article>
-            <article>
-              <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 5h26v22H3zM3 12h26M12 12v15M17 17h7m-7 5h4"/></svg>
-              <h3>Revisa tu bandeja</h3>
-              <p>Desde tu panel puedes seguir las conversaciones y ver cuáles necesitan a tu equipo.</p>
-            </article>
+          <div class="catalog" data-reveal>
+            <div class="source">
+              <div class="sheet-heading">
+                <strong id="catalogShop">Pastelería Nube</strong>
+                <span>Catálogo ficticio</span>
+              </div>
+              <table aria-label="Ejemplo de catálogo con precio editable">
+                <thead><tr><th scope="col">Producto o servicio</th><th scope="col">Precio en CLP</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <th scope="row" id="catalogItem">Torta de chocolate · 20 personas</th>
+                    <td>
+                      <label class="price-field">
+                        <span aria-hidden="true">$</span>
+                        <input id="samplePrice" type="text" inputmode="numeric" autocomplete="off"
+                          aria-label="Precio de ejemplo en pesos chilenos" aria-describedby="priceHelp" value="32.000" />
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 13-1 5 5-1L18 6l-4-4zM11 5l4 4"/></svg>
+                      </label>
+                    </td>
+                  </tr>
+                  <tr><th scope="row" id="catalogSpecial">Logo personalizado</th><td>A cotizar</td></tr>
+                </tbody>
+              </table>
+              <p id="priceHelp" role="status">Prueba otro precio y mira cómo cambia la respuesta.</p>
+              <button id="resetPrice" type="button" hidden>Restaurar precio</button>
+            </div>
+            <figure class="reply">
+              <figcaption>Así responde el agente</figcaption>
+              <blockquote id="sampleReply" aria-live="polite" aria-atomic="true">¡Hola! La torta para 20 personas cuesta <strong>$32.000</strong>.</blockquote>
+              <a href="#agentes">Ver en el chat <span aria-hidden="true">↑</span></a>
+            </figure>
           </div>
         </section>
 
         <section id="derivacion">
-          <div class="chapter"><span>02 / 04</span> Derivación</div>
           <div class="handoff">
             <div>
-              <h2>Cuando hace falta una persona, te avisa.</h2>
-              <p>El agente responde los precios del catálogo. Si un cliente pide un presupuesto especial, te explica el motivo y te deja la conversación lista para continuar.</p>
+              <h2>¿Y si el pedido se sale del catálogo?</h2>
+              <p>Recibes un aviso por WhatsApp. En tu bandeja ves qué pidió el cliente y por qué necesita ayuda. Desde ahí puedes tomar la conversación.</p>
               <a href="#agentes">Probar otro ejemplo <span aria-hidden="true">↑</span></a>
             </div>
             <div class="mockup" data-reveal>
@@ -127,6 +139,7 @@
                 <div class="tags"><span>Cliente</span><span>Persona</span><span>Cotización</span></div>
                 <h3 id="handoffShop">Pastelería Nube</h3>
                 <p id="handoffStatus" role="status">Esperando a una persona</p>
+                <blockquote id="customerRequest"></blockquote>
                 <div class="reason"><strong>Motivo de la derivación</strong><p id="reason"></p></div>
                 <button type="button" class="btn btn-accent" id="takeChat" aria-pressed="false">Tomar la conversación</button>
               </div>
@@ -139,21 +152,19 @@
         </section>
 
         <section id="funciones">
-          <div class="chapter"><span>03 / 04</span> Funciones</div>
           <div class="roles">
-            <h2>Un agente para ventas y atención.</h2>
+            <h2>¿Qué puede resolver hoy?</h2>
             <div data-reveal>
-              <article><h3>Ventas</h3><span>Disponible</span><p>Informa precios y pasa los presupuestos a tu equipo.</p></article>
-              <article><h3>Atención al cliente</h3><span>Disponible</span><p>Resuelve dudas frecuentes y deriva los casos difíciles.</p></article>
-              <article><h3>Reactivación</h3><span>Próximamente</span><p>Retomar el contacto con clientes anteriores.</p></article>
+              <article><h3>Ventas</h3><span>Disponible</span><p>Responde cuánto cuesta un producto y avisa si hace falta preparar un presupuesto.</p></article>
+              <article><h3>Atención al cliente</h3><span>Disponible</span><p>Explica las condiciones de cambio o despacho que le compartas. Si falta información, pide ayuda a tu equipo.</p></article>
+              <article><h3>Reactivación</h3><span>Próximamente</span><p>Volver a contactar a clientes anteriores.</p></article>
             </div>
           </div>
         </section>
 
         <section class="pricing-section" id="precios">
-          <div class="chapter"><span>04 / 04</span> Planes</div>
           <div class="section-title">
-            <h2>Elige según tu volumen</h2>
+            <h2>Planes de WhatsApp</h2>
             <p>Todos los planes usan el mismo motor de IA.</p>
           </div>
           <div class="volume-guide" id="volumeGuide">
@@ -284,8 +295,8 @@
         </section>
 
         <section class="diagnostic-section" id="diagnostico">
-          <h2>Tu agente puede estar respondiendo en horas.</h2>
-          <p>Partimos con tu catálogo y tus preguntas frecuentes. Probamos las respuestas antes de activar tu WhatsApp.</p>
+          <h2>¿Empezamos?</h2>
+          <p>Con tu catálogo y tus preguntas frecuentes podemos preparar tu agente en horas. Probamos las respuestas antes de activarlo.</p>
           <button type="button" class="btn demo-contact" data-chat-open>Hablar con Fernanda <span aria-hidden="true">→</span></button>
         </section>
       </main>
