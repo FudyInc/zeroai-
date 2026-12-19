@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-19-campanas-alcance",
+      "date": "2026-12-19",
+      "type": "change",
+      "title": "Alcance y frecuencia en el análisis de campañas",
+      "origin": "Pedido de PoolEdge",
+      "summary": "La tabla mensual muestra personas alcanzadas y frecuencia por campaña. El análisis de IA pide una prueba con una variable, una métrica y el presupuesto actual.",
+      "status": "Verificado en desarrollo",
+      "scope": "Campañas de Meta Ads",
+      "evidence": "Lectura de Insights de diciembre, 82 pruebas del módulo Meta Ads y compilación del frontend.",
+      "pending": "Integración, despliegue y verificación del análisis en el dashboard publicado."
+    },
+    {
       "id": "2026-12-09-menu-agente-whatsapp",
       "date": "2026-12-09",
       "type": "change",

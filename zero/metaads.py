@@ -65,7 +65,7 @@ class MockMetaAds:
             leads = max(1, (seed + i * 13) % 40) if obj == "OUTCOME_LEADS" else (seed + i) % 6
             cpl = round(spent / leads) if leads else 0
             out.append({
-                "id": f"mock-{client_id}-{i}",
+                "id": f"mock-{client_id}-{i}", "reach": None, "frequency": None,
                 "active_ad_ids": [f"mock-ad-{client_id}-{i}"] if status == "active" else [],
                 "name": name, "objective": obj, "status": status, "region": region,
                 "budget_clp": budget, "spent_clp": spent, "leads": leads, "cpl_clp": cpl,
@@ -160,7 +160,7 @@ class MetaAds:
                 raise
             return []
         insights = _graph_pages(f"{self.account}/insights", self.token, {
-            "fields": "campaign_id,spend,actions,account_currency",
+            "fields": "campaign_id,spend,actions,account_currency,reach,frequency",
             "level": "campaign", "date_preset": "this_month", "limit": 100,
         })
         # Los montos se muestran como CLP: si la cuenta usa otra moneda, ocultarlos
@@ -216,6 +216,8 @@ class MetaAds:
                 "budget_clp": _amount(budget) if budget is not None else None,
                 "budget_period": "daily" if daily is not None else "lifetime" if lifetime is not None else None,
                 "spent_clp": spent, "leads": leads,
+                "reach": _amount(insight["reach"]) if insight.get("reach") not in (None, "") else None,
+                "frequency": _ratio(insight.get("frequency")),
                 "cpl_clp": round(spent / leads) if leads else 0,
                 "created_at": c.get("created_time"),
                 "currency": insight.get("account_currency") or CHILE["currency"],

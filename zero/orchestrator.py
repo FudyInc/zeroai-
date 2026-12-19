@@ -2038,7 +2038,7 @@ class Zero:
         icp = self.memory.get_client_icp(client_id) if client_id else {}
         resp = self.dispatch("MEDIABUYER", TaskPayload(
             agent="MEDIABUYER", client_id=client_id or "", client_tier="",
-            instructions="Analiza las campañas y propone un plan de gestión (Chile, foco Santiago).",
+            instructions="Revisa el alcance y el costo por consulta del mes y propone una prueba con el presupuesto actual.",
             data={"campaigns": campaigns, "good_cpl_clp": good_cpl_clp, "icp": icp},
         ))
         return resp.result if resp.status != "error" else {"recommendations": [], "plan": resp.notes or ""}
