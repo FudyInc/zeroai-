@@ -37,6 +37,7 @@ from .config import (ONBOARDING_CHECKLIST_REQUIRED, ONBOARDING_COLUMNS, ONBOARDI
                      ONBOARDING_PREVIEW_TTL_S, ONBOARDING_REQUIRED_COLUMNS,
                      ONBOARDING_XLSX_MAX_EXPANDED_BYTES)
 from .client_data import client_data
+from .prueba_calidad import item_checklist as item_prueba_calidad
 from .whatsapp_web import bridge_request, has_client_bridge
 from .quotes import normalize_pricing
 
@@ -626,6 +627,7 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
         {"clave": "huecos_abiertos", "ok": huecos == 0,
          "detalle": f"{huecos} preguntas que el agente no supo responder",
          "accion": "" if huecos == 0 else "responde los huecos de conocimiento pendientes"},
+        item_prueba_calidad(client),
     ]
     for item in items:
         item["obligatorio"] = item["clave"] in ONBOARDING_CHECKLIST_REQUIRED

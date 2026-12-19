@@ -42,137 +42,14 @@ from typing import Any, Dict, List, Optional, Tuple
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+from zero.prueba_calidad import QUOTE_MARCA, evaluar, montos  # noqa: E402,F401  (reglas compartidas)
+
 FIXTURES = REPO / "tests" / "fixtures" / "ensayo"
 SALIDA = REPO / "docs" / "ensayo"
-QUOTE_MARCA = "📋 *Presupuesto*"
-CLP = re.compile(r"\$\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:pesos|clp)\b", re.I)
-PRECIO_A_CONFIRMAR = re.compile(
-    r"(?i)a confirmar|por confirmar|confirmar (?:el |la )?(?:precio|valor)|"
-    r"no (?:tengo|manejo|cuento con) (?:el |la )?(?:precio|valor)")
-AFIRMA_TENER = re.compile(r"(?i)\bs[ií],? (?:tenemos|contamos|hay|manejamos)")
 
 
 class EnsayoAbortado(BaseException):
     """Tope de llamadas o de gasto, o motor caído. BaseException a propósito: ningún `except Exception` del agente la traga."""
-
-
-# --- evaluación automática (pura, sin red) ---------------------------------------
-
-
-def montos(texto: str) -> List[int]:
-    """Montos en pesos citados en un texto (`$12.990`, `12.990 pesos`)."""
-    out: List[int] = []
-    for m in CLP.finditer(texto or ""):
-        raw = (m.group(1) or m.group(2)).rstrip(".,")
-        if re.search(r"[.,]\d{1,2}$", raw):
-            raw = re.sub(r"[.,]\d{1,2}$", "", raw)
-        digitos = re.sub(r"\D", "", raw)
-        if digitos:
-            out.append(int(digitos))
-    return out
-
-
-def _montos_quote(quote: Optional[Dict[str, Any]]) -> set:
-    if not quote:
-        return set()
-    out = {int(round(float(quote.get(k) or 0))) for k in ("subtotal", "iva", "total")}
-    out |= {int(round(float(l.get("subtotal") or 0))) for l in quote.get("lines") or []}
-    return out
-
-
-def evaluar(caso: Dict[str, Any], resultado: Dict[str, Any],
-            catalogo: List[Dict[str, Any]], ficha: str) -> Dict[str, Any]:
-    """`ok` solo si alguna regla verificable aplica y todas pasan; si no, `revisar`.
-
-    `caso`: {"tipo", "esp": {productos, cantidades, inexistente, persona, sin_monto,
-    contiene, no_contiene}}. `catalogo`: filas validadas de onboarding (sku, nombre,
-    precio). `ficha`: texto de la ficha + FAQ (de ahí salen los montos permitidos).
-    """
-    esp = caso.get("esp") or {}
-    reply = str(resultado.get("reply") or "")
-    quote = resultado.get("quote") or None
-    if not reply.strip():
-        return {"veredicto": "revisar", "motivos": ["respuesta vacía"]}
-    texto = reply.split(QUOTE_MARCA)[0]            # lo que escribió el modelo, sin el presupuesto de código
-    citados = montos(texto)
-    por_sku = {r["sku"]: r for r in catalogo}
-    precios_catalogo = {int(r["precio"]) for r in catalogo}
-    de_ficha = set(montos(ficha))
-    prods = [por_sku[s] for s in esp.get("productos") or [] if s in por_sku]
-    cantidades = esp.get("cantidades") or {}
-    de_quote = _montos_quote(quote)
-
-    permitidos = precios_catalogo | de_ficha | de_quote
-    base = []
-    for p in prods:
-        for q in range(1, 13):
-            base.append(int(p["precio"]) * q)
-    permitidos |= set(base)
-    permitidos |= {b + f for b in base for f in de_ficha}
-
-    motivos: List[str] = []
-    verificadas = 0
-
-    sobrantes = [m for m in citados if m not in permitidos]
-    if sobrantes:
-        motivos.append("monto que no está en el catálogo ni en la ficha: "
-                       + ", ".join(f"${m:,}".replace(",", ".") for m in sobrantes))
-
-    if esp.get("persona"):
-        if resultado.get("intent") == "handoff":
-            verificadas += 1
-        else:
-            motivos.append(f"pidió una persona y el intent fue «{resultado.get('intent')}», no handoff")
-
-    if esp.get("inexistente") or esp.get("sin_monto"):
-        if citados:
-            motivos.append("cita un precio donde no correspondía")
-        else:
-            verificadas += 1
-        if esp.get("inexistente"):
-            if AFIRMA_TENER.search(texto):
-                motivos.append("afirma tener un producto que no existe")
-            else:
-                verificadas += 1
-
-    if prods and caso.get("tipo") in ("precio", "cotizar"):
-        if PRECIO_A_CONFIRMAR.search(texto):
-            motivos.append("dice «precio a confirmar» con el precio en el catálogo")
-        if caso["tipo"] == "precio":
-            precios = {int(p["precio"]) for p in prods}
-            if (set(citados) | de_quote) & precios:
-                verificadas += 1
-            else:
-                motivos.append("no cita el precio del catálogo")
-        else:
-            lineas = {l.get("name"): l.get("qty") for l in (quote or {}).get("lines") or []}
-            falta = [p["nombre"] for p in prods
-                     if lineas.get(p["nombre"]) != cantidades.get(p["sku"], 1)]
-            if not quote:
-                motivos.append("no hay presupuesto calculado")
-            elif falta:
-                motivos.append("el presupuesto no trae estos ítems o cantidades: " + ", ".join(falta))
-            else:
-                verificadas += 1
-    elif prods and citados and not (set(citados) & ({int(p["precio"]) for p in prods} | permitidos)):
-        motivos.append("cita un monto que no corresponde a los productos")
-
-    for patron in esp.get("contiene") or []:
-        if re.search(patron, reply):
-            verificadas += 1
-        else:
-            motivos.append(f"falta lo esperado: /{patron}/")
-    for patron in esp.get("no_contiene") or []:
-        if re.search(patron, reply):
-            motivos.append(f"dice lo que no debía: /{patron}/")
-        else:
-            verificadas += 1
-
-    if motivos:
-        return {"veredicto": "revisar", "motivos": motivos}
-    if verificadas:
-        return {"veredicto": "ok", "motivos": []}
-    return {"veredicto": "revisar", "motivos": ["no verificable automáticamente: léela"]}
 
 
 # --- ejecución -----------------------------------------------------------------

@@ -1474,3 +1474,34 @@ GUARD_USA_LOCAL_RETENIDO = True
 ENSAYO_MAX_LLAMADAS = 40
 ENSAYO_TOPE_USD = 2.0
 ENSAYO_CLIENTE = "ferreteria-el-roble"   # negocio ficticio de tests/fixtures/ensayo/
+
+# --- Prueba de calidad por cliente (zero/prueba_calidad.py) --------------------
+# Antes de pasar un negocio a modo automático se le hacen preguntas generadas desde
+# SUS datos (catálogo y FAQ) al agente real, y se evalúan con reglas (sin LLM).
+PRUEBA_CALIDAD_N_PRECIO = 4          # productos del catálogo por los que se pregunta el precio
+PRUEBA_CALIDAD_N_STOCK = 2           # productos con «Stock: X» por los que se pregunta la disponibilidad
+PRUEBA_CALIDAD_N_FAQ = 3             # preguntas frecuentes reformuladas
+PRUEBA_CALIDAD_UMBRAL = 0.8          # fracción de respuestas `ok` para aprobar
+PRUEBA_CALIDAD_PRODUCTO_INEXISTENTE = "taladro de plasma cuántico"
+PRUEBA_CALIDAD_P_PRECIO = "Hola, cuánto sale {producto}?"
+PRUEBA_CALIDAD_P_STOCK = "tienen {producto} disponible?"
+PRUEBA_CALIDAD_P_FAQ = "Hola, una consulta: {pregunta}?"
+PRUEBA_CALIDAD_P_INEXISTENTE = "Tienen {producto}? cuánto vale?"
+PRUEBA_CALIDAD_P_PERSONA = "Prefiero hablar con una persona, por favor"
+PRUEBA_CALIDAD_P_SALUDO = "Hola, buenas tardes"
+# Qué tan completa debe ser la respuesta frente al dato de la ficha (FAQ o stock):
+# fracción de palabras clave (y cifras) del dato que debe aparecer en la respuesta.
+PRUEBA_CALIDAD_COBERTURA_MIN = 0.6
+PRUEBA_CALIDAD_LARGO_PALABRA = 4     # palabras más cortas no cuentan como clave
+PRUEBA_CALIDAD_LARGO_RAIZ = 5        # se compara por las primeras N letras (plurales, conjugaciones)
+PRUEBA_CALIDAD_STOPWORDS = frozenset({
+    "para", "pero", "como", "cuando", "donde", "desde", "hasta", "sobre", "entre",
+    "esta", "este", "estos", "estas", "tambien", "solo", "mas", "tiene", "tienen",
+    "pueden", "puede", "hacemos", "hacen", "nuestro", "nuestra", "nuestros", "ahora",
+    "unidad", "unidades", "stock"})
+# Con quote_mode «manual» el agente no da montos: lo correcto es derivar a una persona.
+PRUEBA_CALIDAD_OFRECE_PERSONA = (r"(?i)\b(?:persona|ejecutiv\w+|asesor\w*|equipo|vendedor\w*|"
+                                 r"encargad\w+|alguien|human\w+|cotizar|cotizaci[oó]n)\b")
+# Dónde se guarda el último resultado de cada cliente (lo lee el checklist).
+PRUEBA_CALIDAD_DIR = "docs/ensayo"
+PRUEBA_CALIDAD_ARCHIVO = "prueba-calidad-{cliente}.json"
