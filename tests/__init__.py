@@ -31,6 +31,12 @@ os.environ.setdefault(
     os.path.join(tempfile.gettempdir(), f"zero-consumo-tests-{os.getpid()}.jsonl"),
 )
 
+# Y con el estado de la vigilancia de infraestructura (zero/salud_infra.py).
+os.environ.setdefault(
+    "ZERO_SALUD_ESTADO",
+    os.path.join(tempfile.gettempdir(), f"zero-salud-estado-tests-{os.getpid()}.json"),
+)
+
 # El agente que conduce (zero/losetas_agent.py) llama a Claude con saldo real. La suite
 # completa ejercita el flujo anterior, que sigue disponible con «modo» = "flujo"; las
 # pruebas del agente nuevo activan "conduce" con un modelo simulado

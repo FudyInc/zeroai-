@@ -34,12 +34,15 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from zero import salud_infra        # noqa: E402
 from zero._env import load_env      # noqa: E402
 from zero.alerts import notify_owner  # noqa: E402
 from zero.salud_clientes import (NO_URGENTE, PREFIJO_CLIENTE, aviso_cliente,  # noqa: E402
                                   problema_puente, revisar_clientes)
-from zero.config import (DEFAULT_INBOUND_CLIENT_ID, LLM_SALDO_AVISO_USD, SALUD_DASHBOARD_USUARIO,  # noqa: E402
-                         SALUD_REPETIR_MISMO_AVISO_HORAS, SALUD_SERVICIOS_SISTEMA)
+from zero.config import (DEFAULT_INBOUND_CLIENT_ID, LLM_SALDO_AVISO_USD, SALUD_DASHBOARD_URL,  # noqa: E402
+                         SALUD_DASHBOARD_USUARIO, SALUD_REINICIOS_MAX_ENTRE_REVISIONES,
+                         SALUD_REPETIR_MISMO_AVISO_HORAS, SALUD_SERVICIOS_SISTEMA,
+                         SALUD_TIMER_MAX_HORAS, SALUD_TIMERS_DIARIOS)
 
 load_env()
 
@@ -413,8 +416,23 @@ def revisar() -> list:
         if not _servicio(s):
             fallas.append(f"el servicio {s} está caído")
     dashboard_usuario = os.environ.get("ZERO_SALUD_DASHBOARD_USUARIO", "1" if SALUD_DASHBOARD_USUARIO else "0") != "0"
-    if dashboard_usuario and not _servicio("zero-dashboard", usuario=True):
-        fallas.append("el dashboard está caído")
+    if dashboard_usuario:
+        if not _servicio("zero-dashboard", usuario=True):
+            fallas.append("el dashboard está caído")
+        # is-active no ve un bucle de reinicios: se mira que el puerto conteste.
+        elif not _http(SALUD_DASHBOARD_URL, (200,)):
+            fallas.append("el dashboard está activo pero no responde en :5173")
+    # Resultado, no intención: reinicios acumulados desde la revisión anterior y timers
+    # diarios que dejaron de disparar. Una falla de consulta es una falla reportada.
+    estado_infra = salud_infra.leer_estado()
+    vigiladas = [(s, False) for s in servicios] + ([("zero-dashboard", True)] if dashboard_usuario else [])
+    fallas.extend(salud_infra.revisar_reinicios(vigiladas, estado_infra, SALUD_REINICIOS_MAX_ENTRE_REVISIONES))
+    salud_infra.grabar_estado(estado_infra)
+    # Sin bus de usuario (servidor: ZERO_SALUD_DASHBOARD_USUARIO=0) no se pueden mirar los
+    # timers de usuario; los de sistema sí.
+    timers = [(u, usr) for u, usr in SALUD_TIMERS_DIARIOS if dashboard_usuario or not usr]
+    fallas.extend(salud_infra.revisar_timers(timers, SALUD_TIMER_MAX_HORAS))
+    fallas.extend(salud_infra.revisar_canal_de_aviso())
     # 401 = vivo y pidiendo login. Solo un fallo de conexión es problema.
     if not _http("http://localhost:8800/api/config", (200, 401)):
         fallas.append("el backend no responde en :8800")
@@ -496,6 +514,14 @@ def _latido(urgente: bool, texto: str = "") -> None:
         print("latido →", type(exc).__name__, exc)
 
 
+def _registrar(urgentes: list) -> None:
+    """Deja el resultado de esta revisión en .runtime/salud-estado.json, que lee ESTADO.md."""
+    estado = salud_infra.leer_estado()
+    estado.update(ts=datetime.now().isoformat(timespec="seconds"), urgentes=urgentes,
+                  sin_canal_de_aviso=salud_infra.SIN_CANAL in urgentes)
+    salud_infra.grabar_estado(estado)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--probar", action="store_true",
@@ -514,12 +540,13 @@ def main() -> int:
     except Exception as exc:
         _latido(True, f"la revisión de salud se cayó: {type(exc).__name__}")
         raise
+    urgentes = [f for f in fallas if not f.startswith(NO_URGENTE)]
+    _registrar(urgentes)
     if not fallas:
         print("todo en orden")
         _latido(False)
         return 0
 
-    urgentes = [f for f in fallas if not f.startswith(NO_URGENTE)]
     for f in fallas:
         if f.startswith(NO_URGENTE):
             print("pendiente (sin aviso):", f[len(NO_URGENTE):])

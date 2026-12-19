@@ -5,6 +5,7 @@
 [Unit]
 Description=PoolEdge ventas WhatsApp a Excel
 After=network.target
+OnFailure=zero-aviso-falla@%n.service
 
 [Service]
 Type=oneshot

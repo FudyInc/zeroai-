@@ -2,6 +2,7 @@
 Description=PoolEdge ventas WhatsApp a Excel
 After=network-online.target
 ConditionPathExists=/srv/zero/zeroai/.env
+OnFailure=zero-aviso-falla@%n.service
 
 [Service]
 Type=oneshot

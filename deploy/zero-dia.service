@@ -1,6 +1,7 @@
 [Unit]
 Description=ZeroAI — día autónomo: audita, planifica y ejecuta una tanda
 After=network-online.target
+OnFailure=zero-aviso-falla@%n.service
 
 [Service]
 Type=oneshot

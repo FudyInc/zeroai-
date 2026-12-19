@@ -2,6 +2,7 @@
 Description=ZeroAI - respaldo diario cifrado: local y subido con rclone (oneshot, disparado por zero-respaldo.timer)
 After=network-online.target
 ConditionPathExists=/srv/zero/zeroai/.env
+OnFailure=zero-aviso-falla@%n.service
 
 [Service]
 Type=oneshot
