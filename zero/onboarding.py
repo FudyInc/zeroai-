@@ -82,30 +82,42 @@ def _header_norm(value: Any) -> str:
 
 
 def map_headers(kind: str, cells: List[Any]) -> Tuple[Dict[str, int], List[Dict[str, Any]],
-                                                       List[str], List[Dict[str, str]]]:
+                                                       List[str], List[Dict[str, str]], List[str]]:
     """Asigna cada columna canónica a un encabezado de la planilla. Devuelve
-    (índice por columna, mapeo aplicado, encabezados ignorados, errores de columna).
-    El nombre canónico gana; sin él, un único sinónimo. Dos candidatos del mismo
-    nivel son error: no se adivina cuál es el precio."""
+    (índice por columna, mapeo aplicado, encabezados ignorados, errores de columna,
+    avisos). El nombre canónico gana; sin él, un único sinónimo. Dos candidatos del
+    mismo nivel en una columna obligatoria son error: no se adivina cuál es el
+    precio. En una opcional se toma el primero y se avisa."""
     norm = [_header_norm(c) for c in cells]
     aliases = ONBOARDING_COLUMN_ALIASES.get(kind, {})
     index: Dict[str, int] = {}
     errors: List[Dict[str, str]] = []
+    avisos: List[str] = []
+    descartados = set()
     for col in ONBOARDING_COLUMNS[kind]:
         exact = [i for i, h in enumerate(norm) if h == _header_norm(col)]
         synonyms = {_header_norm(a) for a in aliases.get(col, ())}
         found = exact or [i for i, h in enumerate(norm) if h in synonyms]
-        if len(found) > 1:
+        if len(found) > 1 and col in ONBOARDING_REQUIRED_COLUMNS[kind]:
             names = ", ".join(f"«{_cell(cells[i])}»" for i in found)
-            errors.append({"columna": col, "motivo": f"hay más de un encabezado para «{col}» ({names}); "
-                                                     f"deja solo uno o renombra los otros"})
+            if exact:
+                motivo = f"la columna «{col}» aparece dos veces; borra una"
+            else:
+                motivo = (f"hay más de un encabezado para «{col}» ({names}); "
+                          f"deja solo uno o renombra los otros")
+            errors.append({"columna": col, "motivo": motivo})
         elif found:
+            if len(found) > 1:
+                descartados.update(found[1:])
+                avisos.append(f"«{col}»: había más de un encabezado ("
+                              + ", ".join(f"«{_cell(cells[i])}»" for i in found)
+                              + f"); se usó «{_cell(cells[found[0]])}»")
             index[col] = found[0]
     mapeo = [{"encabezado": _cell(cells[i]), "columna": col, "renombrado": norm[i] != _header_norm(col)}
              for col, i in index.items()]
     usados = set(index.values())
     ignoradas = [_cell(c) for i, c in enumerate(cells) if i not in usados and _cell(c)]
-    return index, mapeo, ignoradas, errors
+    return index, mapeo, ignoradas, errors, avisos
 
 
 def _decode(content: bytes) -> str:
@@ -359,9 +371,8 @@ def validate_mapped(kind: str, table: Table) -> Tuple[List[Dict[str, Any]], List
     if header is None:
         raise OnboardingError(422, "el archivo está vacío")
     header_number, cells = header
-    headers = [_header_key(h) for h in cells]
-    index, mapeo, ignoradas, map_errors = map_headers(kind, cells)
-    info = {"aplicado": mapeo, "ignoradas": ignoradas}
+    index, mapeo, ignoradas, map_errors, avisos = map_headers(kind, cells)
+    info = {"aplicado": mapeo, "ignoradas": ignoradas, "avisos": avisos}
     errors: List[Dict[str, Any]] = [{"fila": header_number, **e} for e in map_errors]
     for col in ONBOARDING_REQUIRED_COLUMNS[kind]:
         if col not in index and not any(e["columna"] == col for e in map_errors):
@@ -390,8 +401,8 @@ def validate_mapped(kind: str, table: Table) -> Tuple[List[Dict[str, Any]], List
                                    "motivo": "el texto contiene la secuencia reservada <!--"})
         # Más celdas que encabezados: casi siempre una coma sin comillas dentro de
         # un texto. Tomar las primeras columnas truncaría la respuesta en silencio.
-        if any(_cell(c) for c in raw[len(headers):]):
-            row_errors.append({"fila": fila, "columna": headers[-1] or "?",
+        if any(_cell(c) for c in raw[len(cells):]):
+            row_errors.append({"fila": fila, "columna": _cell(cells[-1]) or "?",
                                "motivo": "la fila trae más columnas que el encabezado; "
                                          "pon entre comillas el texto que lleva comas"})
         for col in ONBOARDING_REQUIRED_COLUMNS[kind]:

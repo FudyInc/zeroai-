@@ -1264,11 +1264,11 @@ ONBOARDING_COLUMNS = {
 # repetirse entre columnas.
 ONBOARDING_COLUMN_ALIASES = {
     "catalogo": {
-        "sku": ("codigo", "cod", "codigo producto", "codigo de producto", "referencia", "ref", "id"),
+        "sku": ("codigo", "cod", "codigo producto", "codigo de producto", "referencia", "ref"),
         "nombre": ("producto", "nombre del producto", "nombre producto", "articulo", "item", "titulo"),
         "categoria": ("rubro", "familia", "linea", "categoria del producto"),
         "precio": ("precio $", "precio clp", "precio venta", "precio de venta", "precio unitario",
-                   "precio con iva", "precio c iva", "precio neto", "valor", "valor c iva",
+                   "precio con iva", "precio c iva", "valor", "valor c iva",
                    "valor con iva", "valor unitario", "monto"),
         "unidad": ("unidad de medida", "medida", "um", "u m", "formato"),
         "descripcion": ("detalle", "descripcion del producto", "caracteristicas", "observaciones"),
@@ -1491,7 +1491,8 @@ GUARD_USA_LOCAL_RETENIDO = True
 # --- Ensayo de onboarding (scripts/ensayo_onboarding.py) -----------------------
 # Mide cuánto toma dar de alta un negocio nuevo y si el agente general le responde
 # bien, con el motor real. El tope es duro: el ensayo se corta al alcanzar cualquiera
-# de los dos (aprobado por Diego, 2026-12-03).
+# de los dos. ENSAYO_MAX_LLAMADAS: subido a 60 el 2026-12-19: 30 conversaciones
+# necesitan más de 40 llamadas; el tope de gasto ENSAYO_TOPE_USD no cambia.
 ENSAYO_MAX_LLAMADAS = 60
 ENSAYO_TOPE_USD = 2.0
 ENSAYO_CLIENTE = "ferreteria-el-roble"   # negocio ficticio de tests/fixtures/ensayo/

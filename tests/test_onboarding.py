@@ -21,7 +21,7 @@ from fastapi import HTTPException
 
 import api
 from zero import onboarding
-from zero.config import ONBOARDING_MAX_BYTES
+from zero.config import ONBOARDING_COLUMN_ALIASES, ONBOARDING_COLUMNS, ONBOARDING_MAX_BYTES
 from zero.memory import SessionMemory
 
 
@@ -172,6 +172,39 @@ class ColumnasFlexiblesTest(unittest.TestCase):
     def test_canonico_duplicado_es_error(self):
         _, errors, _ = self._validar("faq", "pregunta,Pregunta,respuesta\na,b,c\n")
         self.assertEqual([e["columna"] for e in errors], ["pregunta"])
+        self.assertEqual(errors[0]["motivo"], "la columna «pregunta» aparece dos veces; borra una")
+
+    def test_opcional_ambigua_no_bloquea_y_avisa(self):
+        rows, errors, info = self._validar(
+            "catalogo", "Código,Referencia,Nombre,Precio,Cantidad,Disponible\nA,B,Loseta,1000,5,7\n")
+        self.assertEqual(errors, [])
+        self.assertEqual((rows[0]["sku"], rows[0]["stock"]), ("A", "5"))
+        self.assertEqual(info["ignoradas"], ["Referencia", "Disponible"])
+        self.assertEqual(len(info["avisos"]), 2)
+
+    def test_precio_neto_e_id_no_son_sinonimos(self):
+        _, errors, info = self._validar("catalogo", "id,nombre,precio neto\n1,Loseta,1000\n")
+        self.assertEqual([e["columna"] for e in errors], ["precio"])
+        _, _, info = self._validar("catalogo", "id,nombre,precio\n1,Loseta,1000\n")
+        self.assertIn("id", info["ignoradas"])
+
+    def test_ningun_alias_se_repite_entre_columnas(self):
+        for kind, cols in ONBOARDING_COLUMN_ALIASES.items():
+            vistos = {}
+            for col in ONBOARDING_COLUMNS[kind]:
+                for nombre in (col, *cols.get(col, ())):
+                    h = onboarding._header_norm(nombre)
+                    self.assertNotIn(h, vistos, f"{kind}: «{nombre}» en {col} y {vistos.get(h)}")
+                    vistos[h] = col
+
+    def test_encabezados_no_string(self):
+        tabla = [(1, [None, "Nombre", 2024, "Precio"]), (2, ["x", "Loseta", "y", 1000])]
+        rows, errors, info = onboarding.validate_mapped("catalogo", tabla)
+        self.assertEqual((errors, rows[0]["precio"]), ([], 1000))
+        self.assertEqual(info["ignoradas"], ["2024"])
+        data = _xlsx([["Producto", 5, "Valor"], ["Borde", "z", 8990]])
+        rows, errors, _ = onboarding.validate_mapped("catalogo", onboarding.read_table("c.xlsx", data))
+        self.assertEqual((errors, rows[0]["precio"]), ([], 8990))
 
     def test_sin_ninguna_columna_reconocible_dice_que_hacer(self):
         rows, errors, _ = self._validar("catalogo", "foo,bar\n1,2\n")
