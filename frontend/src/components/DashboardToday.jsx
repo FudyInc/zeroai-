@@ -24,7 +24,7 @@ function balance(data) {
   if (data?.state === 'billing_stale') return { text: 'Saldo sin actualizar' }
   if (data?.state === 'unavailable') return { text: 'Consumo no disponible' }
   if (!Number.isFinite(data?.available) || !(data.capacity > 0)) return null
-  const estimated = ['estimated', 'estimated_local'].includes(data.state)
+  const estimated = ['estimated', 'estimated_local', 'billing_local'].includes(data.state)
   const low = data.available / data.capacity <= 0.3
   return {
     text: usd.format(data.available),

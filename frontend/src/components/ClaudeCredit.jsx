@@ -33,15 +33,17 @@ export default function ClaudeCredit() {
         </div>
         <p>{level} · {Math.round(percent)} % del cupo de {format.format(data.capacity)}</p>
         <small>{data.state === 'estimated' ? 'Estimado al ' + date(data.through) :
+          data.state === 'billing_local'
+            ? 'Billing del ' + date(data.at) + ' menos el consumo que registró el agente (al ' + date(data.through) + ')' :
           data.state === 'estimated_local'
             ? 'Estimado con el consumo que registró el agente desde el ' + date(data.at) + ' (al ' + date(data.through) + ')'
             : 'Último saldo registrado el ' + date(data.at)}</small>
         {data.state === 'billing' && <small>Saldo verificado automáticamente en Claude Billing.</small>}
-        {stale && <small>Sin lectura reciente. Comprueba la ventana de Billing en Brave.</small>}
+        {(stale || data.state === 'billing_local') && <small>Sin lectura reciente de Billing. Deja abierta y sin minimizar la ventana de Billing en Brave.</small>}
         {data.state === 'unavailable' && <small>Consulta de costos no disponible.</small>}
         {data.state === 'recorded' && <small>Actualización manual.</small>}
       </> : <p>Saldo pendiente de registrar.</p>}
-    <a href="https://platform.claude.com/settings/billing" target="_blank" rel="noreferrer">Ver saldo en Claude ↗</a>
+    <a href="https://platform.claude.com/spending/billing" target="_blank" rel="noreferrer">Ver saldo en Claude ↗</a>
     {!editing && !query.isLoading && !query.isError && <button type="button" onClick={() => setEditing(true)}>
       {hasBalance ? 'Actualizar saldo' : 'Registrar saldo'}</button>}
     {editing && <form className="grid gap-2" onSubmit={event => {

@@ -18,7 +18,7 @@ function IsBillingWindow($window) {
     foreach ($edit in (Controls $window ([Windows.Automation.ControlType]::Edit))) {
         $pattern = $null
         if ($edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$pattern) -and
-            $pattern.Current.Value -ceq 'https://platform.claude.com/settings/billing#pooledge-credit') { return $true }
+            $pattern.Current.Value -cmatch '^https://platform\.claude\.com/(settings|spending)/billing#pooledge-credit$') { return $true }
     }
     return $false
 }
@@ -26,6 +26,9 @@ $windows = @($root.FindAll($scope::Children, [Windows.Automation.Condition]::Tru
     Where-Object { IsBillingWindow $_ })
 if ($windows.Count -ne 1) { throw 'Se requiere una ventana de facturacion marcada.' }
 $window = $windows[0]
+# Brave no expone el contenido de una ventana minimizada: se avisa en vez de restaurarla.
+$state = $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState
+if ($state -eq [Windows.Automation.WindowVisualState]::Minimized) { throw 'La ventana de facturacion esta minimizada.' }
 $document = @(Controls $window ([Windows.Automation.ControlType]::Document))[0]
 $reload = @(Controls $window ([Windows.Automation.ControlType]::Button) |
     Where-Object { $_.Current.Name -in 'Volver a cargar','Reload','Reload this page','Actualizar' })

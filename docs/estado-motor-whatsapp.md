@@ -223,6 +223,15 @@ doce minutos, la barra pasa a gris con la hora de la última lectura. Requiere W
 con la sesión iniciada, Brave conectado y esa pestaña visible en su propia ventana.
 Para reanudar tras cerrar Brave, abrir el enlace marcado en una ventana de la sesión correcta.
 
+### Lectura de Billing en la ruta nueva · 18/12/2026
+
+Claude movió Billing a `https://platform.claude.com/spending/billing`. El lector exigía
+la ruta `/settings/billing` y dejó de publicar el 20/11. Ahora acepta las dos rutas y
+avisa si la ventana está minimizada (Brave no expone el contenido en ese estado).
+Cuando la lectura tiene más de doce minutos, el saldo se estima: última lectura de Billing
+menos el consumo que registró el agente. Solo se estima si el registro de consumo ya corría
+al momento de la lectura. Si no, la barra queda gris.
+
 ### Correcciones y abonos de PoolEdge · 20/11/2026
 
 Durante la revisión de un pedido, un cambio explícito de color o a retiro genera
