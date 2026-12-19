@@ -1014,6 +1014,23 @@ SALUD_CLIENTE_ATENCION_MAX = 10
 # ZERO_SALUD_DASHBOARD_USUARIO=0 (ver deploy/servidor/units/zero-salud.service).
 SALUD_SERVICIOS_SISTEMA = ("zero-backend", "zero-tunnel")
 SALUD_DASHBOARD_USUARIO = True
+# Dónde responde el dashboard de PC (vite). `is-active` no ve un bucle de reinicios
+# (2026-12-19: 3.443 reinicios seguidos con status 127 y nadie se enteró): se mira el
+# resultado, o sea que el puerto conteste.
+SALUD_DASHBOARD_URL = "http://127.0.0.1:5173/"
+# Cuántos reinicios nuevos (NRestarts de systemd) entre dos revisiones de 30 min se
+# toleran antes de avisar. Uno o dos son un tropiezo; más es un bucle.
+SALUD_REINICIOS_MAX_ENTRE_REVISIONES = 2
+# Timers diarios que deben haberse disparado: (unidad, es de usuario). Los que no existen en
+# esta máquina (el servidor no tiene dia ni golden) se saltan solos.
+SALUD_TIMERS_DIARIOS = (("zero-dia.timer", True), ("zero-golden.timer", True),
+                        ("zero-respaldo.timer", True), ("zero-respaldo.timer", False))
+# Un timer diario sin dispararse más de estas horas es una falla (24 h + margen).
+SALUD_TIMER_MAX_HORAS = 36
+# Aviso inmediato por falla de unidad (scripts/aviso-falla.py): no repetir el mismo
+# aviso de la misma unidad antes de este plazo.
+AVISO_FALLA_REPETIR_MINUTOS = 60
+AVISO_FALLA_LINEAS_JOURNAL = 15
 
 # --- Mercado activo (2026-07-19) -----------------------------------------------
 # ZeroAI prospecta SOLO en Chile por ahora — decisión explícita de Diego mientras

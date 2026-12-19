@@ -1,0 +1,15 @@
+[Unit]
+Description=ZeroAI - avisa que %i fallo
+ConditionPathExists=/srv/zero/zeroai/.env
+
+[Service]
+Type=oneshot
+User=zero
+WorkingDirectory=/srv/zero/zeroai
+EnvironmentFile=/srv/zero/zeroai/.env
+# Se engancha con OnFailure=zero-aviso-falla@%n.service en backend, respaldo, salud, etc.
+ExecStart=/srv/zero/venv/bin/python /srv/zero/zeroai/scripts/aviso-falla.py %i
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/zero

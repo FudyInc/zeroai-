@@ -1,0 +1,11 @@
+# Plantilla de USUARIO: aviso inmediato cuando una unidad de usuario falla (dashboard,
+# prueba diaria, día autónomo, respaldo, estado, sync de PoolEdge).
+# Se instala como ~/.config/systemd/user/zero-aviso-falla@.service (ver deploy/README.md) y
+# se engancha con `OnFailure=zero-aviso-falla@%n.service` en cada unidad de usuario.
+[Unit]
+Description=ZeroAI — avisa que %i (usuario) falló
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/diego/zeroai
+ExecStart=/usr/bin/python3 /home/diego/zeroai/scripts/aviso-falla.py %i --usuario
