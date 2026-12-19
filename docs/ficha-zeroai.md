@@ -12,6 +12,21 @@ los servicios de ZeroAI por WhatsApp. Se carga en `memory.set_client_knowledge`
   CONCIERGE prohíbe que el agente escriba cifras (los presupuestos los calcula
   `quotes.py`, determinista). Una cifra en la ficha es una invitación a romper esa regla.
 
+- **Landing verificada en producción el 19 de diciembre de 2026.** La oferta pública
+  de WhatsApp en [la landing](https://zeroai-landing-ashen.vercel.app/#precios) distingue Pymes, Esencial,
+  Ventas y A medida. El primer plan excluye Instagram, voz, campañas, agenda conectada
+  e integraciones. El filtro orienta solo por volumen mensual. Desde un ejemplo se
+  puede solicitar contacto indicando qué demostración interesó al visitante.
+  Cada cambio de oferta requiere revisar también la landing y sus preguntas frecuentes. Los importes se muestran en HTML porque el endpoint público
+  de planes corresponde a prospección B2B. Queda pendiente
+  la conciliación de la ficha activa con esta oferta. Esta nota no se carga al agente.
+
+- **Revisión editorial del 19 de diciembre de 2026, verificada en producción.**
+  La demostración usa comercios ficticios y precios ilustrativos, ajenos a los planes.
+  El agente informa precios del catálogo y deriva presupuestos y consultas complejas
+  a una persona. Ventas y atención están disponibles. La reactivación está prevista,
+  sin fecha anunciada. No se modificó la ficha activa del almacén.
+
 ---
 
 <!-- INICIO FICHA (esto es lo que se carga tal cual) -->
