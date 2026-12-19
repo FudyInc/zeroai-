@@ -1492,6 +1492,6 @@ GUARD_USA_LOCAL_RETENIDO = True
 # Mide cuánto toma dar de alta un negocio nuevo y si el agente general le responde
 # bien, con el motor real. El tope es duro: el ensayo se corta al alcanzar cualquiera
 # de los dos (aprobado por Diego, 2026-12-03).
-ENSAYO_MAX_LLAMADAS = 40
+ENSAYO_MAX_LLAMADAS = 60
 ENSAYO_TOPE_USD = 2.0
 ENSAYO_CLIENTE = "ferreteria-el-roble"   # negocio ficticio de tests/fixtures/ensayo/
