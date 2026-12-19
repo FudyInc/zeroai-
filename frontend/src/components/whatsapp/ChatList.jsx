@@ -1,29 +1,39 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
-import { CircleAlert, CircleDot, Pause, Search } from 'lucide-react'
-import { openAttentionCases, timeAgo } from '../../lib/whatsapp-attention'
-import { chatLabel, chatStatus } from './presentation'
+import { CircleAlert, Hand, Search, UserRound, UsersRound } from 'lucide-react'
+import { openAttentionCases } from '../../lib/whatsapp-attention'
+import { chatLabel, chatStatus, statusLabels } from './presentation'
+import { initials, listTime, previewText } from './web-style'
 
 const FILTERS = [['all', 'Todos'], ['agent', 'Agente'], ['paused', 'En pausa'], ['attention', 'Atención']]
-const STATES = {
-  manual: { label: 'Modo manual', icon: Pause },
-  unknown: { label: 'Estado sin confirmar', icon: CircleDot },
-  agent: { label: 'Agente activo', icon: CircleDot },
-  paused: { label: 'Pausado por el equipo', icon: Pause },
-  attention: { label: 'Requiere atención', icon: CircleAlert },
+/* Marca del chat en la fila. El agente activo es el caso normal y no lleva marca,
+   como un chat cualquiera en WhatsApp; lo que pide a una persona sí se ve. */
+const MARKS = {
+  attention: { label: 'Atención', title: 'Requiere atención de una persona', icon: CircleAlert, className: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200' },
+  paused: { label: 'Derivado', title: 'Derivado al equipo: el agente está en pausa en este chat', icon: Hand, className: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-100' },
+  manual: { label: 'Manual', title: 'Atención manual: el agente no responde', icon: Hand, className: 'bg-(--wa-active) text-(--text-muted)' },
 }
-const ROW_HEIGHT = 92
+const ROW_HEIGHT = 72
 const EMPTY = []
 
 function searchable(text) {
   return String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es-CL')
 }
 
-function ChatTime({ seconds }) {
+function ChatTime({ seconds, unread }) {
   const date = new Date(seconds * 1000)
   if (!seconds || !Number.isFinite(date.getTime())) return null
-  const iso = date.toISOString()
-  return <time dateTime={iso} title={date.toLocaleString('es-CL')} className="shrink-0 text-[11px] text-(--text-muted) tabular-nums">{timeAgo(iso).replace('hace un momento', 'ahora')}</time>
+  return <time dateTime={date.toISOString()} title={date.toLocaleString('es-CL')}
+    className={'shrink-0 text-xs tabular-nums ' + (unread ? 'font-medium text-(--wa-green-text)' : 'text-(--wa-meta)')}>{listTime(date)}</time>
+}
+
+export function Avatar({ label, group, size = 49 }) {
+  const text = initials(label)
+  const Icon = group ? UsersRound : UserRound
+  return <span aria-hidden="true" style={{ width: size, height: size }}
+    className="grid shrink-0 place-items-center rounded-full bg-(--wa-avatar) text-(--wa-avatar-fg)">
+    {text ? <span className="text-base font-semibold">{text}</span> : <Icon size={Math.round(size * 0.55)} strokeWidth={1.6} />}
+  </span>
 }
 
 export default function ChatList({ chats = EMPTY, selectedId, onSelect, attentionItems = EMPTY, emptyReason, responseMode }) {
@@ -89,24 +99,24 @@ export default function ChatList({ chats = EMPTY, selectedId, onSelect, attentio
   }
 
   return (
-    <section aria-label="Bandeja de conversaciones" className="glass flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-(--radius-panel) text-(--text)">
-      <header className="space-y-4 px-4 pt-5 pb-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-xl font-semibold tracking-tight">Bandeja</h2>
-          <span className="text-xs text-(--text-muted) tabular-nums">{chats.length} {chats.length === 1 ? 'chat' : 'chats'}</span>
+    <section aria-label="Bandeja de conversaciones" className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-(--wa-panel) text-(--text)">
+      <header className="space-y-3 px-3 pt-3 pb-2">
+        <div className="flex h-9 items-center justify-between gap-2 px-1">
+          <h2 className="text-[22px] font-bold tracking-tight">Chats</h2>
+          <span className="text-xs text-(--wa-meta) tabular-nums">{chats.length} {chats.length === 1 ? 'chat' : 'chats'}</span>
         </div>
         <label className="relative block">
-          <Search aria-hidden="true" size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-(--text-muted)" />
+          <Search aria-hidden="true" size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-(--wa-meta)" />
           <input type="search" aria-label="Buscar conversaciones" placeholder="Buscar conversación" value={query}
             onChange={event => { setQuery(event.target.value); resetNavigation() }}
-            className="focus-ring h-9 w-full rounded-(--radius-control) border border-(--glass-border) bg-(--glass-bg-strong) pr-3 pl-9 text-sm placeholder:text-(--text-muted)" />
+            className="focus-ring h-9 w-full rounded-lg bg-(--wa-bar) pr-3 pl-11 text-sm placeholder:text-(--wa-meta)" />
         </label>
-        <div role="group" aria-label="Filtrar conversaciones por estado" className="flex rounded-(--radius-control) bg-(--glass-border) p-0.5">
+        <div role="group" aria-label="Filtrar conversaciones por estado" className="flex gap-1.5">
           {FILTERS.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={filter === value}
               onClick={() => { setFilter(value); resetNavigation() }}
-              className={'focus-ring min-w-0 flex-auto cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-1 py-1.5 text-[11px] font-semibold whitespace-nowrap ' +
-                (filter === value ? 'bg-(--glass-bg-strong) text-(--text)' : 'text-(--text-muted) hover:text-(--text)')}>
+              className={'focus-ring cursor-pointer rounded-full px-2.5 py-1 text-[12.5px] whitespace-nowrap ' +
+                (filter === value ? 'bg-[color-mix(in_srgb,var(--wa-green)_22%,transparent)] font-medium text-(--wa-green-text)' : 'bg-(--wa-bar) text-(--wa-meta) hover:text-(--text)')}>
               {label}
             </button>
           ))}
@@ -123,24 +133,34 @@ export default function ChatList({ chats = EMPTY, selectedId, onSelect, attentio
           {virtual.getVirtualItems().map(({ key, index, start }) => {
             const { chat, name, state } = rows[index]
             const selected = selectedId === chat.id
-            const { label, icon: Icon } = STATES[state]
+            const mark = MARKS[state]
+            const unread = chat.unreadCount > 0
+            const preview = previewText(chat.lastMessage)
             return (
               <div key={key} role="option" id={listId + '-' + index} aria-selected={selected}
                 aria-posinset={index + 1} aria-setsize={rows.length}
                 style={{ height: ROW_HEIGHT, transform: 'translateY(' + start + 'px)' }}
                 onClick={() => { setCursorId(chat.id); onSelect(chat.id); list.current?.focus({ preventScroll: true }) }}
-                className={'absolute inset-x-0 top-0 flex cursor-pointer flex-col justify-center gap-1 border-t border-(--glass-border) px-4 ' +
-                  (selected ? 'bg-(--glass-border) before:absolute before:inset-y-3 before:left-0 before:w-0.5 before:rounded-full before:bg-(--accent) ' : 'hover:bg-(--glass-bg-strong) ') +
+                className={'absolute inset-x-0 top-0 flex cursor-pointer items-center gap-3 pl-3 ' +
+                  (selected ? 'bg-(--wa-active) ' : 'hover:bg-(--wa-hover) ') +
                   (index === activeIndex ? 'group-focus-visible/list:outline-2 group-focus-visible/list:-outline-offset-2 group-focus-visible/list:outline-(--ring)' : '')}>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-sm font-semibold">{name}</span>
-                  <ChatTime seconds={chat.timestamp} />
+                <Avatar label={name} group={chat.isGroup || String(chat.id).endsWith('@g.us')} />
+                <div className="flex h-full min-w-0 flex-1 flex-col justify-center gap-0.5 border-t border-(--wa-divider) pr-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[15px] text-(--text)">{name}</span>
+                    <ChatTime seconds={chat.timestamp} unread={unread} />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={'truncate text-[13px] ' + (unread ? 'text-(--text)' : 'text-(--wa-meta)')}>{preview || 'Sin mensaje disponible'}</span>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {mark && <span title={mark.title} className={'inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium ' + mark.className}>
+                        <mark.icon size={11} aria-hidden="true" />{mark.label}<span className="sr-only">: {mark.title}</span>
+                      </span>}
+                      {!mark && <span className="sr-only">{statusLabels[state]}</span>}
+                      {unread && <span aria-label={chat.unreadCount + ' sin leer'} className="min-w-5 rounded-full bg-(--wa-green) px-1.5 text-center text-xs leading-5 font-semibold text-(--wa-green-fg) tabular-nums">{chat.unreadCount}</span>}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs text-(--text-muted)">{chat.lastMessage || 'Sin mensaje disponible'}</span>
-                  {chat.unreadCount > 0 && <span aria-label={chat.unreadCount + ' sin leer'} className="min-w-4 shrink-0 rounded-full bg-(--text) px-1 text-center text-[10px] leading-4 font-semibold text-(--glass-bg-strong) tabular-nums">{chat.unreadCount}</span>}
-                </div>
-                <span className="flex items-center gap-1.5 text-[11px] text-(--text-muted)"><Icon size={12} aria-hidden="true" />{label}</span>
               </div>
             )
           })}
