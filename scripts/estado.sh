@@ -66,6 +66,24 @@ git fetch -q origin 2>/dev/null || true
   echo "\`sin respaldo\` = commits que no existen en ningún remoto. Es la única columna"
   echo "que significa riesgo de pérdida; \`detrás\` y \`sin commitear\` son estado normal."
   echo
+  echo '## Salud de la infraestructura'
+  echo '```'
+  python3 -c "
+import json, sys
+try:
+    d = json.load(open('$REPO/.runtime/salud-estado.json'))
+except Exception:
+    print('(sin revisión registrada: scripts/revisar-salud.py no ha corrido)'); sys.exit()
+print('última revisión:', d.get('ts', '?'))
+if d.get('sin_canal_de_aviso'):
+    print('!!! SEVERIDAD ALTA: ningún canal de aviso configurado (OWNER_WHATSAPP_TO y OWNER_EMAIL_TO vacíos): nadie se entera de ninguna falla')
+for f in d.get('urgentes', []):
+    print('  ·', f)
+if not d.get('urgentes'):
+    print('sin fallas urgentes')
+" 2>&1
+  echo '```'
+  echo
   echo '## Cola'
   echo '```'
   python3 -c "

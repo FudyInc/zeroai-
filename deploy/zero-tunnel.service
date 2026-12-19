@@ -3,12 +3,24 @@ Description=ZeroAI ngrok tunnel (dominio fijo, expone el webhook de Meta)
 After=network.target zero-backend.service
 Requires=zero-backend.service
 
+# OnFailure= solo cubre que ExecStart no se pueda ejecutar o que se agote un límite: con
+# StartLimitIntervalSec=0 la unidad nunca llega a `failed` en un bucle de caídas.
+StartLimitIntervalSec=0
+OnFailure=zero-aviso-falla@%n.service
+
 [Service]
 Type=simple
 User=diego
 ExecStart=/usr/local/bin/ngrok http --domain=handpick-monogamy-spiny.ngrok-free.dev 8800
+# Reinicios: el backend atiende a clientes, así que NO se rinde nunca (StartLimitIntervalSec=0:
+# sin límite). Pero ya no a 3 s eternos: la espera crece de 3 s a 60 s (RestartSteps/
+# RestartMaxDelaySec, systemd >= 254) para no martillar un fallo que no se arregla solo.
+# Como nunca llega al estado `failed`, OnFailure= no salta en un bucle: lo detecta
+# scripts/revisar-salud.py leyendo NRestarts (cada 30 min).
 Restart=always
 RestartSec=3
+RestartSteps=6
+RestartMaxDelaySec=60
 
 [Install]
 WantedBy=multi-user.target

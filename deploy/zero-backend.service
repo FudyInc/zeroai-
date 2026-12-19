@@ -2,13 +2,25 @@
 Description=ZeroAI backend (uvicorn, api:app)
 After=network.target
 
+# OnFailure= solo cubre que ExecStart no se pueda ejecutar o que se agote un límite: con
+# StartLimitIntervalSec=0 la unidad nunca llega a `failed` en un bucle de caídas.
+StartLimitIntervalSec=0
+OnFailure=zero-aviso-falla@%n.service
+
 [Service]
 Type=simple
 User=diego
 WorkingDirectory=/home/diego/zeroai
 ExecStart=/usr/bin/python3 -m uvicorn api:app --host 0.0.0.0 --port 8800 --log-level warning
+# Reinicios: el backend atiende a clientes, así que NO se rinde nunca (StartLimitIntervalSec=0:
+# sin límite). Pero ya no a 3 s eternos: la espera crece de 3 s a 60 s (RestartSteps/
+# RestartMaxDelaySec, systemd >= 254) para no martillar un fallo que no se arregla solo.
+# Como nunca llega al estado `failed`, OnFailure= no salta en un bucle: lo detecta
+# scripts/revisar-salud.py leyendo NRestarts (cada 30 min).
 Restart=always
 RestartSec=3
+RestartSteps=6
+RestartMaxDelaySec=60
 
 [Install]
 WantedBy=multi-user.target

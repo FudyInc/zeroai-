@@ -1,0 +1,11 @@
+# Plantilla de SISTEMA: aviso inmediato cuando una unidad de sistema falla.
+# Se engancha con `OnFailure=zero-aviso-falla@%n.service` (%n = la unidad que falló).
+# Corre como diego (el journal de sistema se lee con su grupo systemd-journal/adm).
+[Unit]
+Description=ZeroAI — avisa que %i falló
+
+[Service]
+Type=oneshot
+User=diego
+WorkingDirectory=/home/diego/zeroai
+ExecStart=/usr/bin/python3 /home/diego/zeroai/scripts/aviso-falla.py %i

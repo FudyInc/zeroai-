@@ -21,12 +21,13 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import consumo, planes
 from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUESTO_ACUSE_CLIENTE, REVIEW_GROUP_NOTICE_ASK_CHARS,
                      REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS, REVIEW_GROUP_NOTICE_NO_NAME,
                      REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
                      REVIEW_GROUP_NOTICE_RETRY_MINUTES, REVIEW_GROUP_NOTICE_TEMPLATE,
                      REVIEW_GROUP_UNCONFIRMED_MARK,
-                     QUOTE_MODE_DEFAULT, WHATSAPP_UNREADABLE_HANDOFF_HOURS,
+                     WHATSAPP_UNREADABLE_HANDOFF_HOURS,
     LOSETASCHILE_CHOICE_STYLE,
     LOSETASCHILE_PAVER_PRICE_IDS,
     LOSETASCHILE_FULGET_REPLY, LOSETASCHILE_GREETING_TAIL,
@@ -50,13 +51,15 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUE
     WHATSAPP_CLOSING_REPLY,
     WHATSAPP_FALLBACK_GREETINGS,
     WHATSAPP_FALLBACK_GREETINGS_NAMED,
-    WHATSAPP_HUMAN_REQUEST_ACK,
+    WHATSAPP_HUMAN_REQUEST_ACK_GENERICO, WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE,
+    WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE,
+    DERIVACION_PROBLEMA_SIN_DESTINO, DERIVACION_PROBLEMA_SIN_NUMERO, DERIVACION_PROBLEMA_ENVIO_FALLO,
     WHATSAPP_REVIEW_NOTICES,
     LOSETASCHILE_REVIEW_NOTICE_PATTERN, LOSETASCHILE_FALLBACK_GREETINGS,
     LOSETASCHILE_FALLBACK_GREETINGS_NAMED,
 )
 from .channels import Outbox
-from .agent_rules import check_reply
+from .agent_rules import check_reply, montos_en
 from .contracts import AgentResponse, Constraints, Lead, TaskPayload
 from .icp import describe_icp, is_empty, normalize_icp
 from .inbox import Inbox, MockInbox
@@ -91,9 +94,9 @@ from .losetas_polls import (DELIVERY_POLL_QUESTION as LOSETAS_DELIVERY_POLL_QUES
                             paver_review_reply, paver_review_sentence, paver_review_status,
                             border_review_sentence, review_thanks, unknown_option_named,
                             WHATSAPP_WEB_POLL_KEYS)
-from .client_data import client_data, regla_de
+from .client_data import client_data, effective_quote_mode, regla_de
 from .memory import SessionMemory
-from .quotes import (compute_quote, extract_request, format_quote,
+from .quotes import (_fold, compute_quote, extract_request, format_quote,
                      normalize_pricing)
 from .pool_border import (has_pool_size, POOL_PHOTO_MARKER, POOL_PHOTO_REQUEST, POOL_SIZE_CONFIRMATION, _MEASUREMENT_QUESTION as POOL_MEASUREMENT_QUESTION,
                           pool_photo_followup, roman_pool,
@@ -123,6 +126,10 @@ _QUOTE_REQUEST_RE = re.compile(
     r"\b(precio|precios|costo|costos|cu[aá]nto|valor|cotiza\w*|presupuesto)\b",
     re.IGNORECASE,
 )
+
+# Pedir cotizar o un presupuesto (sin acentos): con presupuestos activos y sin poder armarlo,
+# se deriva a una persona. Preguntar «precio» o «cuánto» NO entra: eso es precio unitario.
+_BUDGET_REQUEST_RE = re.compile(r"\b(cotiza\w*|presupuesto)\b", re.IGNORECASE)
 
 _HUMAN_REQUEST_RE = re.compile(
     r"\b(?:hablar|conversar|comunicarme|contactarme|atenderme)\s+con\s+(?:un[ao]?\s+)?(?:humano|persona|asesor[ae]?|vendedor[ae]?)\b"
@@ -736,24 +743,42 @@ class Zero:
     # --- sending (OUTREACH/TRACKER draft; the outbox delivers) ---------------
     def _notify_review_group(self, client_id: str, key: str, rec: dict, text: str, reason: str,
                              to_phone_id: Optional[str], from_contact: str,
-                             profile_name: Optional[str]) -> None:
-        """Avisa en el grupo de revisión del cliente que una consulta quedó para una persona.
+                             profile_name: Optional[str],
+                             avisar_zeroai_sin_destino: bool = False) -> None:
+        """Avisa a una persona del negocio que una consulta quedó para ella.
 
-        Genérico: el cliente de PoolEdge usa sus propios formateadores y no pasa por aquí.
-        Sin grupo configurado no hace nada (el caso sigue en Atención). Un aviso por chat y
-        motivo dentro de la ventana de config; si el envío falla se registra y no se finge.
+        Destinos (`client_data.derivacion`): el grupo de revisión y/o el WhatsApp del dueño,
+        ambos desde el número del negocio. Sin ninguno de los dos, el caso sigue en Atención
+        y, con `avisar_zeroai_sin_destino`, se avisa a ZeroAI (quien llama y ya avisó a ZeroAI
+        no lo pide). Genérico: PoolEdge usa sus propios formateadores y no pasa por aquí. Un
+        aviso por chat y motivo dentro de la ventana de config; si el envío falla se registra
+        y no se finge.
         """
         data = client_data(self.memory, client_id)
-        group_id = data.review_group_id()
-        if client_id == "losetaschile" or not group_id or not to_phone_id:
+        destino = data.derivacion()
+        group_id = destino["grupo"]
+        owner = destino["whatsapp_dueno"]
+        if destino["excluido"]:
+            return
+        if not (group_id or owner) or not to_phone_id:
+            if avisar_zeroai_sin_destino:
+                self._alert_owner_sin_destino(
+                    client_id, key, rec, text, reason, from_contact, profile_name,
+                    DERIVACION_PROBLEMA_SIN_DESTINO if not (group_id or owner)
+                    else DERIVACION_PROBLEMA_SIN_NUMERO)
             return
         notices = self.memory.clients.setdefault(client_id, {}).setdefault("review_group_notices", {})
         now = datetime.now(timezone.utc)
         for old, until in list(notices.items()):
             if not isinstance(until, str) or until <= now.isoformat():
                 notices.pop(old, None)
-        signature = hashlib.sha256(f"{key}\n{reason}".encode("utf-8")).hexdigest()[:24]
-        if signature in notices:
+        # Una firma por destino: si uno falla y el otro llega, el reintento no duplica el que
+        # llegó. La del grupo es la histórica (no cambia lo ya registrado en producción).
+        base = hashlib.sha256(f"{key}\n{reason}".encode("utf-8")).hexdigest()[:24]
+        destinos = [d for d in (("review_group_notice", base, group_id) if group_id else None,
+                                ("owner_derivation_notice", base + ":dueno", owner) if owner else None)
+                    if d and d[1] not in notices]
+        if not destinos:
             return
         phone = re.sub(r"\D", "", rec.get("phone") or from_contact or "")
         name = " ".join(str(
@@ -766,25 +791,69 @@ class Zero:
             motivo=reason, chat=f"https://wa.me/{phone}" if phone else key)
         # La firma se registra ANTES de enviar: un envío sin confirmar puede haber llegado y
         # no debe duplicarse; solo un fallo claro la acorta (ventana de reintento de config).
-        notices[signature] = (now + timedelta(hours=REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS)).isoformat()
+        for _, firma, _ in destinos:
+            notices[firma] = (now + timedelta(hours=REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS)).isoformat()
 
         def send() -> None:
-            try:
-                from .whatsapp_web import send_group_text
-                send_group_text(client_id, to_phone_id, group_id, notice)
-            except Exception as exc:  # un aviso auxiliar nunca rompe la derivación
-                if REVIEW_GROUP_UNCONFIRMED_MARK not in str(exc):
-                    notices[signature] = (datetime.now(timezone.utc) + timedelta(
-                        minutes=REVIEW_GROUP_NOTICE_RETRY_MINUTES)).isoformat()
-                self.memory.log("review_group_notice_failed", client=client_id, lead=key,
-                                reason=reason[:200], error=str(exc)[:200])
-                return
-            self.memory.log("review_group_notice", client=client_id, lead=key, reason=reason[:200])
+            from .whatsapp_web import send_group_text, send_owner_text
+            fallidos = 0
+            for evento, firma, destino in destinos:
+                try:
+                    if evento == "review_group_notice":
+                        send_group_text(client_id, to_phone_id, destino, notice)
+                    else:
+                        send_owner_text(client_id, to_phone_id, destino, notice)
+                except Exception as exc:  # un aviso auxiliar nunca rompe la derivación
+                    if REVIEW_GROUP_UNCONFIRMED_MARK not in str(exc):
+                        notices[firma] = (datetime.now(timezone.utc) + timedelta(
+                            minutes=REVIEW_GROUP_NOTICE_RETRY_MINUTES)).isoformat()
+                    self.memory.log(evento + "_failed", client=client_id, lead=key,
+                                    reason=reason[:200], error=str(exc)[:200])
+                    fallidos += 1
+                    continue
+                self.memory.log(evento, client=client_id, lead=key, reason=reason[:200])
+            # Ningún aviso al negocio salió: el cliente ya leyó que le responde una persona,
+            # así que alguien tiene que saberlo.
+            if fallidos == len(destinos) and avisar_zeroai_sin_destino:
+                self._alert_owner_sin_destino(client_id, key, rec, text, reason, from_contact,
+                                              profile_name, DERIVACION_PROBLEMA_ENVIO_FALLO)
 
         # Hilo corto: el puente puede tardar hasta ~95 s y el chat no debe esperar al grupo.
         thread = threading.Thread(target=send, name="review-group-notice", daemon=True)
         thread.start()
         self._review_threads = [t for t in getattr(self, "_review_threads", []) if t.is_alive()] + [thread]
+
+    def _alert_owner_sin_destino(self, client_id: str, key: str, rec: dict, text: str,
+                                 reason: str, from_contact: str, profile_name: Optional[str],
+                                 problema: str = DERIVACION_PROBLEMA_SIN_DESTINO) -> None:
+        """Respaldo: el negocio no tiene grupo ni WhatsApp del dueño, así que se avisa a ZeroAI.
+        Una vez por chat y motivo en la ventana de config. Sin almacén no avisa (como
+        `_alert_owner_handoff`)."""
+        if self.memory.path is None and type(self.memory) is SessionMemory:
+            return
+        avisos = self.memory.clients.setdefault(client_id, {}).setdefault("derivacion_sin_destino", {})
+        now = datetime.now(timezone.utc)
+        for old, until in list(avisos.items()):
+            if not isinstance(until, str) or until <= now.isoformat():
+                avisos.pop(old, None)
+        firma = hashlib.sha256(f"{key}\n{reason}".encode("utf-8")).hexdigest()[:24]
+        if firma in avisos:
+            return
+        avisos[firma] = (now + timedelta(hours=REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS)).isoformat()
+        from .alerts import notify_owner
+        phone = re.sub(r"\D", "", rec.get("phone") or from_contact or "")
+        alert = notify_owner(DERIVACION_SIN_DESTINO_TEMPLATE.format(
+            empresa=client_data(self.memory, client_id).rules()["display_name"],
+            cliente=" ".join(str(profile_name or rec.get("name") or "").split())[:80]
+            or REVIEW_GROUP_NOTICE_NO_NAME,
+            chat=f"https://wa.me/{phone}" if phone else key,
+            pidio=" ".join((text or "").split())[:REVIEW_GROUP_NOTICE_ASK_CHARS] or REVIEW_GROUP_NOTICE_NO_TEXT,
+            motivo=reason, problema=problema), kind="derivacion_sin_destino", throttle_minutes=0)
+        if alert.get("status") == "error":    # un fallo claro se reintenta pronto, no en 6 h
+            avisos[firma] = (datetime.now(timezone.utc) + timedelta(
+                minutes=REVIEW_GROUP_NOTICE_RETRY_MINUTES)).isoformat()
+        self.memory.log("owner_alert", client=client_id, lead=key, kind="derivacion_sin_destino",
+                        status=alert.get("status"))
 
     def _alert_owner_handoff(self, client_id: str, key: str, rec: dict, text: str,
                              reason: str) -> None:
@@ -1917,7 +1986,7 @@ class Zero:
             return {"reply": ("Para preparar su presupuesto necesito confirmar "
                               "productos, cantidades y la dirección completa de entrega. "
                               "¿Me comparte esos datos?"), "intent": "pricing"}
-        quote_mode = profile.get("quote_mode") or QUOTE_MODE_DEFAULT
+        quote_mode = effective_quote_mode(client_id, profile)
         # Presupuestos genéricos (zero/presupuestos.py): con `presupuestos_activos` el código
         # arma el presupuesto desde el catálogo y va al grupo del dueño (handle_inbound); al
         # cliente, solo el acuse. Nunca un presupuesto sin revisión, ni el modelo con montos.
@@ -1929,7 +1998,9 @@ class Zero:
             if budget:
                 return {"reply": PRESUPUESTO_ACUSE_CLIENTE, "intent": "pricing",
                         "presupuesto": budget}
-            quote_mode = "manual"
+            # Un pedido de cotización que no se pudo armar deriva a una persona: sin precio suelto.
+            if quote_mode == "automatic" or (quote_mode == "precios" and _BUDGET_REQUEST_RE.search(_fold(message))):
+                quote_mode = "manual"
         quote = (compute_quote(pricing, extract_request(message, pricing))
                  if pricing["items"] and quote_mode == "automatic"
                  and not client_data(self.memory, client_id).rules()["quote_review_required"] else None)
@@ -1968,6 +2039,19 @@ class Zero:
             instructions += (" Debajo de tu respuesta se adjuntará un presupuesto ya "
                              "calculado con los ítems que pidió: preséntalo en una frase "
                              "y NO repitas ni inventes montos.")
+        elif quote_mode == "precios":
+            datos = client_data(self.memory, client_id)
+            nota_iva = ("" if not datos.regla_declarada("precios_con_iva") else
+                        " (precio final, IVA incluido)" if datos.regla("precios_con_iva") is not False
+                        else " (precio neto: se le suma IVA)")
+            instructions += (" Puedes decir el precio unitario de cualquier producto del catálogo de "
+                             "la ficha, tal como figura" + nota_iva + ", y los costos fijos que la "
+                             "ficha declara (por ejemplo, el despacho), tal como figuran."
+                             " Nunca inventes un precio: si el producto no está en el catálogo, no "
+                             "des ningún monto y ofrece consultarlo con una persona. No calcules "
+                             "totales, subtotales ni presupuestos de varias unidades; si piden "
+                             "varias unidades o un presupuesto, pide los datos imprescindibles y "
+                             "ofrece cotizar con una persona.")
         elif quote_mode == "manual":
             instructions += (" Los presupuestos de este negocio requieren revisión humana. "
                              "No entregues montos ni totales. Solo si el contacto pregunta por "
@@ -1983,9 +2067,24 @@ class Zero:
                   "quote": quote or {}, "greeting": greeting},
             constraints=Constraints(channels=[channel]),
         )
-        resp = self.dispatch("CONCIERGE", task)
+        # En modo «precios» el modelo puede citar montos que están tal cual en los datos del
+        # negocio (precio unitario del catálogo, despacho de la ficha): no son inventados. Sin
+        # esto `check_reply` rechazaba cualquier cifra y la respuesta terminaba vacía (ensayo
+        # 2026-12-19, k02: «cuánto es con despacho a Pudahuel?»). Un total calculado por el
+        # modelo no está en los datos y sigue bloqueado. Los otros modos no cambian.
+        montos_permitidos: set = set()
+        if quote_mode == "precios" and not quote and client_id:
+            datos_cliente = client_data(self.memory, client_id)
+            # int() y round(): «$12,99» se lee como 12 y round(12.99) da 13; valen los dos.
+            precios = [float(i["unit_price"]) for i in datos_cliente.catalog()
+                       if i.get("unit_price") is not None]
+            montos_permitidos = {int(p) for p in precios} | {int(round(p)) for p in precios}
+            montos_permitidos |= montos_en(knowledge or "")
+        with consumo.a_nombre_de(client_id):
+            resp = self.dispatch("CONCIERGE", task)
         result = dict(resp.result or {})
-        failures = (check_reply(result) if local_whatsapp and channel == "whatsapp" else
+        failures = (check_reply(result, montos_permitidos=montos_permitidos)
+                    if local_whatsapp and channel == "whatsapp" else
                     ["respuesta vacía"] if not isinstance(result.get("reply"), str) or
                     not result["reply"].strip() else [])
         if failures:
@@ -1996,16 +2095,22 @@ class Zero:
                 ". Devuelve JSON con reply no vacío e intent válido, sin cifras inventadas.",
                 data=task.data, constraints=task.constraints,
             )
-            resp = self.dispatch("CONCIERGE", retry)
+            with consumo.a_nombre_de(client_id):
+                resp = self.dispatch("CONCIERGE", retry)
             result = dict(resp.result or {})
-            failures = (check_reply(result) if local_whatsapp and channel == "whatsapp" else
+            failures = (check_reply(result, montos_permitidos=montos_permitidos)
+                        if local_whatsapp and channel == "whatsapp" else
                         ["respuesta vacía"] if not isinstance(result.get("reply"), str) or
                         not result["reply"].strip() else [])
             if failures:
                 logging.error("CONCIERGE no produjo respuesta válida tras dos intentos "
-                              "(status=%s, keys=%s, fallas=%s)",
-                              resp.status, sorted(result), len(failures))
-                return {"reply": "", "intent": "handoff"}
+                              "(status=%s, keys=%s, fallas=%s: %s)",
+                              resp.status, sorted(result), len(failures), "; ".join(failures)[:300])
+                # Nunca una plantilla que disimule la falla: el mensaje pasa a una persona
+                # (handle_inbound avisa al equipo y pausa) con el motivo verdadero.
+                return {"reply": "", "intent": "handoff",
+                        "gap_reason": ("El agente no logró una respuesta válida: "
+                                       + "; ".join(failures))[:180]}
         if (client_id == "losetaschile" and channel == "whatsapp" and
                 delegates_piece_calculation(message, result.get("reply") or "")):
             result["reply"] = ("¿Me confirma el modelo de borde y las medidas "
@@ -2204,6 +2309,17 @@ class Zero:
             self.crm.save()
 
         client_id, key = rec["client_id"], rec["key"]
+        if channel == "whatsapp":
+            # El dueño recibe los avisos de derivación desde el número del negocio; si contesta
+            # en ese chat no es un cliente: el agente no le responde.
+            destino = client_data(self.memory, client_id).derivacion()
+            remitente = re.sub(r"\D", "", from_contact or "")
+            if not destino["excluido"] and destino["whatsapp_dueno"] and remitente == destino["whatsapp_dueno"]:
+                self.memory.log("owner_message_not_answered", client=client_id, lead=key)
+                self.memory.save()
+                return {"matched": True, "manual_review": True, "intent": "owner",
+                        "company": rec.get("company"),
+                        "delivery": {"status": "not_sent", "reason": "owner_chat"}}
         if client_id == "losetaschile" and channel == "whatsapp":
             # «2» answers the numbered options; store the option itself, because
             # later steps read the order back from the conversation.
@@ -2333,7 +2449,8 @@ class Zero:
                       "Foto de la piscina recibida: revisar y cotizar" if photo else
                       "Mensaje no interpretable por el agente")
             wants_person = bool(_HUMAN_REQUEST_RE.search(text or "") or _UPSET_RE.search(text or ""))
-            ack = (WHATSAPP_HUMAN_REQUEST_ACK if wants_person else
+            ack = (WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE.get(
+                       client_id, WHATSAPP_HUMAN_REQUEST_ACK_GENERICO) if wants_person else
                    # The owner reviews the photo; the customer knows it arrived.
                    "Gracias, recibí la foto. La revisamos y le respondemos por este chat."
                    if photo else "")
@@ -2378,8 +2495,11 @@ class Zero:
                 ttl_hours=None if (wants_person or photo) else WHATSAPP_UNREADABLE_HANDOFF_HOURS)
             self.memory.log("whatsapp_handoff", client=client_id, lead=key, reason=reason)
             self.memory.save()
+            # Quien pidió una persona ya avisó a ZeroAI (_alert_owner_handoff); un mensaje
+            # ilegible sin destino en el negocio, no: ese pide el respaldo.
             self._notify_review_group(client_id, key, rec, text, reason, to_phone_id,
-                                      from_contact, name_from_profile)
+                                      from_contact, name_from_profile,
+                                      avisar_zeroai_sin_destino=not wants_person)
             self.memory.save()
             if self.crm:
                 self.crm.log(client_id, key, "awaiting_human", reason)
@@ -2469,7 +2589,11 @@ class Zero:
             prior_turns = prior_turns[-200:]
         agent_led = (client_id == "losetaschile" and channel == "whatsapp" and
                      LOSETASCHILE_AGENT.get("modo") == "conduce")
-        if agent_led:
+        # Plan del agente (zero/planes.py): cupo mensual y tope diario antes de llamar al modelo.
+        # PoolEdge (agent_led) revisa su propio tope dentro de losetas_agent.
+        blocked_reason = (planes.admitir(self.memory, client_id, key, controlar_tope=not agent_led)
+                          if channel == "whatsapp" else None)
+        if agent_led and not blocked_reason:
             from .losetas_agent import responder as agent_reply
             res = agent_reply(
                 text, prior_turns, knowledge=client_data(self.memory, client_id).knowledge(),
@@ -2477,9 +2601,12 @@ class Zero:
                 nombres=[name_from_profile or "", rec.get("name") or "",
                          self.memory.clients.get(client_id, {}).get(
                              "whatsapp_display_names", {}).get(key) or ""])
-        else:
+        elif not blocked_reason:
             res = self.converse_result(client_id, text, lead=rec, channel=channel,
                                        history=prior_turns)
+        if blocked_reason:
+            # Sin cupo o sin tope: el modelo no se llama y el mensaje va a atención humana.
+            res = {"reply": "", "intent": "handoff", "review_reason": blocked_reason}
         menu_turns = (without_choice_slips(prior_turns)
                       if client_id == "losetaschile" and channel == "whatsapp" else [])
         open_order = current_order(menu_turns)
@@ -2513,7 +2640,12 @@ class Zero:
                 self.memory.path is not None or type(self.memory) is not SessionMemory):
             fresh_memory = (type(self.memory)(str(self.memory.path)) if self.memory.path is not None
                             else type(self.memory)())
+            # El contador del plan viaja a la memoria recién leída y se guarda con el save normal
+            # del turno: un save extra aquí agrandaría la carrera de último-escritor-gana.
+            uso_plan = (self.memory.clients.get(client_id) or {}).get("uso_whatsapp")
             self.memory = fresh_memory
+            if uso_plan is not None:
+                self.memory.clients.setdefault(client_id, {})["uso_whatsapp"] = uso_plan
             fresh_profile = self.memory.get_client_agent_profile(client_id)
             if fresh_profile.get("response_mode") == "manual" or \
                     fresh_memory.get_whatsapp_handoff(client_id, handoff_key):
@@ -2882,8 +3014,20 @@ class Zero:
                 return {"matched": True, "manual_review": True, "intent": "handoff",
                         "delivery": {"status": "not_sent", "reason": "internal_review"},
                         "company": rec.get("company"), **out}
-            notice = pick_variant(WHATSAPP_REVIEW_NOTICES, key,
-                                  self._last_agent_text(client_id, key))
+            # Derivación real para cualquier negocio: el agente calla en ese chat por el plazo
+            # del negocio, para que conteste la persona avisada, y el cliente lo sabe.
+            derivacion = client_data(self.memory, client_id).derivacion()
+            # Solo cuando el agente no supo: un `review_reason` (cupo o tope del plan, un pedido
+            # ya en revisión) no pausa el chat; el siguiente mensaje vuelve al agente.
+            pausa = (not derivacion["excluido"] and derivacion["pausa_horas"] > 0
+                     and not res.get("review_reason"))
+            if pausa:
+                self.memory.set_whatsapp_handoff(client_id, handoff_key, reason,
+                                                 ttl_hours=derivacion["pausa_horas"])
+                self.memory.log("whatsapp_handoff", client=client_id, lead=key, reason=reason)
+                self.memory.save()
+            notice = pick_variant(WHATSAPP_DERIVACION_NOTICES if pausa else WHATSAPP_REVIEW_NOTICES,
+                                  key, self._last_agent_text(client_id, key))
             notice_delivery = self._deliver(
                 client_id, key, rec.get("phone") or rec.get("email"),
                 {"channel": channel, "subject": None, "body": notice,
@@ -2898,7 +3042,8 @@ class Zero:
                              else "auto_reply_failed", notice[:140])
                 self.crm.save()
             self._notify_review_group(client_id, key, rec, text, reason, to_phone_id,
-                                      from_contact, name_from_profile)
+                                      from_contact, name_from_profile,
+                                      avisar_zeroai_sin_destino=True)
             self.memory.save()
             return {"matched": True, "manual_review": True, "intent": "handoff",
                     "company": rec.get("company"),
@@ -2991,6 +3136,8 @@ class Zero:
             if delivery["status"] == "sent":
 
                 self.memory.add_turn(client_id, key, "agent", reply)
+                if channel == "whatsapp":
+                    planes.registrar_respuesta(self.memory, client_id)
                 if res.get("attention"):
                     # Answered, but a person still has to act: it goes to the
                     # dashboard's attention list with this chat attached.

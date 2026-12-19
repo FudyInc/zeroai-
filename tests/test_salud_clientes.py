@@ -184,6 +184,10 @@ class SaludClientes(unittest.TestCase):
                 mock.patch.object(salud, "_anthropic_principal", return_value=True), \
                 mock.patch.object(salud, "_corrio_en_mock", return_value=[]), \
                 mock.patch.object(salud, "_dia_autonomo", return_value=[]), \
+                mock.patch.object(salud.salud_infra, "revisar_reinicios", return_value=[]), \
+                mock.patch.object(salud.salud_infra, "revisar_timers", return_value=[]), \
+                mock.patch.object(salud.salud_infra, "revisar_canal_de_aviso", return_value=[]), \
+                mock.patch.object(salud.salud_infra, "grabar_estado"), \
                 mock.patch("zero.store.make_memory", return_value=SessionMemory()) as almacen, \
                 mock.patch("zero.whatsapp_web.bridge_request", return_value=base) as defecto, \
                 mock.patch("zero.whatsapp_web.inbox_stats", return_value={"counts": {"needs_review": 3}}):

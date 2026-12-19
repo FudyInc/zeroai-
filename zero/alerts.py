@@ -87,6 +87,19 @@ def _owner_email() -> str:
     return (os.environ.get("OWNER_EMAIL_TO") or "").strip()
 
 
+def _owner_whatsapp() -> str:
+    """A qué WhatsApp avisar; vacío si no hay número o los avisos están pausados."""
+    if os.environ.get("OWNER_WHATSAPP_PAUSED") == "1":
+        return ""
+    return (os.environ.get("OWNER_WHATSAPP_TO") or "").strip()
+
+
+def canales_de_aviso() -> list:
+    """Canales con destinatario hoy. Vacío = ningún aviso puede salir, y eso lo tiene que
+    saber quien vigila: `notify_owner` solo devuelve «skipped», que nadie mira."""
+    return [c for c, d in (("whatsapp", _owner_whatsapp()), ("email", _owner_email())) if d]
+
+
 def reset_throttle() -> None:
     """Limpia la ventana de antirrebote, en memoria y en disco. Para los tests."""
     _last_sent.clear()
@@ -136,9 +149,7 @@ def notify_owner(text: str, *, kind: str = "generic",
     # canales funcionan es un precio ridículamente bajo — y el SMTP ya está conectado,
     # así que no agrega servicio ni cuenta nueva.
     intentos, salio, destino_ok, via_ok = [], False, None, []
-    for canal, destino in (("whatsapp", (os.environ.get("OWNER_WHATSAPP_TO") or "").strip()
-                           if os.environ.get("OWNER_WHATSAPP_PAUSED") != "1" else ""),
-                           ("email", _owner_email())):
+    for canal, destino in (("whatsapp", _owner_whatsapp()), ("email", _owner_email())):
         if not destino:
             intentos.append(f"{canal}: sin destinatario")
             continue

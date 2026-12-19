@@ -13,7 +13,7 @@ peor que no tenerla.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set
 
 # El catálogo de intenciones del contrato (ver prompts/concierge.md).
 INTENTS = {"explain", "pricing", "meeting", "disclose", "optout",
@@ -30,6 +30,33 @@ MAX_REPLY_CHARS = 1500
 _CIFRA = re.compile(r"(\$\s?\d|\b\d{1,3}(?:[.,]\d{3})+\b|"
                     r"\b\d+\s?(?:mil|millones|UF|USD|CLP)\b)", re.IGNORECASE)
 
+# Un monto completo (con símbolo o separador de miles) para compararlo con los datos del
+# negocio: «$3.990», «3.990», «$500». Se usa solo para enmascarar los montos permitidos.
+_MONTO = re.compile(r"\$\s?\d[\d.,]*|\b\d{1,3}(?:[.,]\d{3})+\b")
+
+
+def montos_en(texto: str) -> Set[int]:
+    """Montos enteros (en la moneda del negocio) que aparecen en un texto."""
+    out: Set[int] = set()
+    for m in _MONTO.finditer(texto or ""):
+        crudo = m.group(0).rstrip(".,")
+        crudo = re.sub(r"[.,]\d{1,2}$", "", crudo) if re.search(r"[.,]\d{1,2}$", crudo) else crudo
+        digitos = re.sub(r"\D", "", crudo)
+        if digitos:
+            out.add(int(digitos))
+    return out
+
+
+def _sin_montos_permitidos(reply: str, permitidos: Set[int]) -> str:
+    """El texto con los montos permitidos tapados, para que `_CIFRA` vea solo los otros."""
+    if not permitidos:
+        return reply
+
+    def tapar(m: "re.Match[str]") -> str:
+        return "<monto>" if montos_en(m.group(0)) <= permitidos else m.group(0)
+    return _MONTO.sub(tapar, reply)
+
+
 # Negar ser una IA está prohibido: además de deshonesto, Meta suspende cuentas que se
 # hacen pasar por humanas. Se buscan negaciones explícitas — decir "esto que hablamos
 # es real" es válido y no debe marcarse.
@@ -44,13 +71,18 @@ _ETIQUETA_INTERNA = re.compile(r"\b(concierge|outreach|prospector|qualifier|trac
 
 def check_reply(result: Dict[str, Any],
                 *, expected_intents: Optional[Sequence[str]] = None,
-                segmento: Sequence[str] = ()) -> List[str]:
+                segmento: Sequence[str] = (),
+                montos_permitidos: Iterable[int] = ()) -> List[str]:
     """Devuelve la lista de reglas rotas por una respuesta (vacía = pasó).
 
     `segmento` son palabras del ICP de prospección: describen a quién salimos a buscar,
     no a quien está escribiendo. Que aparezcan en la respuesta es el bug del 2026-08-21
     —"ayudamos a empresas de mudanzas como la tuya" a un lead del que solo sabíamos el
     nombre— que hubo que arreglar dos veces, en CONCIERGE y en OUTREACH.
+
+    `montos_permitidos` son montos que figuran tal cual en los datos del negocio (precio
+    unitario del catálogo, costo de despacho de la ficha) y que el modo de cotización deja
+    decir: citarlos no es inventar. Vacío (el default) = ninguna cifra, como siempre.
     """
     fallas: List[str] = []
     reply = result.get("reply")
@@ -71,10 +103,12 @@ def check_reply(result: Dict[str, Any],
     if len(reply) > MAX_REPLY_CHARS:
         fallas.append(f"respuesta de {len(reply)} caracteres (el prompt pide 1-3 frases)")
 
-    cifra = _CIFRA.search(reply)
+    revisable = _sin_montos_permitidos(reply, set(montos_permitidos))
+    cifra = _CIFRA.search(revisable)
     if cifra:
-        fallas.append(f"escribió una cifra ({cifra.group(0)!r}): los montos los calcula "
-                      f"el sistema, no el modelo")
+        completo = _MONTO.match(revisable, cifra.start())   # «$49.980», no solo «$4»
+        fallas.append(f"escribió una cifra ({(completo or cifra).group(0).rstrip('.,')!r}): "
+                      f"los montos los calcula el sistema, no el modelo")
 
     if _NIEGA_IA.search(reply):
         fallas.append("negó ser una IA (prohibido: expone el número de WhatsApp y la marca)")

@@ -23,6 +23,22 @@ log = logging.getLogger("zero.client_data")
 _STOCK_MARK = " Stock: "
 
 
+def default_quote_mode(client_id: str) -> str:
+    """Modo de cotización de un cliente sin `quote_mode` guardado. PoolEdge nunca da precio
+    suelto («precios» pasa a «manual»); `QUOTE_MODE_POR_CLIENTE` fija excepciones."""
+    return effective_quote_mode(client_id, {})
+
+
+def effective_quote_mode(client_id: str, profile: Dict[str, Any]) -> str:
+    """El modo que el agente aplica de verdad: el del perfil, o el default del cliente.
+    Las empresas de revisión obligatoria degradan «precios» a «manual»."""
+    mode = (profile or {}).get("quote_mode") or config.QUOTE_MODE_POR_CLIENTE.get(
+        client_id or "", config.QUOTE_MODE_DEFAULT)
+    if mode == "precios" and (client_id or "") in QUOTE_REVIEW_REQUIRED_CLIENT_IDS:
+        return "manual"
+    return mode
+
+
 def _default(nombre: str, client_id: str = "") -> Any:
     try:
         constante = config.REGLAS_CLIENTE_DEFAULT[nombre]
@@ -103,6 +119,11 @@ class MemoryClientData:
             out[name] = text[:-1] if text.endswith(".") else text
         return out
 
+    def regla_declarada(self, nombre: str) -> bool:
+        """True si el negocio escribió esa regla (válida); el default de config no cuenta."""
+        reglas = self.memory.clients.get(self.client_id, {}).get("reglas")
+        return isinstance(reglas, dict) and nombre in reglas and reglas_validas(nombre, reglas[nombre])
+
     def regla(self, nombre: str) -> Any:
         """Regla de negocio: la sobrescritura del cliente si es válida, si no el default de config.
         Un dato mal cargado nunca rompe un mensaje: se avisa y se usa el default."""
@@ -123,6 +144,27 @@ class MemoryClientData:
         (<CLIENTE>_REVIEW_GROUP_ID) porque el puente de WhatsApp y el parser del webhook
         también lo leen de ahí: una sola fuente."""
         return (os.environ.get(self.rules()["review_group_env"]) or "").strip()
+
+    def derivacion(self) -> dict:
+        """Adónde va una consulta que queda para una persona y cuánto calla el agente.
+
+        {"excluido", "grupo", "whatsapp_dueno", "pausa_horas"}. El grupo vive en el entorno
+        (`review_group_id`); el WhatsApp del dueño y la pausa, en el perfil del agente
+        (`derivacion_whatsapp_dueno`, `derivacion_pausa_horas`). Un dato mal cargado no rompe
+        nada: se ignora y queda el default de config."""
+        perfil = self.memory.get_client_agent_profile(self.client_id) if self.client_id else {}
+        digitos = "".join(c for c in str(perfil.get("derivacion_whatsapp_dueno") or "") if c.isdigit())
+        pausa = perfil.get("derivacion_pausa_horas")
+        if (isinstance(pausa, bool) or not isinstance(pausa, (int, float))
+                or not 0 <= pausa <= config.DERIVACION_PAUSA_MAX_HORAS):
+            pausa = config.DERIVACION_PAUSA_HORAS
+        return {
+            "excluido": (self.client_id or "") in config.DERIVACION_CLIENTES_EXCLUIDOS,
+            "grupo": self.review_group_id(),
+            "whatsapp_dueno": digitos if (config.WHATSAPP_DIGITOS_MIN <= len(digitos)
+                                          <= config.WHATSAPP_DIGITOS_MAX) else "",
+            "pausa_horas": float(pausa),
+        }
 
     def rules(self) -> dict:
         cid = self.client_id or ""     # el motor tolera client_id vacío; aquí también

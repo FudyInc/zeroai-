@@ -1,5 +1,6 @@
 [Unit]
 Description=ZeroAI — refresca ESTADO.md, la foto que leen las terminales
+OnFailure=zero-aviso-falla@%n.service
 
 [Service]
 Type=oneshot

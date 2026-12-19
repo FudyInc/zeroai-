@@ -7,6 +7,10 @@
 Description=ZeroAI dashboard (vite dev server, :5173)
 After=network.target
 
+StartLimitIntervalSec=300
+StartLimitBurst=5
+OnFailure=zero-aviso-falla@%n.service
+
 [Service]
 Type=simple
 WorkingDirectory=/home/diego/zeroai/frontend
@@ -14,8 +18,13 @@ WorkingDirectory=/home/diego/zeroai/frontend
 # Si actualizas node con nvm, corre de nuevo deploy/install-dashboard.sh.
 Environment=PATH=__NODE_BIN__:/usr/local/bin:/usr/bin:/bin
 ExecStart=__NODE_BIN__/npm run dev -- --host 0.0.0.0
+# Reinicios: un dashboard que no arranca (p.ej. falta node_modules, status 127) hizo 3.443
+# reinicios seguidos sin que nadie se enterara. Ahora la espera crece de 3 s a 30 s y, tras 5
+# arranques en 5 min, systemd se rinde: la unidad queda `failed` y OnFailure= avisa al instante.
 Restart=always
 RestartSec=3
+RestartSteps=4
+RestartMaxDelaySec=30
 
 [Install]
 WantedBy=default.target
