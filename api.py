@@ -45,13 +45,14 @@ from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLA
                          ONBOARDING_LOCKED_CLIENTS, ONBOARDING_MAX_BYTES,
                          PUBLIC_FORM_MAX_PER_HOUR_PER_IP,
                          PUBLIC_FORM_MAX_PER_HOUR_TOTAL, PUBLIC_FORM_SOURCES,
-                         QUOTE_MODE_DEFAULT, QUOTE_REVIEW_REQUIRED_CLIENT_IDS, TIERS)
+                         QUOTE_REVIEW_REQUIRED_CLIENT_IDS, TIERS)
 from zero.channels import make_outbox
 from zero.icp import normalize_icp
 from zero.orchestrator import Zero
 from zero.quotes import client_pricing, compute_quote, format_quote, normalize_pricing
 from zero import onboarding
-from zero.client_data import client_data, regla_default, reglas_validas
+from zero.client_data import (client_data, default_quote_mode, effective_quote_mode,
+                              regla_default, reglas_validas)
 from zero import runs, tasks, telemetry, progress_log
 from zero.store import crm_status, estado_status, make_crm, make_memory
 from zero.vendors import clients_count_for
@@ -1946,7 +1947,7 @@ def whatsapp_client_readiness(client: str):
             "response_rules": bool(profile.get("tone") or profile.get("instructions")),
             "pricing_items": len(pricing["items"]),
             "quote_engine": "unit_price_plus_tax",
-            "quote_mode": profile.get("quote_mode") or QUOTE_MODE_DEFAULT,
+            "quote_mode": effective_quote_mode(client, profile),
             "response_mode": profile.get("response_mode") or "automatic",
             "number": number,
             "number_bound": bool(number)}
@@ -3010,14 +3011,16 @@ class AgentProfileBody(BaseModel):
     tone: str = ""
     instructions: str = ""
     whatsapp_number: str = ""
-    quote_mode: Literal["manual", "automatic"] = QUOTE_MODE_DEFAULT
+    quote_mode: Optional[Literal["precios", "manual", "automatic"]] = None
     response_mode: Literal["manual", "automatic"] = "manual"
 
 
 @app.get("/api/agent-profile")
 def get_agent_profile(client: str):
     memory = make_memory(STATE_PATH)
-    return {"client": client, "profile": memory.get_client_agent_profile(client)}
+    profile = memory.get_client_agent_profile(client)
+    return {"client": client, "profile": profile,
+            "quote_mode_efectivo": effective_quote_mode(client, profile)}
 
 
 @app.post("/api/agent-profile")
@@ -3033,10 +3036,15 @@ def set_agent_profile(client: str, body: AgentProfileBody):
             if other != client and "".join(c for c in str(memory.get_client_agent_profile(other).get("whatsapp_number") or "")
                                           if c.isdigit()) == number:
                 raise HTTPException(status_code=409, detail=f"el número ya está asociado a {other}")
+    previo = memory.get_client_agent_profile(client)
+    # Un cliente sin `quote_mode` guardado que manda el modo por defecto lo deja sin guardar:
+    # así un cambio futuro del default sigue aplicándole (el dashboard solo muestra el efectivo).
+    modo = body.quote_mode or default_quote_mode(client)
+    sin_modo = not previo.get("quote_mode") and modo == default_quote_mode(client)
     profile = {"tone": body.tone.strip()[:300],
                "instructions": body.instructions.strip()[:1200],
                "whatsapp_number": number,
-               "quote_mode": body.quote_mode,
+               **({} if sin_modo else {"quote_mode": modo}),
                "response_mode": body.response_mode,
                "offer_flow": client == "zeroai"}
     paused = _switch_response_mode(memory, client, body.response_mode)

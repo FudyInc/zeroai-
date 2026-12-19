@@ -23,6 +23,22 @@ log = logging.getLogger("zero.client_data")
 _STOCK_MARK = " Stock: "
 
 
+def default_quote_mode(client_id: str) -> str:
+    """Modo de cotización de un cliente sin `quote_mode` guardado. PoolEdge nunca da precio
+    suelto («precios» pasa a «manual»); `QUOTE_MODE_POR_CLIENTE` fija excepciones."""
+    return effective_quote_mode(client_id, {})
+
+
+def effective_quote_mode(client_id: str, profile: Dict[str, Any]) -> str:
+    """El modo que el agente aplica de verdad: el del perfil, o el default del cliente.
+    Las empresas de revisión obligatoria degradan «precios» a «manual»."""
+    mode = (profile or {}).get("quote_mode") or config.QUOTE_MODE_POR_CLIENTE.get(
+        client_id or "", config.QUOTE_MODE_DEFAULT)
+    if mode == "precios" and (client_id or "") in QUOTE_REVIEW_REQUIRED_CLIENT_IDS:
+        return "manual"
+    return mode
+
+
 def _default(nombre: str, client_id: str = "") -> Any:
     try:
         constante = config.REGLAS_CLIENTE_DEFAULT[nombre]
@@ -102,6 +118,11 @@ class MemoryClientData:
             text = tail.strip()
             out[name] = text[:-1] if text.endswith(".") else text
         return out
+
+    def regla_declarada(self, nombre: str) -> bool:
+        """True si el negocio escribió esa regla (válida); el default de config no cuenta."""
+        reglas = self.memory.clients.get(self.client_id, {}).get("reglas")
+        return isinstance(reglas, dict) and nombre in reglas and reglas_validas(nombre, reglas[nombre])
 
     def regla(self, nombre: str) -> Any:
         """Regla de negocio: la sobrescritura del cliente si es válida, si no el default de config.
