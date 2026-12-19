@@ -31,7 +31,14 @@ def _ruta(ruta: Optional[Any] = None) -> Path:
 
 
 def _contadores(usage: Any) -> Dict[str, int]:
-    return {k: int(getattr(usage, k, 0) or 0) for k in _CONTADORES}
+    c = {k: int(getattr(usage, k, 0) or 0) for k in _CONTADORES}
+    # La caché de 1 hora se cobra distinto: la API la desglosa en usage.cache_creation.
+    detalle = getattr(usage, "cache_creation", None)
+    una_hora = getattr(detalle, "ephemeral_1h_input_tokens", None) if detalle is not None else None
+    if una_hora is None and isinstance(detalle, dict):
+        una_hora = detalle.get("ephemeral_1h_input_tokens")
+    c["cache_creation_1h_input_tokens"] = min(int(una_hora or 0), c["cache_creation_input_tokens"])
+    return c
 
 
 def costo_usd(model: str, usage: Any) -> Optional[float]:
@@ -40,8 +47,10 @@ def costo_usd(model: str, usage: Any) -> Optional[float]:
     if not precios:
         return None
     c = _contadores(usage)
+    una_hora = c["cache_creation_1h_input_tokens"]
     total = (c["input_tokens"] * precios["input"]
-             + c["cache_creation_input_tokens"] * precios["cache_write"]
+             + (c["cache_creation_input_tokens"] - una_hora) * precios["cache_write"]
+             + una_hora * precios.get("cache_write_1h", 2 * precios["input"])
              + c["cache_read_input_tokens"] * precios["cache_read"]
              + c["output_tokens"] * precios["output"]) / 1_000_000
     return round(total, 8)
@@ -87,6 +96,15 @@ def hay_registro(ruta: Optional[Any] = None) -> bool:
 def gasto_desde(cliente: str, desde: datetime, *, ruta: Optional[Any] = None) -> float:
     """USD gastados por `cliente` desde `desde` (las llamadas sin precio suman 0)."""
     return sum(f.get("costo_usd") or 0.0 for f in _filas(cliente, ruta) if f["_ts"] >= desde)
+
+
+def gasto_hoy(cliente: str, *, ruta: Optional[Any] = None,
+              ahora: Optional[datetime] = None) -> float:
+    """USD gastados hoy, según el día de Chile (el tope diario se corta a medianoche local)."""
+    from zoneinfo import ZoneInfo
+    local = (ahora or datetime.now(timezone.utc)).astimezone(ZoneInfo("America/Santiago"))
+    inicio = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return gasto_desde(cliente, inicio, ruta=ruta)
 
 
 def resumen(cliente: Optional[str] = None, dias: int = 30, *, ruta: Optional[Any] = None,
