@@ -40,7 +40,8 @@ class AnthropicBackend:
     def __init__(self, api_key: Optional[str] = None, *, model: Optional[str] = None,
                  base_url: Optional[str] = None, timeout: Optional[float] = None,
                  max_retries: Optional[int] = None, max_tokens_cap: Optional[int] = None,
-                 thinking: Optional[Dict[str, Any]] = None, cache_system: bool = False,
+                 thinking: Optional[Dict[str, Any]] = None, effort: Optional[str] = None,
+                 cache_system: bool = False,
                  require_text: bool = False, consumo_ruta: Optional[Any] = None,
                  consumo_cliente: str = CONSUMO_CLIENTE_DEFAULT):
         import anthropic  # lazy: only needed on the live path
@@ -58,6 +59,7 @@ class AnthropicBackend:
         self.model = model
         self.max_tokens_cap = max_tokens_cap
         self.thinking = thinking
+        self.effort = effort
         self.cache_system = cache_system
         self.require_text = require_text
         self.last_usage: Dict[str, int] = {}
@@ -71,6 +73,8 @@ class AnthropicBackend:
         extra: Dict[str, Any] = {}
         if self.thinking:
             extra["thinking"] = self.thinking
+        if self.effort:
+            extra["output_config"] = {"effort": self.effort}
         system_param: Any = system
         if self.cache_system and system:
             system_param = [{"type": "text", "text": system,

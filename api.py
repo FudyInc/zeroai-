@@ -1695,7 +1695,7 @@ def _whatsapp_anthropic_backend():
             api_key=key, model=cfg["model"], base_url=cfg.get("base_url"),
             timeout=float(cfg.get("timeout_s") or 30.0),
             max_retries=int(cfg.get("max_retries") if cfg.get("max_retries") is not None else 1),
-            max_tokens_cap=cfg.get("max_tokens"), thinking=cfg.get("thinking"),
+            max_tokens_cap=cfg.get("max_tokens"), thinking=cfg.get("thinking"), effort=cfg.get("effort"),
             cache_system=bool(cfg.get("cache_system")), require_text=True)
     except Exception:   # noqa: BLE001 — sin SDK o mal configurado: sigue la nube
         return None

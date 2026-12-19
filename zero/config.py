@@ -957,9 +957,10 @@ WHATSAPP_ENGINE = {
         "timeout_s": 60.0,
         "max_retries": 1,
         "max_tokens": 2048,
-        # Sonnet 5.5 no acepta {"type": "disabled"} (400): este es su «sin pensar».
-        # Un reply de WhatsApp no necesita razonamiento extendido y sale más barato.
-        "thinking": {"type": "between_tools"},
+        # Opus 5.5 solo acepta omitir `thinking` o {"type": "adaptive"} (siempre activo):
+        # no se manda `thinking`. La profundidad se controla con `effort` (output_config),
+        # como el agente de PoolEdge. Un reply de WhatsApp no necesita razonar mucho.
+        "effort": "low",
         # El prompt de sistema se cachea: desde la segunda llamada en 5 minutos la
         # parte fija se cobra a 0,10 USD por millón en vez de 2.
         "cache_system": True,
