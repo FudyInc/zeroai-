@@ -31,12 +31,13 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
 from xml.etree import ElementTree
 
-from .config import (ONBOARDING_CHECKLIST_REQUIRED, ONBOARDING_COLUMNS, ONBOARDING_MAX_COLUMNS,
+from .config import (ONBOARDING_CHECKLIST_REQUIRED, ONBOARDING_COLUMN_ALIASES, ONBOARDING_COLUMNS, ONBOARDING_MAX_COLUMNS,
                      ONBOARDING_MAX_ROWS, ONBOARDING_MAX_PREVIEWS,
                      ONBOARDING_MAX_PREVIEWS_PER_CLIENT,
                      ONBOARDING_PREVIEW_TTL_S, ONBOARDING_REQUIRED_COLUMNS,
                      ONBOARDING_XLSX_MAX_EXPANDED_BYTES)
 from .client_data import client_data
+from .prueba_calidad import item_checklist as item_prueba_calidad
 from .whatsapp_web import bridge_request, has_client_bridge
 from .quotes import normalize_pricing
 
@@ -73,6 +74,51 @@ def _fold(text: str) -> str:
 
 def _header_key(value: Any) -> str:
     return re.sub(r"\s+", "_", _fold(str(value or "")).strip().lower())
+
+
+def _header_norm(value: Any) -> str:
+    """Encabezado comparable: sin tildes, minúsculas, símbolos y espacios dobles
+    fuera («Valor c/IVA» → «valor c iva»)."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", _fold(str(value or "")).lower()).split())
+
+
+def map_headers(kind: str, cells: List[Any]) -> Tuple[Dict[str, int], List[Dict[str, Any]],
+                                                       List[str], List[Dict[str, str]], List[str]]:
+    """Asigna cada columna canónica a un encabezado de la planilla. Devuelve
+    (índice por columna, mapeo aplicado, encabezados ignorados, errores de columna,
+    avisos). El nombre canónico gana; sin él, un único sinónimo. Dos candidatos del
+    mismo nivel en una columna obligatoria son error: no se adivina cuál es el
+    precio. En una opcional se toma el primero y se avisa."""
+    norm = [_header_norm(c) for c in cells]
+    aliases = ONBOARDING_COLUMN_ALIASES.get(kind, {})
+    index: Dict[str, int] = {}
+    errors: List[Dict[str, str]] = []
+    avisos: List[str] = []
+    descartados = set()
+    for col in ONBOARDING_COLUMNS[kind]:
+        exact = [i for i, h in enumerate(norm) if h == _header_norm(col)]
+        synonyms = {_header_norm(a) for a in aliases.get(col, ())}
+        found = exact or [i for i, h in enumerate(norm) if h in synonyms]
+        if len(found) > 1 and col in ONBOARDING_REQUIRED_COLUMNS[kind]:
+            names = ", ".join(f"«{_cell(cells[i])}»" for i in found)
+            if exact:
+                motivo = f"la columna «{col}» aparece dos veces; borra una"
+            else:
+                motivo = (f"hay más de un encabezado para «{col}» ({names}); "
+                          f"deja solo uno o renombra los otros")
+            errors.append({"columna": col, "motivo": motivo})
+        elif found:
+            if len(found) > 1:
+                descartados.update(found[1:])
+                avisos.append(f"«{col}»: había más de un encabezado ("
+                              + ", ".join(f"«{_cell(cells[i])}»" for i in found)
+                              + f"); se usó «{_cell(cells[found[0]])}»")
+            index[col] = found[0]
+    mapeo = [{"encabezado": _cell(cells[i]), "columna": col, "renombrado": norm[i] != _header_norm(col)}
+             for col, i in index.items()]
+    usados = set(index.values())
+    ignoradas = [_cell(c) for i, c in enumerate(cells) if i not in usados and _cell(c)]
+    return index, mapeo, ignoradas, errors, avisos
 
 
 def _decode(content: bytes) -> str:
@@ -246,10 +292,10 @@ def parse_clp(value: Any) -> int:
     `12,990` y números de Excel. Lo ilegible levanta ValueError: nunca se
     convierte en 0, porque un 0 cotizado es peor que un precio faltante."""
     if isinstance(value, bool):
-        raise ValueError("precio ilegible")
+        raise ValueError("precio ilegible: escribe solo el número, por ejemplo 12990 o $12.990")
     if isinstance(value, (float, Decimal)):
         if not math.isfinite(value):
-            raise ValueError("precio ilegible")
+            raise ValueError("precio ilegible: escribe solo el número, por ejemplo 12990 o $12.990")
     if isinstance(value, (int, float, Decimal)):
         if value != int(value):
             raise ValueError("el precio en pesos no lleva decimales")
@@ -257,16 +303,16 @@ def parse_clp(value: Any) -> int:
     else:
         text = re.sub(r"(?i)\s|\$|clp|pesos?", "", str(value or ""))
         if not text:
-            raise ValueError("falta el precio")
+            raise ValueError("falta el precio: completa la celda con el valor en pesos")
         if not re.fullmatch(r"[0-9](?:[0-9.,]*[0-9])?", text):
-            raise ValueError("precio ilegible")
+            raise ValueError("precio ilegible: escribe solo el número, por ejemplo 12990 o $12.990")
         dot, comma = text.rfind("."), text.rfind(",")
         if dot >= 0 and comma >= 0:            # el último separador es el decimal
             decimal = "," if comma > dot else "."
             entero, _, frac = text.rpartition(decimal)
             miles = "." if decimal == "," else ","
             if not re.fullmatch(r"\d{1,3}(?:" + re.escape(miles) + r"\d{3})*", entero):
-                raise ValueError("precio ilegible")
+                raise ValueError("precio ilegible: escribe solo el número, por ejemplo 12990 o $12.990")
             entero = entero.replace(miles, "")
         elif dot >= 0 or comma >= 0:
             sep = "." if dot >= 0 else ","
@@ -275,11 +321,11 @@ def parse_clp(value: Any) -> int:
             elif text.count(sep) == 1:
                 entero, frac = text.split(sep)
             else:
-                raise ValueError("precio ilegible")
+                raise ValueError("precio ilegible: escribe solo el número, por ejemplo 12990 o $12.990")
         else:
             entero, frac = text, ""
         if not entero.isdigit() or (frac and not frac.isdigit()):
-            raise ValueError("precio ilegible")
+            raise ValueError("precio ilegible: escribe solo el número, por ejemplo 12990 o $12.990")
         if frac.strip("0"):
             raise ValueError("el precio en pesos no lleva decimales")
         number = int(entero)
@@ -313,20 +359,30 @@ def _catalog_id(row: Dict[str, Any]) -> str:
 
 def validate(kind: str, table: Table) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Filas válidas y errores con el número de fila que ve quien abre la planilla."""
+    rows, errors, _ = validate_mapped(kind, table)
+    return rows, errors
+
+
+def validate_mapped(kind: str, table: Table) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]],
+                                                       Dict[str, Any]]:
+    """Como `validate`, y además el mapeo de encabezados aplicado (para mostrarlo)."""
     _check_kind(kind)
     rows = ((n, r) for n, r in table if any(_cell(c) for c in r))
     header = next(rows, None)
     if header is None:
         raise OnboardingError(422, "el archivo está vacío")
     header_number, cells = header
-    headers = [_header_key(h) for h in cells]
-    errors: List[Dict[str, Any]] = []
+    index, mapeo, ignoradas, map_errors, avisos = map_headers(kind, cells)
+    info = {"aplicado": mapeo, "ignoradas": ignoradas, "avisos": avisos}
+    errors: List[Dict[str, Any]] = [{"fila": header_number, **e} for e in map_errors]
     for col in ONBOARDING_REQUIRED_COLUMNS[kind]:
-        if col not in headers:
-            errors.append({"fila": header_number, "columna": col, "motivo": "falta la columna obligatoria"})
+        if col not in index and not any(e["columna"] == col for e in map_errors):
+            sinonimos = ", ".join(ONBOARDING_COLUMN_ALIASES.get(kind, {}).get(col, ())[:3])
+            errors.append({"fila": header_number, "columna": col,
+                           "motivo": f"falta la columna obligatoria «{col}»; agrégala en la primera fila"
+                                     + (f" (también sirve un encabezado como: {sinonimos})" if sinonimos else "")})
     if errors:
-        return [], errors
-    index = {col: headers.index(col) for col in ONBOARDING_COLUMNS[kind] if col in headers}
+        return [], errors, info
     data = list(rows)
     if len(data) > ONBOARDING_MAX_ROWS:
         raise OnboardingError(413, f"el archivo trae {len(data)} filas; el máximo es "
@@ -346,8 +402,8 @@ def validate(kind: str, table: Table) -> Tuple[List[Dict[str, Any]], List[Dict[s
                                    "motivo": "el texto contiene la secuencia reservada <!--"})
         # Más celdas que encabezados: casi siempre una coma sin comillas dentro de
         # un texto. Tomar las primeras columnas truncaría la respuesta en silencio.
-        if any(_cell(c) for c in raw[len(headers):]):
-            row_errors.append({"fila": fila, "columna": headers[-1] or "?",
+        if any(_cell(c) for c in raw[len(cells):]):
+            row_errors.append({"fila": fila, "columna": _cell(cells[-1]) or "?",
                                "motivo": "la fila trae más columnas que el encabezado; "
                                          "pon entre comillas el texto que lleva comas"})
         for col in ONBOARDING_REQUIRED_COLUMNS[kind]:
@@ -370,7 +426,7 @@ def validate(kind: str, table: Table) -> Tuple[List[Dict[str, Any]], List[Dict[s
             errors.extend(row_errors)
         else:
             valid.append(row)
-    return valid, errors
+    return valid, errors, info
 
 
 # --- la sección de la ficha -----------------------------------------------------
@@ -507,8 +563,8 @@ def preview(kind: str, filename: str, content: bytes, knowledge: str,
     except (ElementTree.ParseError, csv.Error, zipfile.BadZipFile, RuntimeError,
             NotImplementedError, zlib.error, EOFError) as e:
         raise OnboardingError(422, f"no se pudo leer el archivo ({type(e).__name__})")
-    rows, errors = validate(kind, table)
-    return {"rows": rows, "errors": errors,
+    rows, errors, mapeo = validate_mapped(kind, table)
+    return {"rows": rows, "errors": errors, "mapeo": mapeo,
             "summary": summarize(kind, rows, errors, knowledge, pricing)}
 
 
@@ -626,6 +682,7 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
         {"clave": "huecos_abiertos", "ok": huecos == 0,
          "detalle": f"{huecos} preguntas que el agente no supo responder",
          "accion": "" if huecos == 0 else "responde los huecos de conocimiento pendientes"},
+        item_prueba_calidad(client),
     ]
     for item in items:
         item["obligatorio"] = item["clave"] in ONBOARDING_CHECKLIST_REQUIRED

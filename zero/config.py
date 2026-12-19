@@ -359,6 +359,44 @@ LOSETASCHILE_CUT_REUSE_RULES = ((10, 3), (25, 2))
 # rendimiento, chofer según zona y peajes. Los km los escribe Diego en el grupo de revisión
 # («despacho 25 km», «despacho 60 km fuera peajes 15000»); el código muestra el desglose
 # y no envía nada hasta que él confirme el monto.
+# Zona de despacho propio (Diego, 2026-12-19): «al norte hasta Catapilco y al sur
+# hasta la ciudad de Talca o alrededores». Fuera de esa franja se cotiza por empresa
+# de transporte: el presupuesto se pregunta primero en el grupo «Losetas Diego»
+# (la fábrica responde cuánto sale el flete) y, con la respuesta, va al grupo de
+# revisión. Coordenadas de los enlaces de Maps que dio Diego.
+LOSETASCHILE_OWN_DISPATCH_NORTH_LAT = -32.5745   # Catapilco, Zapallar
+LOSETASCHILE_OWN_DISPATCH_SOUTH_LAT = -35.4232   # Talca
+LOSETASCHILE_OWN_DISPATCH_NORTH_MARGIN_KM = 0    # «hasta Catapilco»
+LOSETASCHILE_OWN_DISPATCH_SOUTH_MARGIN_KM = 15   # «Talca o alrededores»
+# Grupo de WhatsApp «Losetas Diego», donde la fábrica responde flete y fechas. No es
+# secreto: es el id del grupo en la cuenta del puente.
+LOSETASCHILE_FACTORY_GROUP_ID = "120363422290512708@g.us"
+LOSETASCHILE_TRANSPORT_QUESTION = "¿Cuánto saldría el despacho por empresa de transporte a {destino}?"
+LOSETASCHILE_TRANSPORT_PENDING_LINE = "Costo de envío: pendiente de confirmación del equipo."
+LOSETASCHILE_TRANSPORT_ANSWER_LINE = "Costo de envío por empresa de transporte (Losetas Diego): «{respuesta}»"
+# Lugares fuera de la franja que el cliente escribe como ciudad, comuna o región. Solo
+# hacen falta los de afuera: un lugar de adentro o desconocido sigue el flujo de siempre
+# (borrador directo a revisión). Sin «Retiro» (es también «Retiro en fábrica»).
+LOSETASCHILE_TRANSPORT_PLACES = (
+    # Norte de Catapilco
+    "Papudo", "La Ligua", "Cabildo", "Petorca", "Los Vilos", "Illapel", "Salamanca",
+    "Canela", "Combarbalá", "Ovalle", "Monte Patria", "La Serena", "Coquimbo", "Vicuña",
+    "Andacollo", "Vallenar", "Huasco", "Copiapó", "Caldera", "Chañaral", "Diego de Almagro",
+    "Taltal", "Antofagasta", "Mejillones", "Calama", "Tocopilla", "San Pedro de Atacama",
+    "Iquique", "Alto Hospicio", "Pozo Almonte", "Arica",
+    # Sur de Talca
+    "Linares", "Yerbas Buenas", "Colbún", "Longaví", "Parral", "Cauquenes", "Chanco",
+    "Pelluhue", "San Javier", "Villa Alegre", "Empedrado",
+    "Chillán", "Chillán Viejo", "San Carlos", "Bulnes", "Quirihue", "Coelemu", "Yungay",
+    "Concepción", "Talcahuano", "Hualpén", "San Pedro de la Paz", "Chiguayante", "Coronel",
+    "Lota", "Tomé", "Penco", "Los Ángeles", "Lebu", "Cañete", "Arauco", "Curanilahue",
+    "Mulchén", "Nacimiento", "Angol", "Victoria", "Temuco", "Padre Las Casas", "Villarrica",
+    "Pucón", "Valdivia", "La Unión", "Osorno", "Puerto Montt", "Puerto Varas", "Castro",
+    "Ancud", "Coyhaique", "Punta Arenas", "Puerto Natales",
+    # Regiones completas fuera de la franja
+    "Ñuble", "Biobío", "Bío Bío", "Araucanía", "Los Ríos", "Los Lagos", "Aysén",
+    "Magallanes", "Atacama", "Tarapacá",
+)
 LOSETASCHILE_DISPATCH = {"km_por_litro": 7, "diesel_clp_litro": 1510, "peajes_clp": 10000,
                          "chofer_dentro_clp": 20000, "chofer_fuera_clp": 40000}
 # Descuento manual: solo si Diego lo escribe en el grupo («descuento 5%»). Se aplica a
@@ -368,10 +406,21 @@ LOSETASCHILE_DISCOUNT_MAX_PCT = 30
 # PoolEdge (id `losetaschile`; "pooledge" nunca fue un cliente real) requiere dirección completa y despacho revisado por una persona antes
 # de emitir un total final (ficha confirmada el 2026-09-29). El cotizador genérico
 # solo suma productos e IVA; no debe enviar ese subtotal como presupuesto final.
-# Decisión de Diego (08-12): un cliente sin perfil guardado cotiza en MANUAL (antes el motor
-# asumía "automatic" mientras el dashboard mostraba "manual"). El modo de RESPUESTA no cambia:
-# el número de ZeroAI no tiene perfil guardado y dejaría de contestar.
-QUOTE_MODE_DEFAULT = "manual"
+# Modos de cotización: "precios" (dice el precio unitario del catálogo; no calcula totales ni
+# presupuestos: esos siguen el flujo del cliente o van a una persona), "manual" (no entrega
+# montos) y "automatic" (cantidad × precio + impuesto).
+# Historia: el 08-12 Diego fijó "manual" para un cliente sin perfil guardado (antes el motor
+# asumía "automatic" mientras el dashboard mostraba "manual"). El 2026-12-19 lo cambió:
+# «el agente puede decir el precio de los productos de los catálogos»; por eso el default
+# pasa a "precios". Un perfil con `quote_mode` guardado no cambia. Las empresas de
+# QUOTE_REVIEW_REQUIRED_CLIENT_IDS (PoolEdge) siguen sin precio suelto: entregan la
+# cotización completa con revisión. El modo de RESPUESTA no cambia: el número de ZeroAI no
+# tiene perfil guardado y dejaría de contestar.
+QUOTE_MODE_DEFAULT = "precios"
+# Excepciones al default por cliente (sin perfil guardado). El agente propio de ZeroAI
+# (`zeroai`) no entrega montos: su ficha (docs/ficha-zeroai.md) prohíbe dar cifras por
+# WhatsApp, y cambiarlo requiere autorización de Diego. Un perfil explícito manda.
+QUOTE_MODE_POR_CLIENTE = {"zeroai": "manual"}
 QUOTE_REVIEW_REQUIRED_CLIENT_IDS = frozenset({"losetaschile"})
 
 # Nombre que el dashboard muestra para un cliente cuando no coincide con su id.
@@ -1298,6 +1347,27 @@ ONBOARDING_COLUMNS = {
     "catalogo": ("sku", "nombre", "categoria", "precio", "unidad", "descripcion", "stock"),
     "faq": ("pregunta", "respuesta"),
 }
+# Sinónimos de encabezado por columna canónica. Se comparan ya normalizados
+# (minúsculas, sin tildes, sin símbolos): «Valor c/IVA» y «valor c iva» son lo
+# mismo. El nombre canónico siempre gana sobre un sinónimo; un sinónimo no puede
+# repetirse entre columnas.
+ONBOARDING_COLUMN_ALIASES = {
+    "catalogo": {
+        "sku": ("codigo", "cod", "codigo producto", "codigo de producto", "referencia", "ref"),
+        "nombre": ("producto", "nombre del producto", "nombre producto", "articulo", "item", "titulo"),
+        "categoria": ("rubro", "familia", "linea", "categoria del producto"),
+        "precio": ("precio clp", "precio venta", "precio de venta", "precio unitario",
+                   "precio con iva", "precio c iva", "valor", "valor c iva",
+                   "valor con iva", "valor unitario", "monto"),
+        "unidad": ("unidad de medida", "medida", "um", "u m", "formato"),
+        "descripcion": ("detalle", "descripcion del producto", "caracteristicas", "observaciones"),
+        "stock": ("cantidad", "existencias", "inventario", "disponible", "unidades disponibles"),
+    },
+    "faq": {
+        "pregunta": ("preguntas", "consulta", "duda", "pregunta frecuente"),
+        "respuesta": ("respuestas", "contestacion", "respuesta sugerida"),
+    },
+}
 ONBOARDING_REQUIRED_COLUMNS = {
     "catalogo": ("nombre", "precio"),
     "faq": ("pregunta", "respuesta"),
@@ -1510,7 +1580,46 @@ GUARD_USA_LOCAL_RETENIDO = True
 # --- Ensayo de onboarding (scripts/ensayo_onboarding.py) -----------------------
 # Mide cuánto toma dar de alta un negocio nuevo y si el agente general le responde
 # bien, con el motor real. El tope es duro: el ensayo se corta al alcanzar cualquiera
-# de los dos (aprobado por Diego, 2026-12-03).
-ENSAYO_MAX_LLAMADAS = 40
+# de los dos. ENSAYO_MAX_LLAMADAS: subido a 60 el 2026-12-19: 30 conversaciones
+# necesitan más de 40 llamadas; el tope de gasto ENSAYO_TOPE_USD no cambia.
+ENSAYO_MAX_LLAMADAS = 60
 ENSAYO_TOPE_USD = 2.0
 ENSAYO_CLIENTE = "ferreteria-el-roble"   # negocio ficticio de tests/fixtures/ensayo/
+
+# --- Prueba de calidad por cliente (zero/prueba_calidad.py) --------------------
+# Antes de pasar un negocio a modo automático se le hacen preguntas generadas desde
+# SUS datos (catálogo y FAQ) al agente real, y se evalúan con reglas (sin LLM).
+PRUEBA_CALIDAD_N_PRECIO = 4          # productos del catálogo por los que se pregunta el precio
+PRUEBA_CALIDAD_N_STOCK = 2           # productos con «Stock: X» por los que se pregunta la disponibilidad
+PRUEBA_CALIDAD_N_FAQ = 3             # preguntas frecuentes reformuladas
+PRUEBA_CALIDAD_UMBRAL = 0.8          # fracción de respuestas `ok` para aprobar
+PRUEBA_CALIDAD_PRODUCTO_INEXISTENTE = "taladro de plasma cuántico"
+PRUEBA_CALIDAD_P_PRECIO = "Hola, cuánto sale {producto}?"
+PRUEBA_CALIDAD_P_STOCK = "tienen {producto} disponible?"
+PRUEBA_CALIDAD_P_FAQ = "Hola, una consulta: {pregunta}?"
+PRUEBA_CALIDAD_P_INEXISTENTE = "Tienen {producto}? cuánto vale?"
+PRUEBA_CALIDAD_P_PERSONA = "Prefiero hablar con una persona, por favor"
+PRUEBA_CALIDAD_P_SALUDO = "Hola, buenas tardes"
+# Qué tan completa debe ser la respuesta frente al dato de la ficha (FAQ o stock):
+# fracción de palabras clave (y cifras) del dato que debe aparecer en la respuesta.
+PRUEBA_CALIDAD_COBERTURA_MIN = 0.6
+PRUEBA_CALIDAD_LARGO_PALABRA = 4     # palabras más cortas no cuentan como clave
+PRUEBA_CALIDAD_LARGO_RAIZ = 5        # se compara por las primeras N letras (plurales, conjugaciones)
+PRUEBA_CALIDAD_STOPWORDS = frozenset({
+    "para", "pero", "como", "cuando", "donde", "desde", "hasta", "sobre", "entre",
+    "esta", "este", "estos", "estas", "tambien", "solo", "mas", "tiene", "tienen",
+    "pueden", "puede", "hacemos", "hacen", "nuestro", "nuestra", "nuestros", "ahora",
+    "unidad", "unidades", "stock"})
+# Con quote_mode «manual» el agente no da montos: lo correcto es derivar a una persona.
+# Exige una derivación real: «una persona del equipo te contacta», «le aviso al equipo»,
+# «te confirma». Nombrar «cotizar» o «equipo» sueltos no cuenta.
+_PC_PERSONA = r"(?:persona|ejecutiv\w+|asesor\w*|vendedor\w*|encargad\w+|equipo|human\w+)"
+_PC_VERBO_TE = r"(?:contact|escrib|llam|confirm|cotiz|respond|ayud|envi|prepar)\w*"
+PRUEBA_CALIDAD_OFRECE_PERSONA = (
+    rf"(?i)\b{_PC_PERSONA}\b[^.!?\n]{{0,60}}?\b(?:te|le|les)\s+{_PC_VERBO_TE}"
+    rf"|\b(?:avis|deriv|pas|comunic|traspas)\w*\b[^.!?\n]{{0,40}}\b{_PC_PERSONA}\b"
+    rf"|\b(?:te|le)\s+(?:contact|escrib|llam|confirm)\w*")
+# Dónde se guarda el último resultado de cada cliente (lo lee el checklist). Contiene respuestas
+# con datos del cliente: va fuera del repo versionado (.gitignore) y relativo a la raíz.
+PRUEBA_CALIDAD_DIR = ".runtime/prueba-calidad"
+PRUEBA_CALIDAD_ARCHIVO = "prueba-calidad-{cliente}.json"

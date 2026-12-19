@@ -168,13 +168,24 @@ def _extra_bridge_loop(client_id: str, port: int) -> None:
         _bridge_stop.wait(5)
 
 
+def _main_bridge_env() -> Dict[str, str]:
+    """El puente principal también reenvía «Losetas Diego»: ahí responde la fábrica el
+    flete de los pedidos por empresa de transporte (zero/losetas_transport.py)."""
+    env = dict(os.environ)
+    ids = [i.strip() for i in env.get("WHATSAPP_WEB_REVIEW_GROUP_IDS", "").split(",") if i.strip()]
+    if config.LOSETASCHILE_FACTORY_GROUP_ID not in ids:
+        ids.append(config.LOSETASCHILE_FACTORY_GROUP_ID)
+    env["WHATSAPP_WEB_REVIEW_GROUP_IDS"] = ",".join(ids)
+    return env
+
+
 def _bridge_loop() -> None:
     global _bridge_process
     root = Path(__file__).resolve().parents[1] / "whatsapp-web-bridge"
     while not _bridge_stop.is_set():
         try:
             _bridge_process = subprocess.Popen(["node", str(root / "index.js")], cwd=root,
-                                               start_new_session=True)
+                                               env=_main_bridge_env(), start_new_session=True)
             while not _bridge_stop.is_set():
                 try:
                     _bridge_process.wait(timeout=1)
@@ -232,6 +243,9 @@ def parse_review_group_message(payload: Dict[str, Any], clients) -> Optional[Dic
             or payload.get("sent_by_bridge") or text.lstrip().startswith(_AGENT_POSTS)):
         return None
     client = review_group_client(chat_id, clients)
+    factory = False
+    if not client and chat_id == config.LOSETASCHILE_FACTORY_GROUP_ID and "losetaschile" in clients:
+        client, factory = "losetaschile", True
     if not client:
         return None
     if not destination.isdigit() or not 8 <= len(destination) <= 15:
@@ -242,6 +256,8 @@ def parse_review_group_message(payload: Dict[str, Any], clients) -> Optional[Dic
             "text": text, "to_phone_id": destination,
             "quoted_id": str(payload.get("quoted_id") or "")[:200],
             "quoted_text": str(payload.get("quoted_text") or "")[:4096]}
+    if factory:
+        parsed["factory"] = True
     origin = payload.get('timestamp')
     if isinstance(origin, (int, float)) and not isinstance(origin, bool) and math.isfinite(origin) and origin > 0:
         parsed['timestamp'] = origin

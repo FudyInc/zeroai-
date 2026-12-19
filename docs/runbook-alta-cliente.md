@@ -12,11 +12,14 @@ directo al cliente final, sin revisión del dueño, sin despacho, sin abono y si
 ver `docs/diseno-presupuestos-genericos.md` sección 0). El flujo de revisión por el dueño existe
 solo para PoolEdge (`QUOTE_REVIEW_REQUIRED_CLIENT_IDS`, `zero/config.py:237`).
 
-**Por eso todo cliente nuevo debe quedar con la cotización en MANUAL** hasta que estén los
-presupuestos genéricos (en construcción). En manual el agente pide los datos y no envía montos.
+**Actualización 2026-12-19:** el default de un cliente sin `quote_mode` guardado es `precios`: el agente
+dice el precio unitario del catálogo y no calcula totales (`QUOTE_MODE_DEFAULT`, `zero/config.py`).
+Excepciones: PoolEdge y `zeroai` se quedan en `manual` (`QUOTE_REVIEW_REQUIRED_CLIENT_IDS`,
+`QUOTE_MODE_POR_CLIENTE`). Un perfil con modo guardado manda. En manual el agente pide los datos y no
+envía montos; úsalo si el negocio no quiere que el agente diga ningún precio.
 
-Segunda trampa, del mismo tipo: **un cliente sin perfil guardado está en automático**, tanto para
-respuestas como para presupuestos (`zero/orchestrator.py:1918`, `:2224`; `api.py:1948-1949`), y el
+Segunda trampa, del mismo tipo (el texto de este párrafo es previo al 08-12: hoy el modo de cotización
+sin perfil es `precios`, no automático; el de respuesta sigue en automático): **un cliente sin perfil guardado está en automático** para respuestas (`zero/orchestrator.py:1918`, `:2224`; `api.py:1948-1949`), y el
 interruptor maestro y la tarjeta de preparación también lo muestran como automático (leen
 `/api/whatsapp/readiness`, `api.py:1948-1949`). El formulario "Forma de atender" aparece precargado en
 manual para clientes distintos de `zeroai` (`frontend/src/pages/Whatsapp.jsx:392-393`), pero eso es solo lo
@@ -249,9 +252,9 @@ los mensajes"** y **"Presupuestos por WhatsApp"**.
 
 **Alta de un cliente nuevo:**
 - **Quién responde = "Yo respondo desde la bandeja de WhatsApp" (manual).**
-- **Presupuestos por WhatsApp = "Revisión humana: el agente pide los datos y no envía montos" (manual).**
-- Guardar con **Guardar reglas**. Sin este guardado el cliente queda en automático (paso 0).
-- Mientras `quote_mode` sea manual el agente no calcula ni envía montos (`orchestrator.py:1957`).
+- **Presupuestos por WhatsApp = "Dice precios del catálogo; los presupuestos los revisa una persona" (`precios`, default desde 2026-12-19).** El agente da el precio unitario tal como figura en el catálogo; no calcula totales. "Revisión humana" (manual) queda como opción para no dar ningún monto.
+- Guardar con **Guardar reglas**. Sin este guardado el cliente queda en automático para responder (paso 0) y en `precios` para cotizar. Guardar el modo por defecto sin haberlo elegido antes no lo congela: el backend no lo persiste.
+- Mientras `quote_mode` sea manual el agente no calcula ni envía montos; en `precios` dice solo el precio unitario del catálogo.
 - **`quote_mode` se queda en manual aunque pases el agente a automático**, hasta que existan los
   presupuestos genéricos. Hoy la "revisión humana" para clientes genéricos es esa: el agente deriva y una
   persona cotiza.
@@ -296,7 +299,7 @@ nombres de contactos (`zero/linear.py`, `api.py:2080`).
    en el CRM** (`POST /api/whatsapp/simulate`, `api.py:2421`).
 2. Casos mínimos: saludo; precio de 3 productos del catálogo; algo que no esté en la ficha (debe
    derivar, no inventar); horario y formas de pago; pedir hablar con una persona; pedir un presupuesto con
-   despacho (debe pedir datos y **no** dar montos si `quote_mode` es manual).
+   despacho (debe pedir datos y **no** dar totales: en `precios` solo el precio unitario del catálogo, en manual ningún monto).
 3. Banco de casos: enlace "Banco de casos de prueba en WhatsApp" (`Onboarding.jsx:368`).
 
 **Verificar.** Cada respuesta usa datos de la ficha/catálogo, no inventa precios ni plazos, y el modo que
@@ -381,8 +384,9 @@ disco habría que volver a escanear el QR; no verificado si `RESPALDO_EXTRA`, qu
 - [ ] Número dedicado vinculado, estado `ready`, y coincide con el número guardado (paso 3).
 - [ ] `<ID>_REVIEW_GROUP_ID` definido, número del agente en el grupo y puente reiniciado con la
       configuración actualizada (paso 4).
-- [ ] **Cotización en MANUAL** ("Revisión humana") y guardada (paso 0 y 5.1). Comprobado con
-      `GET /api/whatsapp/readiness?client=<id>` (`api.py:1935`): `quote_mode` = `manual`.
+- [ ] **Modo de cotización decidido** (`precios` por defecto, o "Revisión humana" = manual si el negocio no
+      quiere precios sueltos) y visible en `GET /api/whatsapp/readiness?client=<id>` (`api.py:1935`):
+      `quote_mode` muestra el modo efectivo (`precios` o `manual`).
 - [ ] Respuestas en manual hasta terminar el paso 6; luego pasar a automático y revisar los chats pausados
       en Atención (paso 5.1).
 - [ ] Probador sin `mock`, con los casos mínimos aprobados (paso 6).
@@ -426,7 +430,8 @@ Se puede prometer, porque existe y está probado en el código:
 2. **Un cliente sin perfil guardado está en automático en respuestas y presupuestos**
    (`zero/orchestrator.py:1918`, `:2224`; `api.py:1948-1949`, `:3039`). El formulario del dashboard lo
    precarga en manual (`Whatsapp.jsx:392-393`) mientras el backend lo trata como automático hasta guardar
-   (`Whatsapp.jsx:408` compara contra `'automatic'`): la pantalla y el estado real no coinciden. Un cliente
+   (`Whatsapp.jsx:408` compara contra `'automatic'`): la pantalla y el estado real no coinciden. Hoy (2026-12-19) el
+   modo de cotización sin perfil es `precios`, no automático; el de respuesta sigue siendo el de este punto. Un cliente
    nuevo no nace en manual. Mitigación parcial: el envío
    por el puente se frena si no hay perfil (`zero/whatsapp_web.py:513-514`, "No se pudo verificar el estado de
    atención del chat"), pero eso es un efecto lateral, no una política.

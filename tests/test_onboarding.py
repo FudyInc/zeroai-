@@ -21,7 +21,7 @@ from fastapi import HTTPException
 
 import api
 from zero import onboarding
-from zero.config import ONBOARDING_MAX_BYTES
+from zero.config import ONBOARDING_COLUMN_ALIASES, ONBOARDING_COLUMNS, ONBOARDING_MAX_BYTES
 from zero.memory import SessionMemory
 
 
@@ -118,8 +118,9 @@ class LecturaTest(unittest.TestCase):
     def test_falta_columna_obligatoria(self):
         rows, errors = onboarding.validate("faq", onboarding.read_table("f.csv", b"pregunta\nHola\n"))
         self.assertEqual(rows, [])
-        self.assertEqual(errors, [{"fila": 1, "columna": "respuesta",
-                                   "motivo": "falta la columna obligatoria"}])
+        self.assertEqual([(e["fila"], e["columna"]) for e in errors], [(1, "respuesta")])
+        self.assertIn("falta la columna obligatoria", errors[0]["motivo"])
+        self.assertIn("agrégala", errors[0]["motivo"])
 
     def test_fila_repetida_es_error(self):
         data = b"sku,nombre,precio\nA,Uno,100\nA,Otro,200\n"
@@ -133,6 +134,92 @@ class LecturaTest(unittest.TestCase):
             with self.assertRaises(onboarding.OnboardingError) as ctx:
                 onboarding.validate("faq", onboarding.read_table("f.csv", data))
         self.assertEqual(ctx.exception.status, 413)
+
+
+class ColumnasFlexiblesTest(unittest.TestCase):
+
+    def _validar(self, kind, texto):
+        return onboarding.validate_mapped(kind, onboarding.read_table("x.csv", texto.encode()))
+
+    def test_sinonimos_con_tildes_mayusculas_y_simbolos(self):
+        rows, errors, info = self._validar(
+            "catalogo", "Código,Nombre del Producto,PRECIO $,Detalle,Cantidad\nA-1,Loseta,\"$12.990\",Gris,5\n")
+        self.assertEqual(errors, [])
+        self.assertEqual((rows[0]["sku"], rows[0]["nombre"], rows[0]["precio"],
+                          rows[0]["descripcion"], rows[0]["stock"]),
+                         ("A-1", "Loseta", 12990, "Gris", "5"))
+        self.assertIn({"encabezado": "Nombre del Producto", "columna": "nombre", "renombrado": True},
+                      info["aplicado"])
+
+    def test_valor_con_iva_y_faq(self):
+        rows, errors, _ = self._validar("catalogo", "Producto,Valor c/IVA\nBorde,\"8.990\"\n")
+        self.assertEqual((errors, rows[0]["precio"]), ([], 8990))
+        rows, errors, _ = self._validar("faq", "Pregunta,Respuesta\n¿Despachan?,Sí\n")
+        self.assertEqual((errors, rows[0]["pregunta"]), ([], "¿Despachan?"))
+
+    def test_canonico_gana_sobre_sinonimo(self):
+        rows, errors, info = self._validar("catalogo", "nombre,precio,valor\nLoseta,1000,2000\n")
+        self.assertEqual((errors, rows[0]["precio"]), ([], 1000))
+        self.assertEqual(info["ignoradas"], ["valor"])
+
+    def test_dos_sinonimos_de_la_misma_columna_es_error_claro(self):
+        rows, errors, _ = self._validar("catalogo", "nombre,Valor,Monto\nLoseta,1000,2000\n")
+        self.assertEqual(rows, [])
+        self.assertEqual([(e["fila"], e["columna"]) for e in errors], [(1, "precio")])
+        self.assertIn("«Valor»", errors[0]["motivo"])
+        self.assertIn("«Monto»", errors[0]["motivo"])
+
+    def test_canonico_duplicado_es_error(self):
+        _, errors, _ = self._validar("faq", "pregunta,Pregunta,respuesta\na,b,c\n")
+        self.assertEqual([e["columna"] for e in errors], ["pregunta"])
+        self.assertEqual(errors[0]["motivo"], "la columna «pregunta» aparece dos veces; borra una")
+
+    def test_opcional_ambigua_no_bloquea_y_avisa(self):
+        rows, errors, info = self._validar(
+            "catalogo", "Código,Referencia,Nombre,Precio,Cantidad,Disponible\nA,B,Loseta,1000,5,7\n")
+        self.assertEqual(errors, [])
+        self.assertEqual((rows[0]["sku"], rows[0]["stock"]), ("A", "5"))
+        self.assertEqual(info["ignoradas"], ["Referencia", "Disponible"])
+        self.assertEqual(len(info["avisos"]), 2)
+
+    def test_precio_neto_e_id_no_son_sinonimos(self):
+        _, errors, info = self._validar("catalogo", "id,nombre,precio neto\n1,Loseta,1000\n")
+        self.assertEqual([e["columna"] for e in errors], ["precio"])
+        _, _, info = self._validar("catalogo", "id,nombre,precio\n1,Loseta,1000\n")
+        self.assertIn("id", info["ignoradas"])
+
+    def test_ningun_alias_se_repite_entre_columnas(self):
+        for kind, cols in ONBOARDING_COLUMN_ALIASES.items():
+            vistos = {}
+            for col in ONBOARDING_COLUMNS[kind]:
+                for nombre in (col, *cols.get(col, ())):
+                    h = onboarding._header_norm(nombre)
+                    self.assertEqual(vistos.setdefault(h, col), col,
+                                     f"{kind}: «{nombre}» está en {col} y en {vistos[h]}")
+
+    def test_encabezados_no_string(self):
+        tabla = [(1, [None, "Nombre", 2024, "Precio"]), (2, ["x", "Loseta", "y", 1000])]
+        rows, errors, info = onboarding.validate_mapped("catalogo", tabla)
+        self.assertEqual((errors, rows[0]["precio"]), ([], 1000))
+        self.assertEqual(info["ignoradas"], ["2024"])
+        data = _xlsx([["Producto", 5, "Valor"], ["Borde", "z", 8990]])
+        rows, errors, _ = onboarding.validate_mapped("catalogo", onboarding.read_table("c.xlsx", data))
+        self.assertEqual((errors, rows[0]["precio"]), ([], 8990))
+
+    def test_sin_ninguna_columna_reconocible_dice_que_hacer(self):
+        rows, errors, _ = self._validar("catalogo", "foo,bar\n1,2\n")
+        self.assertEqual(sorted(e["columna"] for e in errors), ["nombre", "precio"])
+        self.assertTrue(all("agrégala" in e["motivo"] for e in errors))
+
+    def test_precios_chilenos(self):
+        for raw, esperado in (("$12.990", 12990), ("12990", 12990), ("12.990 CLP", 12990),
+                              ("$ 12.990,00", 12990), ("CLP 5.000", 5000)):
+            self.assertEqual(onboarding.parse_clp(raw), esperado, raw)
+
+    def test_precio_ilegible_dice_como_escribirlo(self):
+        with self.assertRaises(ValueError) as ctx:
+            onboarding.parse_clp("consultar")
+        self.assertIn("12990", str(ctx.exception))
 
 
 class RevisorTest(unittest.TestCase):
@@ -313,6 +400,13 @@ class EndpointsTest(unittest.TestCase):
         self.assertEqual(self.mem.snapshot(), antes)
         self.mem.save.assert_not_called()
 
+    def test_preview_informa_el_mapeo_aplicado(self):
+        out = self.preview("catalogo", b"Producto,Valor c/IVA\nLoseta,\"$12.990\"\n")
+        self.assertEqual(out["errors"], [])
+        self.assertEqual({(m["encabezado"], m["columna"]) for m in out["mapeo"]["aplicado"]},
+                         {("Producto", "nombre"), ("Valor c/IVA", "precio")})
+        self.assertTrue(out["token"])
+
     def test_preview_con_errores_no_da_token(self):
         out = self.preview("catalogo", b"nombre,precio\nLoseta,consultar\nOk,1000\n")
         self.assertIsNone(out["token"])
@@ -415,7 +509,7 @@ class EndpointsTest(unittest.TestCase):
         self.assertFalse(out["listo"])
         items = {i["clave"]: i for i in out["items"]}
         self.assertEqual(set(items), {"ficha", "catalogo", "faq", "whatsapp_conectado",
-                                    "grupo_revision", "huecos_abiertos"})
+                                    "grupo_revision", "huecos_abiertos", "prueba_calidad"})
         self.assertFalse(items["whatsapp_conectado"]["ok"])
         self.assertTrue(items["whatsapp_conectado"]["accion"])
         self.assertTrue(items["catalogo"]["ok"] and items["faq"]["ok"] and items["ficha"]["ok"])
