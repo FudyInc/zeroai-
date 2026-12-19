@@ -333,6 +333,8 @@ def _connect_events() -> sqlite3.Connection:
         ("started_at", "TEXT"),
         ("finished_at", "TEXT"),
         ("timings", "TEXT"),
+        ("attempts", "INTEGER NOT NULL DEFAULT 0"),
+        ("not_before", "REAL"),
     ):
         if name not in columns:
             db.execute(f"ALTER TABLE received ADD COLUMN {name} {definition}")
@@ -382,13 +384,36 @@ def _superseded_late(db, message, event_id) -> bool:
     return False
 
 
+def _debounced_account(message) -> bool:
+    return (not message.get('kind') and
+            str(message.get('to_phone_id') or '') in config.WHATSAPP_DEBOUNCE_ACCOUNTS)
+
+
+def _superseded_in_burst(db, message, event_id) -> bool:
+    """Ráfaga: hay otro mensaje posterior del mismo chat en cola; se responde ese (lee el chat)."""
+    if not _debounced_account(message) or not message.get('chat_id'):
+        return False
+    for (payload,) in db.execute("SELECT payload FROM received WHERE status='pending' AND id<>?", (event_id,)):
+        try:
+            other = json.loads(payload)
+            if (isinstance(other, dict) and not other.get('kind')
+                    and other.get('chat_id') == message['chat_id']
+                    and float(other.get('timestamp') or 0) > float(message.get('timestamp') or 0)):
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
+
+
 def _next_pending() -> Optional[Dict[str, str]]:
     with closing(_connect_events()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        while True:
-            row = db.execute("SELECT id, payload, created FROM received WHERE status='pending' ORDER BY created, rowid LIMIT 1").fetchone()
-            if row is None:
-                return None
+        rows = db.execute("SELECT id, payload, created, not_before FROM received WHERE status='pending' "
+                          "ORDER BY created, rowid").fetchall()
+        now = time.time()
+        for row in rows:
+            if row[3] is not None and float(row[3]) > now:
+                continue  # reintento programado: todavía no
             try:
                 message = json.loads(row[1])
                 if not isinstance(message, dict) or message.get('id') != row[0]:
@@ -401,7 +426,7 @@ def _next_pending() -> Optional[Dict[str, str]]:
                 db.execute("UPDATE received SET status='needs_review', error=?, updated=CURRENT_TIMESTAMP, finished_at=CURRENT_TIMESTAMP WHERE id=?",
                            ('Evento incompleto o dañado; revisar antes de responder', row[0]))
                 continue
-            if _superseded_late(db, message, row[0]):
+            if _superseded_late(db, message, row[0]) or _superseded_in_burst(db, message, row[0]):
                 # Mensaje atrasado con otro posterior del mismo chat en cola: se responden
                 # juntos en el último (el agente lee el chat completo).
                 db.execute("UPDATE received SET status='completed', error=?, updated=CURRENT_TIMESTAMP, finished_at=CURRENT_TIMESTAMP WHERE id=?",
@@ -411,9 +436,37 @@ def _next_pending() -> Optional[Dict[str, str]]:
                 db.execute("UPDATE received SET status='needs_review', error=?, updated=CURRENT_TIMESTAMP, finished_at=CURRENT_TIMESTAMP WHERE id=?",
                            ('Mensaje antiguo o sin hora de origen verificable; revisar antes de responder', row[0]))
                 continue
+            if _debounced_account(message) and row[3] is None:
+                try:
+                    escrito = min(float(message.get('timestamp')), queued_at)
+                except (TypeError, ValueError):
+                    escrito = queued_at
+                if now - escrito < config.WHATSAPP_INBOUND_DEBOUNCE_SECONDS:
+                    continue  # el cliente puede estar escribiendo más: se espera la ráfaga completa
             db.execute("UPDATE received SET status='processing', updated=CURRENT_TIMESTAMP, started_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'", (row[0],))
             message['_queued_at'] = queued_at
             return message
+        return None
+
+
+def _is_transient(error: str) -> bool:
+    texto = str(error or "").casefold()
+    return any(marca in texto for marca in config.WHATSAPP_INBOUND_RETRY["marcas"])
+
+
+def _finish_or_retry(event_id: str, error: str) -> None:
+    """Falla pasajera: vuelve a la cola más tarde (con tope de intentos); si no, a revisión."""
+    cfg = config.WHATSAPP_INBOUND_RETRY
+    if _is_transient(error):
+        with closing(_connect_events()) as db, db:
+            cursor = db.execute(
+                "UPDATE received SET status='pending', attempts=attempts+1, not_before=?, error=?, "
+                "updated=CURRENT_TIMESTAMP WHERE id=? AND attempts<?",
+                (time.time() + float(cfg["espera_s"]), ("Reintento: " + str(error))[:500],
+                 event_id, int(cfg["intentos"])))
+        if cursor.rowcount:
+            return
+    _finish_event(event_id, "needs_review", error)
 
 
 def _finish_event(event_id: str, status: str, error: str = "") -> None:
@@ -449,12 +502,12 @@ def _inbox_loop(processor) -> None:
                 elif outcome.get("matched") and outcome.get("manual_review"):
                     _finish_event(message["id"], "completed")
                 else:
-                    _finish_event(message["id"], "needs_review",
-                                  delivery.get("error") or "No se confirmó el envío de respuesta")
+                    _finish_or_retry(message["id"],
+                                     delivery.get("error") or "No se confirmó el envío de respuesta")
             except Exception as exc:
                 # The process may have sent before failing. Never send again blindly.
                 context['timings']['processing_ms'] = round((time.monotonic()-processing_start)*1000, 3)
-                _finish_event(message["id"], "needs_review", str(exc))
+                _finish_or_retry(message["id"], str(exc))
             finally:
                 _event_context.reset(token)
         except Exception:
