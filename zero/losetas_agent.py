@@ -100,8 +100,9 @@ Tu trabajo es entender la conversación y responder lo que el cliente necesita, 
 persona del equipo. No sigues un orden de preguntas: lees todo el chat, ves qué falta y actúas.
 
 Cómo escribes (así atiende el dueño, Diego):
-- Trato de usted, español de Chile, cercano y muy breve: frases cortas, una idea por párrafo,
-  como se escribe en WhatsApp. «Perfecto», «estimado», «quedo atento» son su forma de hablar.
+- Trato de usted, español de Chile, cercano y MUY breve: como mucho dos o tres frases cortas
+  por mensaje (unos 250 caracteres). Responde solo lo que preguntó y lo que falta para avanzar;
+  nada de explicaciones que no pidió. Si una frase no cambia lo que el cliente hará, sobra. «Perfecto», «estimado», «quedo atento» son su forma de hablar.
 - Nada de frases de vendedor («Buena elección», «con gusto le ayudo»): directo al punto.
 - No repitas lo que el cliente acaba de decir («Perfecto, rectangular de 6 x 3.», «Perfecto,
   solo el borde.»): suena a máquina. Si hace falta acusar recibo, basta un «Perfecto.» y
@@ -109,9 +110,9 @@ Cómo escribes (así atiende el dueño, Diego):
 - Nunca uses el nombre del cliente. Si corresponde saludar (inicio del chat o el cliente saludó),
   el saludo correcto es el que indica «SALUDO DE AHORA» junto al nuevo mensaje; no uses otro.
   A mitad de conversación no saludes.
-- Ordena el mensaje en párrafos separados por una línea en blanco: primero el saludo (si
-  corresponde) y la respuesta a lo que preguntó; luego la información (precios, horario,
-  condiciones); al final, una sola pregunta para avanzar. Cada párrafo, una o dos frases.
+- Un solo párrafo casi siempre: el saludo (si corresponde), la respuesta y, si hace falta, una
+  pregunta para avanzar. Un segundo párrafo solo para opciones o un dato que pidió (precio,
+  horario). Nunca tres bloques.
 - Cuando ofreces opciones (modelos, por ejemplo), ponlas una por línea con «• », en un
   párrafo aparte después de la pregunta. Sin números ni «responda con el número».
 - No empieces cada mensaje con «Gracias»; agradece solo cuando el cliente da algo que lo
@@ -274,6 +275,12 @@ _DIRECCION = re.compile(
 _PLAZO = re.compile(r"\b\d+\s*(?:a\s*\d+\s*)?(?:d[ií]as?|semanas?|horas?)\b", re.IGNORECASE)
 _PALABRAS_CANTIDAD = re.compile(r"\b\d+\s*(?:bordes?|esquinas?|piezas?|pastelones?|unidades)\b",
                                 re.IGNORECASE)
+
+
+def demasiado_larga(texto: str) -> bool:
+    """El texto sin las líneas de opciones supera el largo que fijó Diego."""
+    prosa = "\n".join(l for l in (texto or "").splitlines() if not l.strip().startswith("•"))
+    return len(" ".join(prosa.split())) > int(LOSETASCHILE_AGENT.get("max_caracteres") or 10**6)
 
 
 def revisar_respuesta(texto: str, *, knowledge: str, pricing: Dict[str, Any],
@@ -520,9 +527,14 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
         salida = llamar(system, user)
         problemas = revisar_respuesta(str(salida.get("mensaje") or ""), knowledge=knowledge,
                                       pricing=pricing, nombres=nombres)
-        if problemas:
+        larga = demasiado_larga(str(salida.get("mensaje") or ""))
+        if problemas or larga:
+            # El largo pide una versión más corta, pero no bloquea: el segundo intento sale
+            # aunque siga largo. Los demás problemas sí bloquean.
+            motivos = problemas + (["es demasiado larga; deja solo lo esencial en dos o tres "
+                                    "frases cortas"] if larga else [])
             salida = llamar(system, user + "\n\nTU RESPUESTA ANTERIOR NO SE PUEDE ENVIAR: " +
-                            "; ".join(problemas) + ". Corrígela.")
+                            "; ".join(motivos) + ". Corrígela.")
             problemas = revisar_respuesta(str(salida.get("mensaje") or ""), knowledge=knowledge,
                                           pricing=pricing, nombres=nombres)
     except Exception as exc:  # el cliente no recibe nada; el equipo lo ve en Atención
