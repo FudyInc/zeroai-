@@ -306,6 +306,23 @@ class OrquestadorTest(unittest.TestCase):
         self.assertEqual(group.call_count, 2)
 
 
+class InstalacionTest(unittest.TestCase):
+    def test_solo_servicio(self):
+        for mensaje in ("¿Hacen instalación?", "Hola, ustedes instalan?", "incluye instalacion",
+                        "¿Ustedes también ponen los bordes?",
+                        "¿Ofrecen servicio de instalación de bordes?"):
+            res = res_de({"mensaje": "Texto de venta."}, mensaje=mensaje)
+            self.assertEqual(res["reply"], "No ofrecemos instalación.")
+            self.assertFalse(res.get("media"))
+
+    def test_preserva_otras_preguntas(self):
+        for mensaje, respuesta in (
+            ("¿Cómo se instalan?", "Sobre un radier."),
+            ("¿Hacen instalación y despacho?", "No ofrecemos instalación. Sí despachamos."),
+        ):
+            self.assertEqual(res_de({"mensaje": respuesta}, mensaje=mensaje)["reply"], respuesta)
+
+
 class AjustesConversacionTest(unittest.TestCase):
     def test_ubicacion_va_antes_de_la_pregunta(self):
         res = res_de({"mensaje": "Somos de Santiago.\n\n¿De qué comuna es usted?",
@@ -359,6 +376,47 @@ class ExtensionYPesoTest(unittest.TestCase):
 
 
 class BurbujasTest(unittest.TestCase):
+    def test_chat_separa_pregunta_aunque_el_modelo_la_pegue(self):
+        from zero.orchestrator import _agent_sent_texts
+        from zero.whatsapp_format import agent_bubbles
+        for respuesta, pregunta in (
+            ("Buenas tardes.", "¿Cuáles son las medidas de su piscina?"),
+            ("Sí, hacemos despachos.", "¿Me manda la ubicación o la dirección?"),
+            ("Vale $6.000 la unidad.", "¿Cuántos necesita?"),
+        ):
+            for separador in (" ", "\n", "\n\n"):
+                texto = respuesta + separador + pregunta
+                partes = agent_bubbles(texto, LOSETASCHILE_AGENT["max_burbujas"])
+                self.assertEqual(partes, [respuesta, pregunta])
+                enviados = _agent_sent_texts([{"role": "agent", "text": texto}])
+                for parte in partes:
+                    self.assertIn(parte, enviados)
+
+    def test_dos_dudas_y_una_pregunta_con_opciones(self):
+        from zero.whatsapp_format import agent_bubbles
+        self.assertEqual(agent_bubbles("No ofrecemos instalación.\n\nSí hacemos despachos.", 2),
+                         ["No ofrecemos instalación.", "Sí hacemos despachos."])
+        opciones = "¿Qué modelo prefiere?\n\n• Recto\n• Ballena"
+        self.assertEqual(agent_bubbles("Sí. " + opciones, 2), ["Sí.", opciones])
+
+    def test_ubicacion_antes_de_pregunta_incluso_si_vienen_juntas(self):
+        from zero.whatsapp_format import agent_bubbles
+        res = res_de({"mensaje": "Somos de Santiago. ¿Dónde sería el despacho?",
+                      "acciones": [{"tipo": "ubicacion"}]})
+        self.assertEqual(agent_bubbles(res["reply"], 2),
+                         ["Somos de Santiago.\n\n" + UBICACION, "¿Dónde sería el despacho?"])
+
+    def test_parrafo_comercial_se_pide_reescribir(self):
+        texto = ("No ofrecemos instalación, estimado; solo vendemos bordes de piscina y pastelones, "
+                 "con retiro en fábrica o despacho. La instalación es sencilla y la puede hacer "
+                 "cualquier maestro. ¿Qué modelo de borde le interesa?")
+        llamar = modelo({"mensaje": texto}, {"mensaje": "No ofrecemos instalación."})
+        res = responder("Quiero saber si también ponen los bordes", [], knowledge=FICHA,
+                        pricing_raw=PRICING, nombres=[], llamar=llamar)
+        self.assertEqual(len(llamar.llamadas), 2)
+        self.assertEqual(res["reply"], "No ofrecemos instalación.")
+
+
     def test_saludo_va_con_la_respuesta_y_la_pregunta_aparte(self):
         from zero.whatsapp_format import agent_bubbles
         texto = ("Buenas noches.\n\nLe envío nuestro catálogo de bordes.\n\n"
