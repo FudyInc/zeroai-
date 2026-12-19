@@ -141,6 +141,10 @@ REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 # cotizaciones de varios ítems). Una ficha más larga que el tope se recorta por relevancia,
 # sumando siempre los últimos turnos del chat a la búsqueda. La ficha viaja en el mensaje de
 # usuario, no en el prompt de sistema: la caché no la cubre y cada carácter se paga.
+# Medido (ficha del ensayo, ~7.700 caracteres): un turno suma ~6.800 tokens de entrada. El
+# respaldo Groq (8000 tokens por minuto, ver WHATSAPP_ENGINE["cloud"]) NO cabe con max_tokens
+# 2048: si Claude falla en un turno con ficha grande, el turno deriva a una persona (sin
+# plantilla), en vez de contestar con el respaldo.
 WHATSAPP_FICHA_MAX_CHARS = 8000
 # Turnos previos que se suman a la búsqueda cuando la ficha supera el tope.
 WHATSAPP_FICHA_TURNOS_BUSQUEDA = 2

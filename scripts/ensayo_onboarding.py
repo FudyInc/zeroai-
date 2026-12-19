@@ -184,6 +184,8 @@ def filtrar_casos(datos: Dict[str, Any], casos: Optional[str]) -> Dict[str, Any]
     if not casos:
         return datos
     ids = {c.strip() for c in casos.split(",") if c.strip()}
+    if not ids:
+        raise SystemExit("--casos sin ningún id")
     conocidos = {q["id"] for q in datos["preguntas"]} | {c["id"] for c in datos["conversaciones"]}
     if ids - conocidos:
         raise SystemExit(f"casos desconocidos: {', '.join(sorted(ids - conocidos))}")

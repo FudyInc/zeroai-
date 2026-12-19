@@ -235,9 +235,10 @@ class CasosYTopeAnticipado(unittest.TestCase):
         self.assertEqual([q["id"] for q in f["preguntas"]], ["c01"])
         self.assertEqual([c["id"] for c in f["conversaciones"]], ["k03"])
 
-    def test_caso_desconocido_aborta(self):
-        with self.assertRaises(SystemExit):
-            ensayo.filtrar_casos(self.DATOS, "p01,zz9")
+    def test_caso_desconocido_o_vacio_aborta(self):
+        for malo in ("p01,zz9", ",", "  "):
+            with self.subTest(malo=malo), self.assertRaises(SystemExit):
+                ensayo.filtrar_casos(self.DATOS, malo)
 
     def test_las_preguntas_del_fixture_tienen_los_casos_del_arreglo(self):
         datos = json.loads((ensayo.FIXTURES / "preguntas.json").read_text(encoding="utf-8"))
