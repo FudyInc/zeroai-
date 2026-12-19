@@ -1258,6 +1258,27 @@ ONBOARDING_COLUMNS = {
     "catalogo": ("sku", "nombre", "categoria", "precio", "unidad", "descripcion", "stock"),
     "faq": ("pregunta", "respuesta"),
 }
+# Sinónimos de encabezado por columna canónica. Se comparan ya normalizados
+# (minúsculas, sin tildes, sin símbolos): «Valor c/IVA» y «valor c iva» son lo
+# mismo. El nombre canónico siempre gana sobre un sinónimo; un sinónimo no puede
+# repetirse entre columnas.
+ONBOARDING_COLUMN_ALIASES = {
+    "catalogo": {
+        "sku": ("codigo", "cod", "codigo producto", "codigo de producto", "referencia", "ref"),
+        "nombre": ("producto", "nombre del producto", "nombre producto", "articulo", "item", "titulo"),
+        "categoria": ("rubro", "familia", "linea", "categoria del producto"),
+        "precio": ("precio clp", "precio venta", "precio de venta", "precio unitario",
+                   "precio con iva", "precio c iva", "valor", "valor c iva",
+                   "valor con iva", "valor unitario", "monto"),
+        "unidad": ("unidad de medida", "medida", "um", "u m", "formato"),
+        "descripcion": ("detalle", "descripcion del producto", "caracteristicas", "observaciones"),
+        "stock": ("cantidad", "existencias", "inventario", "disponible", "unidades disponibles"),
+    },
+    "faq": {
+        "pregunta": ("preguntas", "consulta", "duda", "pregunta frecuente"),
+        "respuesta": ("respuestas", "contestacion", "respuesta sugerida"),
+    },
+}
 ONBOARDING_REQUIRED_COLUMNS = {
     "catalogo": ("nombre", "precio"),
     "faq": ("pregunta", "respuesta"),
@@ -1470,7 +1491,8 @@ GUARD_USA_LOCAL_RETENIDO = True
 # --- Ensayo de onboarding (scripts/ensayo_onboarding.py) -----------------------
 # Mide cuánto toma dar de alta un negocio nuevo y si el agente general le responde
 # bien, con el motor real. El tope es duro: el ensayo se corta al alcanzar cualquiera
-# de los dos (aprobado por Diego, 2026-12-03).
-ENSAYO_MAX_LLAMADAS = 40
+# de los dos. ENSAYO_MAX_LLAMADAS: subido a 60 el 2026-12-19: 30 conversaciones
+# necesitan más de 40 llamadas; el tope de gasto ENSAYO_TOPE_USD no cambia.
+ENSAYO_MAX_LLAMADAS = 60
 ENSAYO_TOPE_USD = 2.0
 ENSAYO_CLIENTE = "ferreteria-el-roble"   # negocio ficticio de tests/fixtures/ensayo/
