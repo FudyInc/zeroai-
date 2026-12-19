@@ -6,6 +6,8 @@ Registrar nunca levanta: un fallo aquí no puede tumbar la respuesta al cliente.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import logging
 import os
@@ -21,6 +23,26 @@ _RAIZ = Path(__file__).resolve().parents[1]
 _lock = threading.Lock()
 _CONTADORES = ("input_tokens", "cache_creation_input_tokens",
                "cache_read_input_tokens", "output_tokens")
+
+
+# A nombre de quién se anota la llamada en curso. El agente general comparte un solo backend
+# entre todos los clientes: sin esto todo el gasto caería en `whatsapp-general` y el tope
+# diario y el consumo por plan no podrían medir a cada cliente.
+_cliente_actual: contextvars.ContextVar = contextvars.ContextVar("consumo_cliente", default=None)
+
+
+@contextlib.contextmanager
+def a_nombre_de(cliente: Optional[str]):
+    """Las llamadas al LLM dentro del bloque se anotan a nombre de `cliente` (si lo hay)."""
+    token = _cliente_actual.set(cliente or None)
+    try:
+        yield
+    finally:
+        _cliente_actual.reset(token)
+
+
+def cliente_actual() -> Optional[str]:
+    return _cliente_actual.get()
 
 
 def _ruta(ruta: Optional[Any] = None) -> Path:

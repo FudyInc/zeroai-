@@ -89,8 +89,8 @@ class AnthropicBackend:
                       "cache_creation_input_tokens", "cache_read_input_tokens")
         } if usage is not None else {}
         if usage is not None:
-            consumo.registrar(self.consumo_cliente, self.model or model, usage,
-                              ruta=self.consumo_ruta)
+            consumo.registrar(consumo.cliente_actual() or self.consumo_cliente,
+                              self.model or model, usage, ruta=self.consumo_ruta)
         text = "".join(
             block.text for block in msg.content if getattr(block, "type", None) == "text"
         )

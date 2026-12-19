@@ -22,7 +22,7 @@ import time
 import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Dict, Literal, Optional
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -3036,10 +3036,52 @@ def set_agent_profile(client: str, body: AgentProfileBody):
                "quote_mode": body.quote_mode,
                "response_mode": body.response_mode,
                "offer_flow": client == "zeroai"}
+    # El plan (precio y cupos) no se edita desde aquí: lo cambia POST /api/whatsapp-plan, que
+    # ningún rol de contenido tiene. Este endpoint solo lo conserva al guardar el perfil.
+    previous = memory.get_client_agent_profile(client)
+    profile.update({k: previous[k] for k in ("plan", "plan_override") if previous.get(k)})
     paused = _switch_response_mode(memory, client, body.response_mode)
     memory.set_client_agent_profile(client, profile)
     memory.save()
     return {"client": client, "profile": profile, "paused_chats": len(paused)}
+
+
+@app.get("/api/whatsapp-plan")
+def get_whatsapp_plan(client: str):
+    """Plan del agente de WhatsApp del cliente y su consumo del mes (solo lectura)."""
+    from zero import planes
+    return planes.estado(make_memory(STATE_PATH), client)
+
+
+class WhatsappPlanBody(BaseModel):
+    plan: Literal["pymes", "esencial", "ventas", "a_medida"]
+    # Solo a_medida: cupo_conversaciones, cupo_respuestas, tope_diario_usd (null = sin límite).
+    plan_override: Dict[str, Optional[float]] = {}
+
+
+@app.post("/api/whatsapp-plan")
+def set_whatsapp_plan(client: str, body: WhatsappPlanBody):
+    """Asigna el plan del agente de WhatsApp. Sin permiso para roles de contenido (fail-closed)."""
+    from zero import planes
+    from zero.config import PLAN_WHATSAPP_CAMPOS_OVERRIDE, PLAN_WHATSAPP_CLIENTES
+    if client in PLAN_WHATSAPP_CLIENTES:
+        raise HTTPException(status_code=409, detail="el plan de este cliente está fijado en config.py")
+    override = body.plan_override
+    if override and body.plan != "a_medida":
+        raise HTTPException(status_code=400, detail="plan_override solo aplica al plan a_medida")
+    if (set(override) - set(PLAN_WHATSAPP_CAMPOS_OVERRIDE)
+            or any(v is not None and v < 0 for v in override.values())):
+        raise HTTPException(status_code=400, detail="plan_override inválido: "
+                            f"claves {list(PLAN_WHATSAPP_CAMPOS_OVERRIDE)}, valores >= 0")
+    memory = make_memory(STATE_PATH)
+    profile = dict(memory.get_client_agent_profile(client))
+    profile["plan"] = body.plan
+    profile.pop("plan_override", None)
+    if override:
+        profile["plan_override"] = override
+    memory.set_client_agent_profile(client, profile)
+    memory.save()
+    return planes.estado(memory, client)
 
 
 def _switch_response_mode(memory, client: str, mode: str) -> list:
