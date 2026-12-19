@@ -70,8 +70,25 @@ def credit_status(record, now=None):
     observed = billing_observation(saved, now)
     if observed:
         at, amount = observed
-        return {"state": "billing" if now - at <= timedelta(minutes=12) else "billing_stale",
-                "available": float(amount), "capacity": float(capacity), "at": at.isoformat()}
+        if now - at <= timedelta(minutes=12):
+            return {"state": "billing", "available": float(amount), "capacity": float(capacity),
+                    "at": at.isoformat()}
+        # Lectura atrasada: se descuenta lo que el agente registró desde esa lectura, para
+        # que el saldo siga moviéndose aunque la ventana de Billing esté cerrada. Solo si el
+        # registro ya corría en esa lectura: con un tramo sin anotar, el saldo saldría inflado.
+        gastado = None
+        try:
+            inicio = consumo.registro_desde()
+            if inicio is not None and inicio <= at:
+                gastado = Decimal(str(consumo.gasto_desde(CLIENT, at)))
+        except (OSError, ValueError, ArithmeticError, TypeError):
+            gastado = None
+        if gastado is not None:
+            return {"state": "billing_local",
+                    "available": float(max(Decimal(0), amount - gastado).quantize(Decimal(".01"))),
+                    "capacity": float(capacity), "at": at.isoformat(), "through": now.isoformat()}
+        return {"state": "billing_stale", "available": float(amount), "capacity": float(capacity),
+                "at": at.isoformat()}
     end = now.replace(second=0, microsecond=0)
     # The first partial minute is excluded to avoid charging usage prior to calibration.
     start = saved.replace(second=0, microsecond=0)

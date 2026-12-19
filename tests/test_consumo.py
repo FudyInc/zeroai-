@@ -69,6 +69,16 @@ class RegistroTest(unittest.TestCase):
             self.assertAlmostEqual(consumo.gasto_desde("a", desde, ruta=ruta), 8.0)
             self.assertEqual(consumo.gasto_desde("a", desde, ruta=Path(d) / "no.jsonl"), 0)
 
+    def test_registro_desde_es_la_primera_llamada_de_cualquier_cliente(self):
+        with TemporaryDirectory() as d:
+            ruta = Path(d) / "c.jsonl"
+            self.assertIsNone(consumo.registro_desde(ruta=ruta))
+            for cliente, dia in (("b", 5), ("a", 3)):
+                consumo.registrar(cliente, OPUS, _usage(1), ruta=ruta,
+                                  ahora=datetime(2026, 12, dia, tzinfo=timezone.utc))
+            self.assertEqual(consumo.registro_desde(ruta=ruta),
+                             datetime(2026, 12, 3, tzinfo=timezone.utc))
+
     def test_resumen_por_dia_y_mes(self):
         with TemporaryDirectory() as d:
             ruta = Path(d) / "c.jsonl"

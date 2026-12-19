@@ -53,7 +53,8 @@ class CreditTest(unittest.TestCase):
         self.assertTrue(all(q["api_key_ids[]"] == ["apikey_test"] for q in queries))
         self.assertEqual([q.get("time_bucket_width") for q in queries], [["1m"], None, ["1m"]])
 
-    def test_verified_and_stale_billing_override_manual_reference(self):
+    @patch("zero.pooledge_credit.consumo.registro_desde", return_value=None)
+    def test_verified_and_stale_billing_override_manual_reference(self, _):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         import json
@@ -65,6 +66,36 @@ class CreditTest(unittest.TestCase):
                     result = credit_status(self.record, self.now)
                     self.assertEqual(result["state"], state)
                     self.assertEqual(result["available"], 0)
+
+    @patch("zero.pooledge_credit.consumo.gasto_desde", return_value=0.4)
+    @patch("zero.pooledge_credit.consumo.registro_desde")
+    def test_stale_billing_deducts_agent_consumption_since_reading(self, inicio, gasto):
+        inicio.return_value = datetime(2026, 11, 1, tzinfo=timezone.utc)
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import json
+        with TemporaryDirectory() as folder:
+            file = Path(folder) / "billing.json"
+            file.write_text(json.dumps({"at": "2026-11-18T14:30:00+00:00", "available": 3.36}))
+            with patch("zero.pooledge_credit.BILLING_FILE", file):
+                result = credit_status(self.record, self.now)
+        self.assertEqual(result["state"], "billing_local")
+        self.assertEqual(result["available"], 2.96)
+        self.assertEqual(gasto.call_args.args[1], datetime(2026, 11, 18, 14, 30, tzinfo=timezone.utc))
+        # Registro que empezó después de la lectura: hay un tramo sin anotar, no se estima.
+        inicio.return_value = datetime(2026, 11, 18, 15, 0, tzinfo=timezone.utc)
+        with TemporaryDirectory() as folder:
+            file = Path(folder) / "billing.json"
+            file.write_text(json.dumps({"at": "2026-11-18T14:30:00+00:00", "available": 3.36}))
+            with patch("zero.pooledge_credit.BILLING_FILE", file):
+                self.assertEqual(credit_status(self.record, self.now)["state"], "billing_stale")
+        inicio.return_value = datetime(2026, 11, 1, tzinfo=timezone.utc)
+        gasto.side_effect = PermissionError()
+        with TemporaryDirectory() as folder:
+            file = Path(folder) / "billing.json"
+            file.write_text(json.dumps({"at": "2026-11-18T14:30:00+00:00", "available": 3.36}))
+            with patch("zero.pooledge_credit.BILLING_FILE", file):
+                self.assertEqual(credit_status(self.record, self.now)["state"], "billing_stale")
 
     @patch("zero.pooledge_credit.source", return_value=(None, None))
     def test_without_admin_key_deducts_local_consumption(self, _):

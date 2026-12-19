@@ -93,6 +93,11 @@ def hay_registro(ruta: Optional[Any] = None) -> bool:
     return _ruta(ruta).exists()
 
 
+def registro_desde(*, ruta: Optional[Any] = None) -> Optional[datetime]:
+    """Hora de la primera llamada anotada (cualquier cliente); None si no hay registro."""
+    return min((f["_ts"] for f in _filas(None, ruta)), default=None)
+
+
 def gasto_desde(cliente: str, desde: datetime, *, ruta: Optional[Any] = None) -> float:
     """USD gastados por `cliente` desde `desde` (las llamadas sin precio suman 0)."""
     return sum(f.get("costo_usd") or 0.0 for f in _filas(cliente, ruta) if f["_ts"] >= desde)
