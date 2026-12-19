@@ -56,7 +56,6 @@ class PreciosPorDefecto(unittest.TestCase):
         zero.converse_result("tienda", "¿cuánto cuesta el martillo?")
         prompt = be.prompts[-1]
         self.assertIn("Puedes decir el precio unitario", prompt)
-        self.assertIn("IVA incluido", prompt)
         self.assertIn("No calcules totales", prompt)
         self.assertNotIn("No entregues montos", prompt)
 
@@ -76,9 +75,9 @@ class PreciosPorDefecto(unittest.TestCase):
         result = zero.converse_result("tienda", "precio de dos martillo")
         self.assertNotIn("quote", result)
 
-    def test_poolege_no_cambia_con_el_default_nuevo(self):
+    def test_pooledge_no_cambia_con_el_default_nuevo(self):
         def prompts(default):
-            with mock.patch("zero.orchestrator.QUOTE_MODE_DEFAULT", default):
+            with mock.patch("zero.config.QUOTE_MODE_DEFAULT", default):
                 zero, be = _zero("losetaschile")
                 respuestas = [zero.converse_result("losetaschile", m)
                               for m in ("¿cuánto cuesta el martillo?", "cotízame 50 bordes")]
@@ -102,6 +101,74 @@ class PreciosPorDefecto(unittest.TestCase):
         mal = ensayo.evaluar(caso, {"reply": "El taladro cuesta $29.990.", "intent": "pricing"},
                              CATALOGO, "")
         self.assertEqual(mal["veredicto"], "revisar")
+
+
+class Correcciones(unittest.TestCase):
+    def _guardar(self, client, mem, **kw):
+        import api
+        body = api.AgentProfileBody(**kw)
+        with mock.patch.object(api, "make_memory", return_value=mem):
+            return api.set_agent_profile(client, body)
+
+    def test_guardar_solo_el_tono_no_congela_el_default(self):
+        mem = SessionMemory(None)
+        mem.register_client("tienda", "STARTER")
+        r = self._guardar("tienda", mem, tone="cercano", quote_mode="precios")
+        self.assertNotIn("quote_mode", r["profile"])
+        self.assertNotIn("quote_mode", mem.get_client_agent_profile("tienda"))
+
+    def test_guardar_otro_modo_si_se_persiste(self):
+        mem = SessionMemory(None)
+        mem.register_client("tienda", "STARTER")
+        r = self._guardar("tienda", mem, quote_mode="manual")
+        self.assertEqual(r["profile"]["quote_mode"], "manual")
+
+    def test_guardar_sin_modo_en_zeroai_y_pooledge_no_persiste_nada(self):
+        for cid in ("zeroai", "losetaschile"):
+            mem = SessionMemory(None)
+            mem.register_client(cid, "STARTER")
+            r = self._guardar(cid, mem, tone="x", quote_mode="manual")
+            self.assertNotIn("quote_mode", r["profile"], cid)
+
+    def test_readiness_y_perfil_muestran_el_modo_efectivo(self):
+        import api
+        for cid, esperado in (("tienda", "precios"), ("losetaschile", "manual"), ("zeroai", "manual")):
+            mem = SessionMemory(None)
+            mem.register_client(cid, "STARTER")
+            with mock.patch.object(api, "make_memory", return_value=mem):
+                self.assertEqual(api.whatsapp_client_readiness(cid)["quote_mode"], esperado, cid)
+                self.assertEqual(api.get_agent_profile(cid)["quote_mode_efectivo"], esperado, cid)
+
+    def test_zeroai_sin_perfil_sigue_en_manual(self):
+        zero, be = _zero("zeroai")
+        zero.converse_result("zeroai", "¿cuánto cuesta el martillo?")
+        self.assertIn("No entregues montos", be.prompts[-1])
+        self.assertNotIn("Puedes decir el precio unitario", be.prompts[-1])
+
+    def test_zeroai_con_perfil_explicito_precios_se_respeta(self):
+        zero, be = _zero("zeroai", {"quote_mode": "precios"})
+        zero.converse_result("zeroai", "¿cuánto cuesta el martillo?")
+        self.assertIn("Puedes decir el precio unitario", be.prompts[-1])
+
+    def test_presupuestos_activos_sin_deteccion_deriva_en_vez_de_precio_suelto(self):
+        zero, be = _zero("tienda")
+        zero.memory.clients["tienda"]["reglas"] = {"presupuestos_activos": True}
+        with mock.patch("zero.presupuestos.desde_mensaje", return_value=None):
+            zero.converse_result("tienda", "cotízame 50 martillos")
+            self.assertIn("No entregues montos", be.prompts[-1])
+            zero.converse_result("tienda", "¿cuánto cuesta el martillo?")
+            self.assertIn("Puedes decir el precio unitario", be.prompts[-1])
+
+    def test_iva_solo_se_afirma_si_el_negocio_lo_declaro(self):
+        zero, be = _zero("tienda")
+        zero.converse_result("tienda", "¿cuánto cuesta el martillo?")
+        self.assertNotIn("IVA", be.prompts[-1].split("Puedes decir")[1].split("Nunca inventes")[0])
+        zero.memory.clients["tienda"]["reglas"] = {"precios_con_iva": True}
+        zero.converse_result("tienda", "¿cuánto cuesta el martillo?")
+        self.assertIn("IVA incluido", be.prompts[-1])
+        zero.memory.clients["tienda"]["reglas"] = {"precios_con_iva": False}
+        zero.converse_result("tienda", "¿cuánto cuesta el martillo?")
+        self.assertIn("se le suma IVA", be.prompts[-1])
 
 
 if __name__ == "__main__":

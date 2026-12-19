@@ -76,7 +76,7 @@ function useAgentProfileForm(client, profileQ) {
   useEffect(() => {
     setProfile({ tone: profileQ.data?.profile?.tone || '', instructions: profileQ.data?.profile?.instructions || '',
       whatsapp_number: profileQ.data?.profile?.whatsapp_number || '',
-      quote_mode: profileQ.data?.profile?.quote_mode || 'precios',
+      quote_mode: profileQ.data?.profile?.quote_mode || profileQ.data?.quote_mode_efectivo || 'precios',
       response_mode: profileQ.data?.profile?.response_mode || (client === 'zeroai' ? 'automatic' : 'manual') })
   }, [client, profileQ.data])
 
@@ -91,7 +91,7 @@ function useAgentProfileForm(client, profileQ) {
   })
   const saved = profileQ.data?.profile || {}
   // Mismo criterio que antes, separado por tarjeta para avisar de lo que no se ve.
-  const dirtyModes = profile.quote_mode !== (saved.quote_mode || 'precios') ||
+  const dirtyModes = profile.quote_mode !== (saved.quote_mode || profileQ.data?.quote_mode_efectivo || 'precios') ||
     profile.response_mode !== (saved.response_mode || 'automatic')
   const dirtyRules = profile.tone !== (saved.tone || '') || profile.instructions !== (saved.instructions || '') ||
     profile.whatsapp_number !== (saved.whatsapp_number || '')

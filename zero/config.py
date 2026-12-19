@@ -417,6 +417,10 @@ LOSETASCHILE_DISCOUNT_MAX_PCT = 30
 # cotización completa con revisión. El modo de RESPUESTA no cambia: el número de ZeroAI no
 # tiene perfil guardado y dejaría de contestar.
 QUOTE_MODE_DEFAULT = "precios"
+# Excepciones al default por cliente (sin perfil guardado). El agente propio de ZeroAI
+# (`zeroai`) no entrega montos: su ficha (docs/ficha-zeroai.md) prohíbe dar cifras por
+# WhatsApp, y cambiarlo requiere autorización de Diego. Un perfil explícito manda.
+QUOTE_MODE_POR_CLIENTE = {"zeroai": "manual"}
 QUOTE_REVIEW_REQUIRED_CLIENT_IDS = frozenset({"losetaschile"})
 
 # Nombre que el dashboard muestra para un cliente cuando no coincide con su id.

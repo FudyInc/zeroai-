@@ -26,7 +26,7 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUE
                      REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
                      REVIEW_GROUP_NOTICE_RETRY_MINUTES, REVIEW_GROUP_NOTICE_TEMPLATE,
                      REVIEW_GROUP_UNCONFIRMED_MARK,
-                     QUOTE_MODE_DEFAULT, WHATSAPP_UNREADABLE_HANDOFF_HOURS,
+                     WHATSAPP_UNREADABLE_HANDOFF_HOURS,
     LOSETASCHILE_CHOICE_STYLE,
     LOSETASCHILE_PAVER_PRICE_IDS,
     LOSETASCHILE_FULGET_REPLY, LOSETASCHILE_GREETING_TAIL,
@@ -91,9 +91,9 @@ from .losetas_polls import (DELIVERY_POLL_QUESTION as LOSETAS_DELIVERY_POLL_QUES
                             paver_review_reply, paver_review_sentence, paver_review_status,
                             border_review_sentence, review_thanks, unknown_option_named,
                             WHATSAPP_WEB_POLL_KEYS)
-from .client_data import client_data, regla_de
+from .client_data import client_data, effective_quote_mode, regla_de
 from .memory import SessionMemory
-from .quotes import (compute_quote, extract_request, format_quote,
+from .quotes import (_fold, compute_quote, extract_request, format_quote,
                      normalize_pricing)
 from .pool_border import (has_pool_size, POOL_PHOTO_MARKER, POOL_PHOTO_REQUEST, POOL_SIZE_CONFIRMATION, _MEASUREMENT_QUESTION as POOL_MEASUREMENT_QUESTION,
                           pool_photo_followup, roman_pool,
@@ -123,6 +123,10 @@ _QUOTE_REQUEST_RE = re.compile(
     r"\b(precio|precios|costo|costos|cu[aá]nto|valor|cotiza\w*|presupuesto)\b",
     re.IGNORECASE,
 )
+
+# Pedir cotizar o un presupuesto (sin acentos): con presupuestos activos y sin poder armarlo,
+# se deriva a una persona. Preguntar «precio» o «cuánto» NO entra: eso es precio unitario.
+_BUDGET_REQUEST_RE = re.compile(r"\b(cotiza\w*|presupuesto)\b", re.IGNORECASE)
 
 _HUMAN_REQUEST_RE = re.compile(
     r"\b(?:hablar|conversar|comunicarme|contactarme|atenderme)\s+con\s+(?:un[ao]?\s+)?(?:humano|persona|asesor[ae]?|vendedor[ae]?)\b"
@@ -1917,9 +1921,7 @@ class Zero:
             return {"reply": ("Para preparar su presupuesto necesito confirmar "
                               "productos, cantidades y la dirección completa de entrega. "
                               "¿Me comparte esos datos?"), "intent": "pricing"}
-        quote_mode = profile.get("quote_mode") or QUOTE_MODE_DEFAULT
-        if quote_mode == "precios" and client_data(self.memory, client_id).rules()["quote_review_required"]:
-            quote_mode = "manual"      # PoolEdge: cotización completa con revisión, sin precio suelto
+        quote_mode = effective_quote_mode(client_id, profile)
         # Presupuestos genéricos (zero/presupuestos.py): con `presupuestos_activos` el código
         # arma el presupuesto desde el catálogo y va al grupo del dueño (handle_inbound); al
         # cliente, solo el acuse. Nunca un presupuesto sin revisión, ni el modelo con montos.
@@ -1931,7 +1933,8 @@ class Zero:
             if budget:
                 return {"reply": PRESUPUESTO_ACUSE_CLIENTE, "intent": "pricing",
                         "presupuesto": budget}
-            if quote_mode == "automatic":
+            # Un pedido de cotización que no se pudo armar deriva a una persona: sin precio suelto.
+            if quote_mode == "automatic" or (quote_mode == "precios" and _BUDGET_REQUEST_RE.search(_fold(message))):
                 quote_mode = "manual"
         quote = (compute_quote(pricing, extract_request(message, pricing))
                  if pricing["items"] and quote_mode == "automatic"
@@ -1972,11 +1975,12 @@ class Zero:
                              "calculado con los ítems que pidió: preséntalo en una frase "
                              "y NO repitas ni inventes montos.")
         elif quote_mode == "precios":
-            con_iva = client_data(self.memory, client_id).regla("precios_con_iva") is not False
+            datos = client_data(self.memory, client_id)
+            nota_iva = ("" if not datos.regla_declarada("precios_con_iva") else
+                        " (precio final, IVA incluido)" if datos.regla("precios_con_iva") is not False
+                        else " (precio neto: se le suma IVA)")
             instructions += (" Puedes decir el precio unitario de cualquier producto del catálogo de "
-                             "la ficha, tal como figura" +
-                             (" (precio final, IVA incluido)." if con_iva else
-                              " (precio neto: se le suma IVA).") +
+                             "la ficha, tal como figura" + nota_iva + "."
                              " Nunca inventes un precio: si el producto no está en el catálogo, no "
                              "des ningún monto y ofrece consultarlo con una persona. No calcules "
                              "totales, subtotales ni presupuestos de varias unidades; si piden "
