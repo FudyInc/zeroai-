@@ -39,6 +39,9 @@ cp deploy/zero-aviso-falla@.user.service ~/.config/systemd/user/zero-aviso-falla
 Anti-spam: el mismo aviso de la misma unidad no se repite antes de
 `AVISO_FALLA_REPETIR_MINUTOS` (`zero/config.py`).
 
+`RestartSteps=` y `RestartMaxDelaySec=` exigen systemd >= 254 (`systemctl --version`); en
+versiones menores se ignoran con un warning y queda el `RestartSec` fijo.
+
 Un servicio con `Restart=` que se reinicia en bucle no pasa por `failed`, así que
 `OnFailure=` solo salta en los que tienen límite de arranques (dashboard). El backend y el
 túnel no se rinden nunca (atienden clientes) y su bucle lo detecta `revisar-salud.py`

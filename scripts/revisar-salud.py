@@ -428,7 +428,10 @@ def revisar() -> list:
     vigiladas = [(s, False) for s in servicios] + ([("zero-dashboard", True)] if dashboard_usuario else [])
     fallas.extend(salud_infra.revisar_reinicios(vigiladas, estado_infra, SALUD_REINICIOS_MAX_ENTRE_REVISIONES))
     salud_infra.grabar_estado(estado_infra)
-    fallas.extend(salud_infra.revisar_timers(SALUD_TIMERS_DIARIOS, SALUD_TIMER_MAX_HORAS))
+    # Sin bus de usuario (servidor: ZERO_SALUD_DASHBOARD_USUARIO=0) no se pueden mirar los
+    # timers de usuario; los de sistema sí.
+    timers = [(u, usr) for u, usr in SALUD_TIMERS_DIARIOS if dashboard_usuario or not usr]
+    fallas.extend(salud_infra.revisar_timers(timers, SALUD_TIMER_MAX_HORAS))
     fallas.extend(salud_infra.revisar_canal_de_aviso())
     # 401 = vivo y pidiendo login. Solo un fallo de conexión es problema.
     if not _http("http://localhost:8800/api/config", (200, 401)):

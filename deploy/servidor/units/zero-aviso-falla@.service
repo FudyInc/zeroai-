@@ -5,6 +5,8 @@ ConditionPathExists=/srv/zero/zeroai/.env
 [Service]
 Type=oneshot
 User=zero
+# Para leer el journal de las unidades que fallaron.
+SupplementaryGroups=systemd-journal
 WorkingDirectory=/srv/zero/zeroai
 EnvironmentFile=/srv/zero/zeroai/.env
 # Se engancha con OnFailure=zero-aviso-falla@%n.service en backend, respaldo, salud, etc.

@@ -91,13 +91,17 @@ def revisar_timers(timers: Sequence[Tuple[str, bool]], max_horas: float, ahora: 
     """Falla si un timer diario cargado no se disparó hace más de `max_horas`.
 
     Los que no existen en esta máquina se saltan (el servidor no tiene dia ni golden)."""
+    from zero.salud_clientes import NO_URGENTE
     ahora = time.time() if ahora is None else ahora
     fallas: List[str] = []
     for unidad, usuario in timers:
         try:
-            p = _show(unidad, ["LoadState", "ActiveState", "LastTriggerUSec"], usuario, run)
+            p = _show(unidad, ["LoadState", "ActiveState", "LastTriggerUSec", "ActiveEnterTimestamp"],
+                      usuario, run)
         except Exception as e:     # noqa: BLE001
-            fallas.append(f"no se pudo consultar el timer {unidad}: {e}")
+            # Sin bus de usuario (servidor, o un cron sin sesión) no es una caída de ZERO.
+            sin_bus = "connect to bus" in str(e).lower()
+            fallas.append((NO_URGENTE if sin_bus else "") + f"no se pudo consultar el timer {unidad}: {e}")
             continue
         if p.get("LoadState") != "loaded":
             continue
@@ -106,7 +110,12 @@ def revisar_timers(timers: Sequence[Tuple[str, bool]], max_horas: float, ahora: 
             continue
         ts = p.get("LastTriggerUSec", "").lstrip("@")
         if not ts.replace(".", "").isdigit() or float(ts) <= 0:
-            fallas.append(f"el timer {unidad} nunca se ha disparado")
+            # Recién activado y aún dentro del plazo: es línea base, no una falla.
+            desde = p.get("ActiveEnterTimestamp", "").lstrip("@")
+            if not desde.replace(".", "").isdigit() or (ahora - float(desde)) / 3600 <= max_horas:
+                fallas.append(NO_URGENTE + f"el timer {unidad} aún no se ha disparado (activo hace menos de {max_horas:g} h)")
+            else:
+                fallas.append(f"el timer {unidad} nunca se ha disparado")
         elif (ahora - float(ts)) / 3600 > max_horas:
             fallas.append(f"el timer {unidad} no se dispara hace más de {max_horas:g} h")
     return fallas

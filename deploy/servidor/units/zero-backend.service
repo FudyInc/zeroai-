@@ -5,6 +5,8 @@ Wants=network-online.target
 # No arranca sin .env: sin él no hay claves ni login y el backend quedaría abierto.
 ConditionPathExists=/srv/zero/zeroai/.env
 
+# OnFailure= solo cubre que ExecStart no se pueda ejecutar o que se agote un límite: con
+# StartLimitIntervalSec=0 la unidad nunca llega a `failed` en un bucle de caídas.
 StartLimitIntervalSec=0
 OnFailure=zero-aviso-falla@%n.service
 

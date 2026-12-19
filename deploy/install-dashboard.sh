@@ -36,6 +36,11 @@ mkdir -p "$UNIT_DIR"
 sed "s#__NODE_BIN__#$NODE_BIN#g" \
   "$REPO/deploy/zero-dashboard.user.service" > "$UNIT_DIR/zero-dashboard.service"
 
+if [ ! -f "$UNIT_DIR/zero-aviso-falla@.service" ]; then
+  echo "==> Instalando la plantilla de aviso por falla (OnFailure=)..."
+  cp "$REPO/deploy/zero-aviso-falla@.user.service" "$UNIT_DIR/zero-aviso-falla@.service"
+fi
+
 echo "==> Activando arranque en el boot (linger)..."
 loginctl enable-linger "$USER"
 

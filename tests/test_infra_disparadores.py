@@ -74,6 +74,41 @@ class Timers(unittest.TestCase):
     def test_nunca_disparado_falla(self):
         self.assertEqual(len(self._f("LoadState=loaded\nActiveState=active\nLastTriggerUSec=\n")), 1)
 
+    def test_nunca_disparado_pero_recien_activo_es_linea_base(self):
+        f = self._f(f"LoadState=loaded\nActiveState=active\nLastTriggerUSec=\nActiveEnterTimestamp=@{self.AHORA - 3600}\n")
+        self.assertEqual(len(f), 1)
+        self.assertTrue(f[0].startswith(NO_URGENTE))
+        viejo = self._f(f"LoadState=loaded\nActiveState=active\nLastTriggerUSec=\nActiveEnterTimestamp=@{self.AHORA - 40 * 3600}\n")
+        self.assertEqual(viejo, ["el timer zero-dia.timer nunca se ha disparado"])
+
+    def test_sin_bus_de_usuario_nunca_es_urgente(self):
+        f = salud_infra.revisar_timers([("zero-dia.timer", True)], 36, self.AHORA,
+                                       _run(codigo=1, err="Failed to connect to bus: No medium found"))
+        self.assertEqual(len(f), 1)
+        self.assertTrue(f[0].startswith(NO_URGENTE))
+
+    def test_servidor_salta_los_timers_de_usuario(self):
+        salud = _script("revisar-salud")
+        run = mock.Mock(return_value=SimpleNamespace(
+            returncode=1, stdout="", stderr="Failed to connect to bus"))
+        env = {"ZERO_SALUD_DASHBOARD_USUARIO": "0", "ZERO_SALUD_SERVICIOS": "zero-backend"}
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(
+                os.environ, dict(env, ZERO_SALUD_ESTADO=d + "/s.json", WHATSAPP_PROVIDER="meta",
+                                 OWNER_EMAIL_TO="a@b.cl")), \
+                mock.patch.object(salud, "_servicio", return_value=True), \
+                mock.patch.object(salud, "_http", return_value=True), \
+                mock.patch.object(salud, "_estado_retenido", return_value=[]), \
+                mock.patch.object(salud, "_anthropic_principal", return_value=True), \
+                mock.patch.object(salud, "_corrio_en_mock", return_value=[]), \
+                mock.patch.object(salud, "_dia_autonomo", return_value=[]), \
+                mock.patch.object(salud, "_leer_memoria", side_effect=OSError), \
+                mock.patch.object(salud.salud_infra, "_show", wraps=lambda u, p, usr, r=None: (_ for _ in ()).throw(
+                    RuntimeError("Failed to connect to bus")) if usr else {"LoadState": "not-found", "NRestarts": "0"}) as show:
+            salud.os.environ["ANTHROPIC_API_KEY"] = "x"
+            fallas = salud.revisar()
+        self.assertFalse([c for c in show.call_args_list if c[0][2]])   # ninguna consulta --user
+        self.assertFalse([f for f in fallas if "bus" in f.lower()])
+
     def test_inactivo_falla_y_no_instalado_se_salta(self):
         self.assertEqual(self._f("LoadState=loaded\nActiveState=inactive\nLastTriggerUSec=\n"),
                          ["el timer zero-dia.timer no está activo"])
