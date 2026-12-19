@@ -32,7 +32,7 @@ from zoneinfo import ZoneInfo
 
 from . import consumo
 from .alerts import notify_owner
-from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_SALUDO_ANUNCIO,
+from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_CIERRES_SIN_RESPUESTA, LOSETASCHILE_SALUDO_ANUNCIO,
                      LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA, LOSETASCHILE_BORDER_MODELS, LOSETASCHILE_PAVER_PRICE_IDS,
                      LOSETASCHILE_PRICE_ID_CONTRAESQUINA, LOSETASCHILE_PRICE_ID_CURVA,
                      LOSETASCHILE_PRICE_ID_EXTENSION)
@@ -433,6 +433,19 @@ def _bloques_usuario(user: str) -> List[Dict[str, Any]]:
             {"type": "text", "text": user[corte:]}]
 
 
+class TopeDiarioAlcanzado(RuntimeError):
+    """El agente ya gastó hoy el tope diario configurado."""
+
+
+def _system_con_cache(system: str) -> List[Dict[str, Any]]:
+    """El manual del agente, cacheado con el TTL de la config (1 h: es igual para todos los chats)."""
+    cache: Dict[str, Any] = {"type": "ephemeral"}
+    ttl = str(LOSETASCHILE_AGENT.get("cache_ttl") or "")
+    if ttl == "1h":
+        cache["ttl"] = "1h"
+    return [{"type": "text", "text": system, "cache_control": cache}]
+
+
 def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
     """Una llamada a Claude con salida JSON; levanta si no hay respuesta usable."""
     import anthropic  # perezoso: solo en el camino real
@@ -441,12 +454,15 @@ def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
     key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
     if not key:
         raise RuntimeError("Falta ANTHROPIC_API_KEY para el agente")
+    tope = cfg.get("tope_diario_usd")
+    if tope is not None and consumo.gasto_hoy("losetaschile") >= float(tope):
+        raise TopeDiarioAlcanzado(f"Tope diario de USD {float(tope):.2f} alcanzado")
     client = anthropic.Anthropic(api_key=key, base_url="https://api.anthropic.com",
                                  timeout=float(cfg["timeout_s"]), max_retries=1)
     try:
         msg = client.messages.create(
             model=cfg["model"], max_tokens=int(cfg["max_tokens"]),
-            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            system=_system_con_cache(system),
             messages=[{"role": "user", "content": _bloques_usuario(user)}],
             output_config={"effort": cfg["effort"],
                            "format": {"type": "json_schema", "schema": ESQUEMA}},
@@ -467,6 +483,17 @@ def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
 
 
 
+def es_cierre_sin_respuesta(message: str, history: List[Dict[str, Any]]) -> bool:
+    """«Gracias», 👍 o un sticker después de que el agente habló: no se paga una respuesta."""
+    texto = " ".join(str(message or "").split()).casefold()
+    if not texto:
+        return False
+    solo_emojis = not any(ch.isalnum() for ch in texto) and not any(ch in "?¿" for ch in texto)
+    if not (solo_emojis or any(re.match(p, texto) for p in LOSETASCHILE_CIERRES_SIN_RESPUESTA)):
+        return False
+    return any(t.get("role") == "agent" for t in (history or [])[-6:])
+
+
 def es_saludo_de_anuncio(message: str, history: List[Dict[str, Any]]) -> bool:
     """Primer mensaje del chat y es el texto fijo del anuncio: se contesta sin el modelo."""
     if any(str(t.get("text") or "").strip() for t in history or []):
@@ -483,6 +510,9 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
     if es_saludo_de_anuncio(message, history):
         return _a_res({"mensaje": f"{saludo}. {LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA}",
                        "acciones": [{"tipo": "catalogo_bordes"}]}, pricing, history, message)
+    if es_cierre_sin_respuesta(message, history):
+        # Se guarda el mensaje y no se responde: el orquestador lo trata como «esperar».
+        return {"reply": "", "intent": "qualification", "wait": True}
     system = sistema(knowledge, pricing, saludo)
     chat = _turnos(history, int(LOSETASCHILE_AGENT["turnos_historial"]))
     momento = (ahora or datetime.now(timezone.utc)).astimezone(_CHILE)
@@ -509,8 +539,15 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
                                           pricing=pricing, nombres=nombres)
     except Exception as exc:  # el cliente no recibe nada; el equipo lo ve en Atención
         logging.warning("agente PoolEdge sin respuesta: %s", exc)
-        motivo = ("Sin saldo en Anthropic" if consumo.es_falta_de_saldo(exc)
-                  else "El agente no pudo redactar una respuesta")
+        if isinstance(exc, TopeDiarioAlcanzado):
+            motivo = "Tope diario de gasto del agente alcanzado"
+            notify_owner("⚠️ El agente de PoolEdge llegó al tope de gasto de hoy "
+                         f"(USD {float(LOSETASCHILE_AGENT.get('tope_diario_usd') or 0):.2f}). "
+                         "Hasta medianoche los mensajes nuevos quedan en Atención.",
+                         kind="tope_diario_claude", throttle_minutes=12 * 60)
+        else:
+            motivo = ("Sin saldo en Anthropic" if consumo.es_falta_de_saldo(exc)
+                      else "El agente no pudo redactar una respuesta")
         return {"reply": "", "intent": "handoff", "review_reason": motivo}
     if problemas:
         return {"reply": "", "intent": "handoff",

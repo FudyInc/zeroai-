@@ -69,6 +69,21 @@ WHATSAPP_INBOUND_CLOCK_SKEW_SECONDS = 60
 # escribió después (lo verifica _guard_event_send leyendo el chat).
 WHATSAPP_LATE_REPLY_ACCOUNTS = ("56964537891",)  # WhatsApp público de PoolEdge
 WHATSAPP_LATE_REPLY_MAX_AGE_SECONDS = 12 * 3600
+# Ráfagas (Diego, 2026-12-19): el cliente suele escribir varios mensajes seguidos. Se espera
+# este silencio del chat antes de responder y se contesta una sola vez al último mensaje
+# (el agente lee el chat completo). Ahorra llamadas al modelo de pago.
+WHATSAPP_INBOUND_DEBOUNCE_SECONDS = 20
+WHATSAPP_DEBOUNCE_ACCOUNTS = ("56964537891",)  # WhatsApp público de PoolEdge
+# Fallas pasajeras (red, Supabase, puente caído): el mensaje vuelve a la cola en vez de quedar
+# sin respuesta. Antes de responder el agente relee el chat, así que no duplica envíos.
+WHATSAPP_INBOUND_RETRY = {
+    "intentos": 3,
+    "espera_s": 120,
+    "marcas": ("temporary failure", "name resolution", "timed out", "timeout",
+               "connection reset", "connection refused", "urlopen error",
+               "no pude contactar a supabase", "http 502", "http 503", "http 504",
+               "overloaded", "puente whatsapp web"),
+}
 
 # Entrega "humana" de las respuestas AUTOMÁTICAS del agente por WhatsApp Web: un
 # bloque único y instantáneo delata a un bot. Se parte en pocos mensajes y se
@@ -694,15 +709,30 @@ LOSETASCHILE_AGENT = {
     # una versión más corta una vez; si sigue larga se envía igual (no es un error de datos).
     "max_caracteres": 280,
     "max_burbujas": 2,
+    # Ahorro (Diego, 2026-12-19). El manual del agente es igual para todos los chats: con
+    # caché de 1 hora se escribe una vez por hora en vez de una vez cada 5 minutos sin tráfico.
+    "cache_ttl": "1h",
+    # Tope de gasto por día (hora de Chile). Al alcanzarlo, los mensajes pasan a Atención
+    # y se avisa a Diego; el saldo dura aunque haya un día raro.
+    "tope_diario_usd": 1.0,
 }
+# Cierres que no necesitan respuesta («gracias», 👍, stickers) cuando el agente ya habló en
+# el chat: se guarda el mensaje y no se llama al modelo. Silencio antes que error.
+LOSETASCHILE_CIERRES_SIN_RESPUESTA = (
+    r"^(?:(?:muchas|mil)\s+)?gracias(?:\s+(?:de\s+todos\s+modos|de\s+todas\s+formas|igual|"
+    r"a\s+usted|a\s+ti|nuevamente))?[\s!.¡🙏👍🏻🏼🏽🏾🏿😊🙂☺️]*$",
+    r"^\[(?:sticker|reaction|revoked|e2e_notification|notification_template|protocol)\]$",
+)
 # Consumo del LLM de pago (zero/consumo.py): USD por millón de tokens, precios oficiales
 # de Anthropic. Un modelo que no está aquí se registra igual, sin costo (no se inventa).
 LLM_PRECIOS_USD_POR_MTOK = {
-    "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0},
+    "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0,
+                        "cache_write_1h": 8.0},
     # Sonnet 5.5, el motor del agente general de WhatsApp. Derivado de lo medido el
     # 2026-11-11 (~3 200 entrada + ~100 salida = 0,0074 USD sin caché) y de la
     # proporción 1:2 frente a Opus; confirmar contra el precio oficial.
-    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.10, "cache_write": 2.5},
+    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.10, "cache_write": 2.5,
+                          "cache_write_1h": 4.0},
 }
 # A nombre de quién se anota el consumo de AnthropicBackend cuando nadie dice otra cosa.
 CONSUMO_CLIENTE_DEFAULT = "whatsapp-general"
