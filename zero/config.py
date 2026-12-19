@@ -496,6 +496,13 @@ LOSETASCHILE_PAVER_PIECE_SIZES = {
     "deck-madera-50x50": "50x50",
     "extension-borde-piscina": "50x50",
 }
+# Video de colores (Diego, 2026-12-19): «lo hace más profesional». Cuando el agente
+# envía la imagen de la gama, antes manda este video vertical (7 s, render de Blender)
+# del borde en cada color. Es complementario: si el video falla, la imagen con la
+# pregunta sale igual. Archivo en frontend/public/catalog/losetaschile/.
+LOSETASCHILE_COLOR_VIDEO = "colores-borde-vertical.mp4"
+LOSETASCHILE_COLOR_VIDEO_CAPTION = "Así se ven los colores del borde de piscina."
+LOSETASCHILE_COLOR_VIDEO_WITH_IMAGES = frozenset({"gama-bordes-piscina.jpeg"})
 # Catálogos PDF de diseño (frontend/public/catalog/losetaschile/) con los precios
 # impresos en cada uno. Se envía el PDF solo si TODOS coinciden con la lista vigente;
 # si alguno difiere o falta, se envía el catálogo generado con los precios de la lista.
