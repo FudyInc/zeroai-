@@ -201,3 +201,26 @@ class ConsumoDelBackend(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TopeYModoDeLaCorrida(unittest.TestCase):
+    """`--tope-usd` baja el tope solo para una corrida y el informe dice modo y tope."""
+
+    def test_el_argumento_se_parsea(self):
+        with mock.patch.object(ensayo, "correr", side_effect=SystemExit(0)) as correr:
+            with self.assertRaises(SystemExit):
+                ensayo.main(["--tope-usd", "0.4"])
+        self.assertEqual(correr.call_args[0][0].tope_usd, 0.4)
+        self.assertEqual(config.ENSAYO_TOPE_USD, 2.0)   # el default de config no cambia
+
+    def test_tope_nan_o_negativo_se_rechaza(self):
+        for malo in ("nan", "-1"):
+            with self.subTest(malo=malo), self.assertRaises(SystemExit):
+                ensayo.correr(SimpleNamespace(solo_alta=True, env="/no/existe/.env", tope_usd=float(malo)))
+
+    def test_informe_dice_modo_y_tope(self):
+        datos = {"alta": {"pasos": [], "checklist": {"items": [], "listo": False}},
+                 "resultados": [], "modelo": "claude-opus-5-5", "quote_mode": "precios", "tope_usd": 0.4}
+        texto = ensayo.informe(datos, "2026-12-19")
+        self.assertIn("Modo de cotización: **precios**", texto)
+        self.assertIn("US$ 0.4", texto)

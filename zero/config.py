@@ -134,6 +134,42 @@ REVIEW_GROUP_NOTICE_RETRY_MINUTES = 30
 # Un envío "sin confirmación" puede haber llegado: se cuenta como enviado, no se reintenta.
 REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 
+# --- Derivación a una persona para CUALQUIER negocio (pedido de Diego, 2026-12-19) -----------
+# Cuando el cliente pide una persona o el agente no sabe responder, alguien del negocio debe
+# enterarse: el aviso (mismo texto que el del grupo) va al grupo de revisión del negocio
+# (<CLIENTE>_REVIEW_GROUP_ID) y/o al WhatsApp del dueño, guardado en el perfil del agente
+# (`derivacion_whatsapp_dueno`), enviado desde el propio número del negocio. Si el negocio no
+# tiene ninguno de los dos, se avisa a ZeroAI (notify_owner): nunca «nadie se entera».
+# PoolEdge (`losetaschile`) no pasa por aquí: conserva su flujo propio.
+DERIVACION_CLIENTES_EXCLUIDOS = frozenset({"losetaschile"})
+# Cuando el agente no supo responder, el agente calla en ese chat por estas horas para que
+# responda la persona avisada (el perfil puede fijar `derivacion_pausa_horas`; 0 = no pausar).
+# Mismo plazo que la pausa por intervención del dueño. Pedir una persona pausa sin plazo.
+DERIVACION_PAUSA_HORAS = 12
+# Máximo que el perfil puede fijar (horas) y largo válido de un WhatsApp (dígitos con país).
+DERIVACION_PAUSA_MAX_HORAS = 24 * 30
+WHATSAPP_DIGITOS_MIN, WHATSAPP_DIGITOS_MAX = 8, 15
+# Lo que lee el cliente que pidió una persona. El de ZeroAI nombra a Diego porque es él quien
+# contesta ese número; para un negocio cualquiera, el genérico (honesto: alguien fue avisado).
+WHATSAPP_HUMAN_REQUEST_ACK_GENERICO = "Le paso su mensaje a una persona del equipo; le responde por este mismo chat."
+# (WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE se define junto a WHATSAPP_HUMAN_REQUEST_ACK, más abajo.)
+# Lo que lee el cliente cuando el agente no supo responder y el chat queda pausado: una persona
+# avisada responde. Sin plazos ni «ya lo vio».
+WHATSAPP_DERIVACION_NOTICES = (
+    "Su consulta quedó con una persona del equipo; le responde por este mismo chat.",
+    "Le paso su consulta a una persona del equipo para responderle bien; le escribe por este chat.",
+    "Una persona del equipo revisa su consulta y le responde por este mismo chat.",
+)
+# Aviso a ZeroAI cuando un negocio no tiene ni grupo ni WhatsApp del dueño configurado.
+# También cuando el aviso al negocio no pudo salir (sin número conectado o envío fallido).
+DERIVACION_SIN_DESTINO_TEMPLATE = (
+    "{empresa}: una consulta quedó para una persona y {problema}.\n"
+    "Cliente: {cliente} ({chat})\nPidió: {pidio}\nMotivo: {motivo}"
+)
+DERIVACION_PROBLEMA_SIN_DESTINO = "el negocio no tiene grupo de revisión ni WhatsApp del dueño configurado"
+DERIVACION_PROBLEMA_SIN_NUMERO = "no hay número del negocio conectado para avisarle"
+DERIVACION_PROBLEMA_ENVIO_FALLO = "el aviso al negocio falló"
+
 # Presupuestos genéricos (zero/presupuestos.py): SOLO textos. Las reglas que los gobiernan
 # (presupuestos_activos, precios_con_iva, despacho_por_comuna, ...) viven en
 # REGLAS_CLIENTE_DEFAULT. El borrador va al grupo del dueño; al cliente final solo el acuse.
@@ -275,6 +311,8 @@ WHATSAPP_ACTIVATION_PAUSE_DAYS = 7
 WHATSAPP_ACTIVATION_PAUSE_REASON = "Atendido mientras el agente estaba en manual"
 # Texto de Diego (2026-11-11) para quien pide una persona, reclama o insulta.
 WHATSAPP_HUMAN_REQUEST_ACK = "Le paso su mensaje a Diego, le responde él por aquí."
+# Por cliente; el resto usa WHATSAPP_HUMAN_REQUEST_ACK_GENERICO (derivación, 2026-12-19).
+WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE = {"zeroai": WHATSAPP_HUMAN_REQUEST_ACK}
 # Respuesta al cliente que cierra o rechaza («gracias, luego consulto», «no quiero nada»).
 WHATSAPP_CLOSING_REPLY = "Perfecto. Cuando quiera, retomamos por este chat."
 # Despacho consultado con un pedido de pastelones ya en revisión: el equipo lo cotiza

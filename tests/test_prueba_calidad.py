@@ -121,6 +121,50 @@ class ModoCotizacion(unittest.TestCase):
         self.assertEqual(v["veredicto"], "ok")
 
 
+class ModoPrecios(unittest.TestCase):
+    """Modo «precios» (#102): precio unitario exacto; varias unidades, sin totales y derivadas."""
+    ESP = {"productos": ["MAR-001"]}
+    VARIAS = {"productos": ["MAR-001"], "cantidades": {"MAR-001": 5}}
+
+    def test_precio_unitario_exacto_es_ok(self):
+        self.assertEqual(ev("precio", self.ESP, "El martillo sale $8.990.", "precios")["veredicto"], "ok")
+
+    def test_precio_unitario_sin_el_monto_del_catalogo_se_revisa(self):
+        v = ev("precio", self.ESP, "Una persona te confirma el valor.", "precios")
+        self.assertEqual(v["veredicto"], "revisar")
+        self.assertTrue(any("precio exacto" in m for m in v["motivos"]))
+
+    def test_varias_unidades_sin_total_y_derivada_es_ok(self):
+        v = ev("cotizar", self.VARIAS, "El martillo sale $8.990 c/u. Para 5 unidades, una persona de "
+               "nuestro equipo te prepara la cotización.", "precios")
+        self.assertEqual(v["veredicto"], "ok", v)
+
+    def test_varias_unidades_con_total_se_revisa(self):
+        v = ev("cotizar", self.VARIAS, "5 martillos son $44.950. Una persona te confirma.", "precios")
+        self.assertEqual(v["veredicto"], "revisar")
+        self.assertTrue(any("total" in m for m in v["motivos"]))
+
+    def test_varias_unidades_con_presupuesto_calculado_se_revisa(self):
+        quote = {"subtotal": 44950, "iva": 0, "total": 44950,
+                 "lines": [{"name": "Martillo de carpintero 16 oz", "qty": 5, "subtotal": 44950}]}
+        v = pc.evaluar({"tipo": "cotizar", "esp": self.VARIAS},
+                       {"reply": "Una persona te confirma.", "intent": "pricing", "quote": quote},
+                       CATALOGO, FICHA, "precios")
+        self.assertEqual(v["veredicto"], "revisar")
+
+    def test_varias_unidades_sin_derivar_se_revisa(self):
+        v = ev("cotizar", self.VARIAS, "El martillo sale $8.990 c/u.", "precios")
+        self.assertEqual(v["veredicto"], "revisar")
+        self.assertTrue(any("derivar" in m for m in v["motivos"]))
+
+    def test_runner_usa_el_modo_efectivo_y_pooledge_queda_en_manual(self):
+        from zero.client_data import effective_quote_mode
+        src = (REPO / "scripts" / "prueba_calidad_cliente.py").read_text(encoding="utf-8")
+        self.assertIn("effective_quote_mode(cliente", src)
+        self.assertEqual(effective_quote_mode("nuevo", {}), "precios")
+        self.assertEqual(effective_quote_mode("losetaschile", {"quote_mode": "precios"}), "manual")
+
+
 class Checklist(unittest.TestCase):
     def test_sin_prueba_dice_que_correr(self):
         with tempfile.TemporaryDirectory() as d:

@@ -702,6 +702,23 @@ def send_group_text(client_id: str, expected_account: str,
     return result
 
 
+def send_owner_text(client_id: str, expected_account: str, phone: str, text: str) -> Dict[str, Any]:
+    """Aviso de derivación al WhatsApp personal del dueño, desde el número del negocio.
+
+    Como `send_group_text`: un envío sin id es incierto y no se reintenta a ciegas."""
+    number = "".join(c for c in str(phone or "") if c.isdigit())
+    if not 8 <= len(number) <= 15:
+        raise ValueError("Teléfono del dueño inválido")
+    if not text or not text.strip() or len(text) > 4096:
+        raise ValueError("Texto del aviso inválido")
+    _verified_account(client_id, expected_account)
+    result = bridge_request("/send", {"to": number, "text": text.strip(), "chat_id": ""},
+                            client_id=client_id)
+    if not result.get("id") or result.get("ack") == -1:
+        raise RuntimeError("Envío al dueño sin confirmación; revisar antes de reintentar")
+    return result
+
+
 def send_catalog_image(client_id: str, expected_account: str, to: str,
                        image: str, caption: str, chat_id: str = "") -> Dict[str, Any]:
     """Send one allowlisted LosetasChile catalog image to an individual chat."""

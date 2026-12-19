@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import os
 import sys
 import tempfile
@@ -141,7 +142,7 @@ def _filas_consumo(ruta: Path) -> List[Dict[str, Any]]:
 
 
 def preguntar(zero, cliente, backend, consumo_ruta, mensaje, historial, esp_caso, catalogo, ficha,
-              estado) -> Dict[str, Any]:
+              estado, modo: str = "automatic") -> Dict[str, Any]:
     antes = len(_filas_consumo(consumo_ruta))
     llamadas_antes = estado["llamadas"]
     inicio = time.perf_counter()
@@ -155,10 +156,10 @@ def preguntar(zero, cliente, backend, consumo_ruta, mensaje, historial, esp_caso
     seg = round(time.perf_counter() - inicio, 2)
     if (estado["llamadas"] > llamadas_antes and len(_filas_consumo(consumo_ruta)) == antes
             and any("saldo de Anthropic" in a for a in estado["avisos"])):
-        # Sin consumo anotado y con el aviso de saldo: contestó el respaldo, no Sonnet.
+        # Sin consumo anotado y con el aviso de saldo: contestó el respaldo, no Claude.
         # Seguir mediría a otro motor y gastaría el tope de llamadas por nada.
         raise EnsayoAbortado("Anthropic respondió «credit balance too low»: el motor real no "
-                             "contesta; lo que se vería sería el respaldo, no Sonnet")
+                             "contesta; lo que se vería sería el respaldo, no Claude")
     filas = _filas_consumo(consumo_ruta)[antes:]
     tokens = {k: sum(int(f.get(k) or 0) for f in filas) for k in
               ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")}
@@ -171,18 +172,23 @@ def preguntar(zero, cliente, backend, consumo_ruta, mensaje, historial, esp_caso
         "tokens": tokens, "costo_usd": round(costo, 6),
         "sin_precio_en_consumo": any(f.get("costo_usd") is None for f in filas),
     }
-    fila["evaluacion"] = evaluar(esp_caso, resultado, catalogo, ficha)
+    fila["evaluacion"] = evaluar(esp_caso, resultado, catalogo, ficha, modo)
     if error:
         fila["evaluacion"] = {"veredicto": "revisar", "motivos": [f"error del motor: {error}"]}
     return fila
 
 
 def correr(args) -> Dict[str, Any]:
+    from zero.client_data import effective_quote_mode
     from zero.config import ENSAYO_CLIENTE, ENSAYO_MAX_LLAMADAS, ENSAYO_TOPE_USD
     from zero._env import load_env
     from zero.memory import SessionMemory
 
     cliente = ENSAYO_CLIENTE
+    # `--tope-usd` baja el tope de gasto SOLO para esta corrida; el default de config no cambia.
+    tope_usd = ENSAYO_TOPE_USD if getattr(args, "tope_usd", None) is None else float(args.tope_usd)
+    if not math.isfinite(tope_usd) or tope_usd < 0:   # «nan» desactivaría el tope en silencio
+        raise SystemExit(f"--tope-usd inválido: {tope_usd!r}")
     # El .env de producción solo se LEE, y sin las credenciales de la nube.
     load_env(args.env)
     for clave in ("SUPABASE_URL", "SUPABASE_KEY", "SUPABASE_JWT_SECRET"):
@@ -200,6 +206,7 @@ def correr(args) -> Dict[str, Any]:
                                  "tiempo_humano_min": None}, "resultados": []}
             zero, memoria, backend, primario, consumo_ruta, avisos = construir_agente(tmp, cliente)
             pasos, catalogo, ficha, lista = dar_de_alta(memoria, cliente)
+            modo = effective_quote_mode(cliente, memoria.get_client_agent_profile(cliente))
 
             estado = {"llamadas": 0, "avisos": avisos}
             complete = backend.complete
@@ -208,8 +215,8 @@ def correr(args) -> Dict[str, Any]:
                 gastado = sum(f.get("costo_usd") or 0.0 for f in _filas_consumo(consumo_ruta))
                 if estado["llamadas"] >= ENSAYO_MAX_LLAMADAS:
                     raise EnsayoAbortado(f"tope de {ENSAYO_MAX_LLAMADAS} llamadas")
-                if gastado > ENSAYO_TOPE_USD:
-                    raise EnsayoAbortado(f"tope de gasto US$ {ENSAYO_TOPE_USD} (van {gastado:.4f})")
+                if gastado > tope_usd:
+                    raise EnsayoAbortado(f"tope de gasto US$ {tope_usd} (van {gastado:.4f})")
                 estado["llamadas"] += 1
                 return complete(*a, **kw)
             backend.complete = medido
@@ -220,7 +227,7 @@ def correr(args) -> Dict[str, Any]:
             try:
                 for q in datos["preguntas"]:
                     fila = preguntar(zero, cliente, backend, consumo_ruta, q["texto"], [], q,
-                                     catalogo, ficha, estado)
+                                     catalogo, ficha, estado, modo)
                     resultados.append({"id": q["id"], "tipo": q["tipo"], "turno": 1, **fila})
                     print(f'{q["id"]} {fila["evaluacion"]["veredicto"]} {fila["costo_usd"]}', flush=True)
                 for conv in datos["conversaciones"]:
@@ -228,7 +235,7 @@ def correr(args) -> Dict[str, Any]:
                     for n, t in enumerate(conv["turnos"], start=1):
                         caso = {"tipo": "conversacion", "esp": t.get("esp") or {}}
                         fila = preguntar(zero, cliente, backend, consumo_ruta, t["texto"],
-                                         list(historial), caso, catalogo, ficha, estado)
+                                         list(historial), caso, catalogo, ficha, estado, modo)
                         resultados.append({"id": conv["id"], "tipo": "conversacion", "turno": n, **fila})
                         print(f'{conv["id"]}.{n} {fila["evaluacion"]["veredicto"]} {fila["costo_usd"]}',
                               flush=True)
@@ -240,6 +247,7 @@ def correr(args) -> Dict[str, Any]:
             return {
                 "alta": {"pasos": pasos, "checklist": lista, "tiempo_humano_min": None},
                 "resultados": resultados, "abortado": abortado,
+                "quote_mode": modo, "tope_usd": tope_usd,
                 "llamadas": estado["llamadas"],
                 "costo_total_usd": round(sum(f.get("costo_usd") or 0.0 for f in todas), 6),
                 "modelo": todas[0]["model"] if todas else None,
@@ -258,7 +266,10 @@ def informe(datos: Dict[str, Any], fecha: str) -> str:
     total_ms = sum(p["ms"] for p in alta["pasos"])
     out = [f"# Ensayo de onboarding — {fecha}", "",
            "Negocio ficticio «Ferretería El Roble» (tests/fixtures/ensayo/). Motor real de "
-           f"WhatsApp: {datos.get('modelo') or 'sin medir'}.", "",
+           f"WhatsApp: {datos.get('modelo') or 'sin medir'}."
+           + (f" Modo de cotización: **{datos['quote_mode']}**." if datos.get("quote_mode") else "")
+           + (f" Tope de gasto de esta corrida: US$ {datos['tope_usd']}." if datos.get("tope_usd") is not None else ""),
+           "",
            "## Tiempos del alta (tiempo de máquina)", "",
            "| Paso | ms |", "|---|---:|"]
     out += [f"| {p['paso']} | {p['ms']} |" for p in alta["pasos"]]
@@ -307,6 +318,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--fecha", default=time.strftime("%Y-%m-%d"))
     ap.add_argument("--salida", default=str(SALIDA))
     ap.add_argument("--env", default="/home/diego/zeroai/.env", help="solo lectura (API key)")
+    ap.add_argument("--tope-usd", type=float, default=None,
+                    help="tope de gasto solo para esta corrida (default: config.ENSAYO_TOPE_USD)")
     args = ap.parse_args(argv)
     datos = correr(args)
     destino = Path(args.salida)
