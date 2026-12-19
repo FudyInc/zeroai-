@@ -31,12 +31,12 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
 from xml.etree import ElementTree
 
-from .config import (ONBOARDING_CHECKLIST_REQUIRED, ONBOARDING_COLUMN_ALIASES, ONBOARDING_COLUMNS, ONBOARDING_MAX_COLUMNS,
+from .config import (CARGOS_AGENTE, ONBOARDING_CHECKLIST_REQUIRED, ONBOARDING_COLUMN_ALIASES, ONBOARDING_COLUMNS, ONBOARDING_MAX_COLUMNS,
                      ONBOARDING_MAX_ROWS, ONBOARDING_MAX_PREVIEWS,
                      ONBOARDING_MAX_PREVIEWS_PER_CLIENT,
                      ONBOARDING_PREVIEW_TTL_S, ONBOARDING_REQUIRED_COLUMNS,
                      ONBOARDING_XLSX_MAX_EXPANDED_BYTES)
-from .client_data import client_data
+from .client_data import client_data, effective_cargo
 from .prueba_calidad import item_checklist as item_prueba_calidad
 from .whatsapp_web import bridge_request, has_client_bridge
 from .quotes import normalize_pricing
@@ -688,7 +688,11 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
          "accion": "" if huecos == 0 else "responde los huecos de conocimiento pendientes"},
         item_prueba_calidad(client),
     ]
+    # Lo obligatorio depende del cargo (config.CARGOS_AGENTE): Ventas exige catálogo; Atención,
+    # ficha y FAQ.
+    requeridos = CARGOS_AGENTE[effective_cargo(
+        client, memory.get_client_agent_profile(client))]["requisitos_alta"]
     for item in items:
-        item["obligatorio"] = item["clave"] in ONBOARDING_CHECKLIST_REQUIRED
+        item["obligatorio"] = item["clave"] in requeridos
     listo = all(i["ok"] for i in items if i["obligatorio"])
     return {"client": client, "listo": listo, "items": items}

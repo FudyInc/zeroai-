@@ -178,6 +178,14 @@ def preguntar(zero, cliente, backend, consumo_ruta, mensaje, historial, esp_caso
     return fila
 
 
+def casos_de_cargo(memoria, cliente: str, cargo: str) -> Dict[str, Any]:
+    """Los casos que la prueba de calidad genera para `cargo`, con el formato del fixture."""
+    from zero import prueba_calidad as pc
+    from zero.client_data import client_data
+    return {"cliente": cliente, "conversaciones": [],
+            "preguntas": pc.generar_preguntas(client_data(memoria, cliente), cargo)}
+
+
 def correr(args) -> Dict[str, Any]:
     from zero.client_data import effective_quote_mode
     from zero.config import ENSAYO_CLIENTE, ENSAYO_MAX_LLAMADAS, ENSAYO_TOPE_USD
@@ -206,6 +214,10 @@ def correr(args) -> Dict[str, Any]:
                                  "tiempo_humano_min": None}, "resultados": []}
             zero, memoria, backend, primario, consumo_ruta, avisos = construir_agente(tmp, cliente)
             pasos, catalogo, ficha, lista = dar_de_alta(memoria, cliente)
+            cargo = getattr(args, "cargo", None)
+            if cargo:   # el cargo va al perfil, como lo guardaría el dashboard
+                memoria.set_client_agent_profile(
+                    cliente, {**memoria.get_client_agent_profile(cliente), "cargo": cargo})
             modo = effective_quote_mode(cliente, memoria.get_client_agent_profile(cliente))
 
             estado = {"llamadas": 0, "avisos": avisos}
@@ -222,6 +234,8 @@ def correr(args) -> Dict[str, Any]:
             backend.complete = medido
 
             datos = json.loads((FIXTURES / "preguntas.json").read_text(encoding="utf-8"))
+            if cargo:   # con --cargo, los casos de la prueba de calidad de ese cargo
+                datos = casos_de_cargo(memoria, cliente, cargo)
             resultados: List[Dict[str, Any]] = []
             abortado = ""
             try:
@@ -320,6 +334,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--env", default="/home/diego/zeroai/.env", help="solo lectura (API key)")
     ap.add_argument("--tope-usd", type=float, default=None,
                     help="tope de gasto solo para esta corrida (default: config.ENSAYO_TOPE_USD)")
+    ap.add_argument("--cargo", choices=("ventas", "atencion"), default=None,
+                    help="mide los casos de la prueba de calidad de ese cargo (en vez del fixture)")
     args = ap.parse_args(argv)
     datos = correr(args)
     destino = Path(args.salida)

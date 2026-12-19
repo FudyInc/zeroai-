@@ -36,7 +36,7 @@ load_env()   # secrets locales (.env) — los de Render env ya están en os.envi
 from zero.cloud_env import backed_up_keys, load_into_environ, save_secret
 load_into_environ()   # + secretos guardados en la nube (sobreviven a redeploys)
 from zero.agents import build_agents
-from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLAS_PRESUPUESTO_GENERICAS,
+from zero.config import (CARGO_POR_CLIENTE, REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLAS_PRESUPUESTO_GENERICAS,
                          REGLAS_CLIENTE_DEFAULT, REGLAS_CLIENTE_ETIQUETAS, LOGIN_LOCK_BASE_SECONDS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_PAIR,
                          LOGIN_MAX_FAILS_PER_USER, LOGIN_MAX_TRUSTED_IPS_PER_USER, LOGIN_TRUSTED_IP_SECONDS,
                          LOGIN_MAX_TRACKED_KEYS, LOGIN_MAX_USERNAME_LEN, LOGIN_WINDOW_SECONDS, AGENCY_CLIENT_ID, CLIENT_DISPLAY_NAMES, CRM_OPEN_STAGES, CRM_STAGES,
@@ -52,7 +52,7 @@ from zero.icp import normalize_icp
 from zero.orchestrator import Zero
 from zero.quotes import client_pricing, compute_quote, format_quote, normalize_pricing
 from zero import onboarding
-from zero.client_data import (client_data, default_quote_mode, effective_quote_mode,
+from zero.client_data import (client_data, default_cargo, default_quote_mode, effective_cargo, effective_quote_mode,
                               regla_default, reglas_validas)
 from zero import runs, tasks, telemetry, progress_log
 from zero.store import crm_status, estado_status, make_crm, make_memory
@@ -3018,6 +3018,8 @@ class AgentProfileBody(BaseModel):
     # que un dashboard que aún no muestra estos campos no los borre al guardar el perfil.
     derivacion_whatsapp_dueno: Optional[str] = None
     derivacion_pausa_horas: Optional[float] = None
+    # Cargo del agente (config.CARGOS_AGENTE). None = no se envió: se conserva lo guardado.
+    cargo: Optional[Literal["ventas", "atencion"]] = None
 
 
 @app.get("/api/agent-profile")
@@ -3025,7 +3027,8 @@ def get_agent_profile(client: str):
     memory = make_memory(STATE_PATH)
     profile = memory.get_client_agent_profile(client)
     return {"client": client, "profile": profile,
-            "quote_mode_efectivo": effective_quote_mode(client, profile)}
+            "quote_mode_efectivo": effective_quote_mode(client, profile),
+            "cargo_efectivo": effective_cargo(client, profile)}
 
 
 @app.post("/api/agent-profile")
@@ -3064,10 +3067,16 @@ def set_agent_profile(client: str, body: AgentProfileBody):
     # así un cambio futuro del default sigue aplicándole (el dashboard solo muestra el efectivo).
     modo = body.quote_mode or default_quote_mode(client)
     sin_modo = not previo.get("quote_mode") and modo == default_quote_mode(client)
+    # Cargo: el mismo truco que quote_mode (el default no se guarda); un cliente con cargo fijo
+    # (CARGO_POR_CLIENTE, p. ej. PoolEdge) nunca lo guarda.
+    cargo = body.cargo or previo.get("cargo") or default_cargo(client)
+    sin_cargo = (client in CARGO_POR_CLIENTE or
+                 (not previo.get("cargo") and cargo == default_cargo(client)))
     profile = {"tone": body.tone.strip()[:300],
                "instructions": body.instructions.strip()[:1200],
                "whatsapp_number": number,
                **({} if sin_modo else {"quote_mode": modo}),
+               **({} if sin_cargo else {"cargo": cargo}),
                "response_mode": body.response_mode,
                "offer_flow": client == "zeroai",
                **({"derivacion_whatsapp_dueno": dueno} if dueno else {}),

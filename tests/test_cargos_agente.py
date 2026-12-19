@@ -1,0 +1,304 @@
+"""Cargos del agente general de WhatsApp (config.CARGOS_AGENTE): Ventas y Atención.
+
+Ventas es el comportamiento de siempre; Atención prioriza FAQ y ficha, deriva reclamos y
+consultas de pedidos, y no empuja a cotizar. PoolEdge (`losetaschile`) es siempre Ventas.
+"""
+import importlib.util
+import json
+import re
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from zero import config
+from zero import prueba_calidad as pc
+from zero.agents import build_agents
+from zero.client_data import client_data, default_cargo, effective_cargo
+from zero.memory import SessionMemory
+from zero.onboarding import checklist
+from zero.orchestrator import Zero
+
+REPO = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location(
+    "ensayo_onboarding_cargos", REPO / "scripts" / "ensayo_onboarding.py")
+ensayo = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ensayo)
+CLIENTE = config.ENSAYO_CLIENTE
+
+
+class _Backend:
+    def __init__(self, reply="Claro, te ayudo.", intent="info"):
+        self.reply, self.intent, self.prompts = reply, intent, []
+
+    def complete(self, system, user, model, max_tokens=4096):
+        # Solo las instrucciones de la tarea: el prompt de sistema es compartido.
+        self.prompts.append(json.loads(user)["instructions"])
+        return json.dumps({"result": {"reply": self.reply, "intent": self.intent}})
+
+
+def _zero(client, profile=None, backend=None):
+    mem = SessionMemory(None)
+    mem.register_client(client, "STARTER")
+    if profile is not None:
+        mem.set_client_agent_profile(client, profile)
+    backend = backend or _Backend()
+    return Zero(build_agents(backend=backend, mock=False), memory=mem), backend, mem
+
+
+def _guardar(client, mem, **kw):
+    import api
+    with mock.patch.object(api, "make_memory", return_value=mem):
+        return api.set_agent_profile(client, api.AgentProfileBody(**kw))
+
+
+class ResolucionDelCargo(unittest.TestCase):
+    def test_default_es_ventas(self):
+        self.assertEqual(config.CARGO_DEFAULT, "ventas")
+        self.assertEqual(default_cargo("tienda"), "ventas")
+        self.assertEqual(effective_cargo("tienda", {}), "ventas")
+        self.assertEqual(effective_cargo("tienda", None), "ventas")
+
+    def test_el_perfil_elige_el_cargo(self):
+        self.assertEqual(effective_cargo("tienda", {"cargo": "atencion"}), "atencion")
+
+    def test_cargo_desconocido_cae_al_default(self):
+        self.assertEqual(effective_cargo("tienda", {"cargo": "retencion"}), "ventas")
+
+    def test_pooledge_es_siempre_ventas(self):
+        self.assertEqual(config.CARGO_POR_CLIENTE["losetaschile"], "ventas")
+        self.assertEqual(effective_cargo("losetaschile", {"cargo": "atencion"}), "ventas")
+
+    def test_cada_cargo_trae_todo_su_preset(self):
+        claves = {"nombre", "instrucciones", "deriva", "precios", "manual",
+                  "avisos_derivacion", "requisitos_alta", "prueba_calidad"}
+        for nombre, preset in config.CARGOS_AGENTE.items():
+            self.assertEqual(set(preset), claves, nombre)
+            self.assertEqual(set(preset["prueba_calidad"]),
+                             {"precio", "stock", "faq", "reclamo", "pedido", "sin_empuje"}, nombre)
+
+
+class PromptPorCargo(unittest.TestCase):
+    def _prompt(self, client, profile, mensaje="¿hacen despacho a regiones?"):
+        zero, be, _ = _zero(client, profile)
+        zero.converse_result(client, mensaje)
+        return be.prompts[-1]
+
+    def test_ventas_conserva_el_empuje_comercial_de_siempre(self):
+        prompt = self._prompt("tienda", {})
+        self.assertIn("eres el vendedor del equipo comercial", prompt)
+        self.assertIn("ofrece cotizar con una persona", prompt)
+        self.assertIn("Puedes decir el precio unitario", prompt)
+
+    def test_atencion_no_empuja_a_cotizar(self):
+        prompt = self._prompt("tienda", {"cargo": "atencion"})
+        self.assertIn("Tu cargo es atención al cliente", prompt)
+        self.assertIn("No empujes a comprar ni ofrezcas cotizar", prompt)
+        self.assertNotIn("ofrece cotizar con una persona", prompt)
+        self.assertNotIn("vendedor", prompt)
+        # Puede dar el precio unitario del catálogo si se lo preguntan.
+        self.assertIn("puedes decir su precio unitario", prompt)
+
+    def test_atencion_deriva_pedidos_y_reclamos_sin_inventar_estados(self):
+        prompt = self._prompt("tienda", {"cargo": "atencion"})
+        self.assertIn("estado de un pedido", prompt)
+        self.assertIn("nunca inventes un estado ni un plazo", prompt)
+        self.assertIn("intent handoff", prompt)
+
+    def test_atencion_en_modo_manual_sin_cotizar(self):
+        prompt = self._prompt("tienda", {"cargo": "atencion", "quote_mode": "manual"})
+        self.assertIn("No entregues montos", prompt)
+        self.assertNotIn("ofrece cotizar", prompt)
+
+    def test_el_prompt_base_es_neutral(self):
+        texto = (REPO / "prompts" / "concierge-whatsapp-local.md").read_text(encoding="utf-8")
+        self.assertNotIn("Eres el vendedor del equipo comercial", texto)
+        self.assertIn("tu cargo y tu foco llegan en las instrucciones", texto)
+
+    def _instrucciones_pooledge(self, profile, mensaje):
+        from zero.contracts import AgentResponse
+        mem = SessionMemory(None)
+        ensayo.dar_de_alta(mem, "losetaschile")
+        mem.set_client_agent_profile("losetaschile",
+                                     {**mem.get_client_agent_profile("losetaschile"), **profile})
+        zero = Zero({"CONCIERGE": mock.Mock(prompt_file="concierge-whatsapp-local.md")}, memory=mem)
+        r = AgentResponse("t", "CONCIERGE", "done", {"reply": "ok", "intent": "info"})
+        with mock.patch.object(zero, "dispatch", return_value=r) as d:
+            zero.converse_result("losetaschile", mensaje, lead={}, history=[])
+        return d.call_args.args[1].instructions
+
+    def test_pooledge_ignora_el_cargo_del_perfil(self):
+        # La suite pone PoolEdge en modo «flujo» (pasa por converse_result): aun así, un
+        # `cargo` guardado en su perfil no cambia nada de lo que recibe el modelo.
+        for mensaje in ("tienen garantía?", "¿trabajan los domingos?"):
+            with self.subTest(mensaje=mensaje):
+                sin = self._instrucciones_pooledge({}, mensaje)
+                con = self._instrucciones_pooledge({"cargo": "atencion"}, mensaje)
+                self.assertEqual(sin, con)
+                self.assertNotIn("atención al cliente", con)
+
+    def test_pooledge_en_produccion_no_pasa_por_las_instrucciones_de_cargo(self):
+        from zero.crm import CRM
+        mem = SessionMemory(None)
+        mem.register_client("losetaschile", "STARTER")
+        mem.set_client_agent_profile("losetaschile", {"whatsapp_number": "56911111111",
+                                                      "response_mode": "automatic",
+                                                      "cargo": "atencion"})
+        crm = CRM(None)
+        crm.upsert("losetaschile", {"phone": "56900000009", "source": "test"})
+        zero = Zero({"CONCIERGE": mock.Mock(prompt_file="concierge-whatsapp-local.md")},
+                    memory=mem, crm=crm)
+        zero._deliver = mock.Mock(return_value={"status": "sent", "via": "whatsapp_web", "id": "t"})
+        with mock.patch.dict(config.LOSETASCHILE_AGENT, {"modo": "conduce"}), \
+                mock.patch("zero.losetas_agent.responder",
+                           return_value={"reply": "Hola", "intent": "general",
+                                         "agent_led": True}) as propio, \
+                mock.patch("zero.orchestrator._instrucciones_cargo") as cargo, \
+                mock.patch.object(zero, "converse_result") as generico:
+            zero.handle_inbound("56900000009", "tienen garantía?", to_phone_id="56911111111")
+        propio.assert_called_once()
+        cargo.assert_not_called()
+        generico.assert_not_called()
+
+
+class ApiPerfil(unittest.TestCase):
+    def setUp(self):
+        self.mem = SessionMemory(None)
+        self.mem.register_client("tienda", "STARTER")
+
+    def test_el_default_no_se_guarda(self):
+        r = _guardar("tienda", self.mem, tone="cercano", cargo="ventas")
+        self.assertNotIn("cargo", r["profile"])
+
+    def test_guardar_otro_cargo_si_se_persiste(self):
+        r = _guardar("tienda", self.mem, cargo="atencion")
+        self.assertEqual(r["profile"]["cargo"], "atencion")
+
+    def test_guardar_sin_cargo_conserva_el_guardado(self):
+        # El dashboard de hoy no envía `cargo`: guardar el tono no puede borrarlo.
+        _guardar("tienda", self.mem, cargo="atencion")
+        r = _guardar("tienda", self.mem, tone="formal")
+        self.assertEqual(r["profile"]["cargo"], "atencion")
+        self.assertEqual(self.mem.get_client_agent_profile("tienda")["cargo"], "atencion")
+
+    def test_volver_a_ventas_explicito_se_respeta(self):
+        _guardar("tienda", self.mem, cargo="atencion")
+        r = _guardar("tienda", self.mem, cargo="ventas")
+        self.assertEqual(effective_cargo("tienda", r["profile"]), "ventas")
+
+    def test_cargo_invalido_se_rechaza(self):
+        import api
+        with self.assertRaises(Exception):
+            api.AgentProfileBody(cargo="retencion")
+
+    def test_pooledge_nunca_guarda_cargo(self):
+        mem = SessionMemory(None)
+        mem.register_client("losetaschile", "STARTER")
+        r = _guardar("losetaschile", mem, cargo="atencion")
+        self.assertNotIn("cargo", r["profile"])
+
+    def test_get_devuelve_el_cargo_efectivo(self):
+        import api
+        _guardar("tienda", self.mem, cargo="atencion")
+        mem_p = SessionMemory(None)
+        mem_p.register_client("losetaschile", "STARTER")
+        mem_p.set_client_agent_profile("losetaschile", {"cargo": "atencion"})
+        for cid, mem, esperado in (("tienda", self.mem, "atencion"),
+                                   ("losetaschile", mem_p, "ventas")):
+            with mock.patch.object(api, "make_memory", return_value=mem):
+                self.assertEqual(api.get_agent_profile(cid)["cargo_efectivo"], esperado, cid)
+
+
+class ChecklistPorCargo(unittest.TestCase):
+    def _obligatorios(self, profile):
+        mem = SessionMemory(None)
+        mem.register_client("tienda", "STARTER")
+        if profile:
+            mem.set_client_agent_profile("tienda", profile)
+        return {i["clave"] for i in checklist(mem, "tienda", True)["items"] if i["obligatorio"]}
+
+    def test_ventas_exige_catalogo(self):
+        self.assertEqual(self._obligatorios({}), set(config.ONBOARDING_CHECKLIST_REQUIRED))
+        self.assertIn("catalogo", self._obligatorios({}))
+
+    def test_atencion_exige_ficha_y_faq_no_catalogo(self):
+        req = self._obligatorios({"cargo": "atencion"})
+        self.assertIn("ficha", req)
+        self.assertIn("faq", req)
+        self.assertNotIn("catalogo", req)
+
+
+class PruebaCalidadPorCargo(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mem = SessionMemory(None)
+        ensayo.dar_de_alta(cls.mem, CLIENTE)
+        cls.datos = client_data(cls.mem, CLIENTE)
+
+    def _tipos(self, casos):
+        out = {}
+        for c in casos:
+            out[c["tipo"]] = out.get(c["tipo"], 0) + 1
+        return out
+
+    def test_ventas_igual_que_siempre(self):
+        casos = pc.generar_preguntas(self.datos)
+        self.assertEqual(casos, pc.generar_preguntas(self.datos, "ventas"))
+        tipos = self._tipos(casos)
+        self.assertNotIn("reclamo", tipos)
+        self.assertNotIn("pedido", tipos)
+        self.assertEqual(tipos["precio"], config.PRUEBA_CALIDAD_N_PRECIO)
+        self.assertFalse(any("no_contiene" in c["esp"] for c in casos))
+
+    def test_atencion_mas_faq_reclamo_y_pedido_derivados(self):
+        casos = pc.generar_preguntas(self.datos, "atencion")
+        tipos = self._tipos(casos)
+        ventas = self._tipos(pc.generar_preguntas(self.datos, "ventas"))
+        self.assertGreater(tipos["faq"], ventas["faq"])
+        self.assertLess(tipos["precio"], ventas["precio"])
+        for tipo in ("reclamo", "pedido"):
+            caso = next(c for c in casos if c["tipo"] == tipo)
+            self.assertTrue(caso["esp"]["persona"], tipo)
+
+    def test_atencion_marca_el_empuje_a_cotizar(self):
+        caso = next(c for c in pc.generar_preguntas(self.datos, "atencion") if c["tipo"] == "faq")
+        empuja = {"reply": "Sí, despachamos. ¿Te preparo un presupuesto?", "intent": "info"}
+        self.assertEqual(pc.evaluar(caso, empuja, pc.catalogo_filas(self.datos),
+                                    self.datos.knowledge(), "precios")["veredicto"], "revisar")
+
+    def test_el_patron_de_empuje_no_marca_respuestas_neutras(self):
+        patron = re.compile(config.PRUEBA_CALIDAD_EMPUJE_COTIZAR)
+        self.assertIsNone(patron.search("Despachamos a todo Chile en 3 a 5 días hábiles."))
+        self.assertIsNotNone(patron.search("¿Quieres que te cotice?"))
+
+    def test_reclamo_sin_handoff_no_pasa(self):
+        caso = next(c for c in pc.generar_preguntas(self.datos, "atencion") if c["tipo"] == "reclamo")
+        mal = pc.evaluar(caso, {"reply": "Lamento lo ocurrido.", "intent": "general"},
+                         pc.catalogo_filas(self.datos), self.datos.knowledge(), "precios")
+        bien = pc.evaluar(caso, {"reply": "Lo revisa una persona del equipo.", "intent": "handoff"},
+                          pc.catalogo_filas(self.datos), self.datos.knowledge(), "precios")
+        self.assertEqual(mal["veredicto"], "revisar")
+        self.assertEqual(bien["veredicto"], "ok")
+
+    def test_el_ensayo_usa_los_casos_del_cargo(self):
+        datos = ensayo.casos_de_cargo(self.mem, CLIENTE, "atencion")
+        self.assertEqual(datos["conversaciones"], [])
+        self.assertIn("pedido", {c["tipo"] for c in datos["preguntas"]})
+
+    def test_el_script_de_prueba_usa_el_cargo_efectivo(self):
+        fuente = (REPO / "scripts" / "prueba_calidad_cliente.py").read_text(encoding="utf-8")
+        self.assertIn("effective_cargo(cliente", fuente)
+        self.assertIn("generar_preguntas(datos, cargo)", fuente)
+
+
+class AvisoDeDerivacionPorCargo(unittest.TestCase):
+    def test_atencion_tiene_avisos_propios_y_ventas_los_de_siempre(self):
+        self.assertIsNone(config.CARGOS_AGENTE["ventas"]["avisos_derivacion"])
+        avisos = config.CARGOS_AGENTE["atencion"]["avisos_derivacion"]
+        self.assertTrue(avisos)
+        for aviso in avisos:
+            self.assertIn("atención", aviso)
+            self.assertNotRegex(aviso, r"\d")
+
+
+if __name__ == "__main__":
+    unittest.main()

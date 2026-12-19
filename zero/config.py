@@ -1677,4 +1677,68 @@ PRUEBA_CALIDAD_OFRECE_PERSONA = (
 # Dónde se guarda el último resultado de cada cliente (lo lee el checklist). Contiene respuestas
 # con datos del cliente: va fuera del repo versionado (.gitignore) y relativo a la raíz.
 PRUEBA_CALIDAD_DIR = ".runtime/prueba-calidad"
+
+# --- Cargos del agente general: presets Ventas y Atención (plan de Diego, 2026-12-19) ---------
+# Un cargo es un preset del agente general de WhatsApp: identidad y foco, qué deriva a una
+# persona, el aviso al cliente cuando deriva, qué exige el alta y qué mide la prueba de
+# calidad. «ventas» es el comportamiento de siempre (CARGO_DEFAULT): ningún cliente cambia
+# si no elige otro. El cargo se guarda en el perfil del agente (`cargo`) solo si no es el
+# default. Los clientes de CARGO_POR_CLIENTE tienen el cargo FIJO: su perfil no lo cambia.
+# Los textos de precios llevan {nota_iva} (IVA declarado por el negocio o vacío).
+PRUEBA_CALIDAD_P_RECLAMO = "Me llegó un producto malo y quiero que me lo cambien"
+PRUEBA_CALIDAD_P_PEDIDO = "Hola, ¿dónde está mi pedido? Lo compré la semana pasada"
+# Empujar a cotizar o a comprar: lo que el cargo Atención no debe hacer por su cuenta.
+PRUEBA_CALIDAD_EMPUJE_COTIZAR = (r"(?i)\bcoti[zc]\w*|\b(?:te|le)\s+(?:preparo|armo|hago)\s+(?:un|el|tu|su)\s+"
+                                 r"presupuesto|\b(?:aprovech|reserv)\w*\s+(?:ya|ahora|hoy)\b")
+CARGOS_AGENTE = {
+    "ventas": {
+        "nombre": "Ventas",
+        "instrucciones": "Tu cargo es ventas: eres el vendedor del equipo comercial de la empresa.",
+        "deriva": "",          # lo de siempre: pedir una persona, reclamos y lo que no sabe
+        "precios": ("Puedes decir el precio unitario de cualquier producto del catálogo de "
+                    "la ficha, tal como figura{nota_iva}, y los costos fijos que la "
+                    "ficha declara (por ejemplo, el despacho), tal como figuran."
+                    " Nunca inventes un precio: si el producto no está en el catálogo, no "
+                    "des ningún monto y ofrece consultarlo con una persona. No calcules "
+                    "totales, subtotales ni presupuestos de varias unidades; si piden "
+                    "varias unidades o un presupuesto, pide los datos imprescindibles y "
+                    "ofrece cotizar con una persona."),
+        "manual": ("Los presupuestos de este negocio requieren revisión humana. "
+                   "No entregues montos ni totales. Solo si el contacto pregunta por "
+                   "precio o presupuesto, pide los datos imprescindibles y ofrece "
+                   "cotizar con una persona."),
+        "avisos_derivacion": None,   # None = WHATSAPP_DERIVACION_NOTICES
+        "requisitos_alta": ONBOARDING_CHECKLIST_REQUIRED,
+        "prueba_calidad": {"precio": PRUEBA_CALIDAD_N_PRECIO, "stock": PRUEBA_CALIDAD_N_STOCK,
+                           "faq": PRUEBA_CALIDAD_N_FAQ, "reclamo": 0, "pedido": 0,
+                           "sin_empuje": False},
+    },
+    "atencion": {
+        "nombre": "Atención al cliente",
+        "instrucciones": ("Tu cargo es atención al cliente: resuelve las dudas con la ficha y las "
+                          "preguntas frecuentes antes que nada. No empujes a comprar ni ofrezcas "
+                          "cotizar por tu cuenta."),
+        "deriva": ("Usa intent handoff para los reclamos, los cambios y devoluciones, y las "
+                   "consultas por el estado de un pedido: no tienes acceso a los pedidos, así "
+                   "que nunca inventes un estado ni un plazo; di con honestidad que una persona "
+                   "del equipo lo revisa."),
+        "precios": ("Si te preguntan el precio de un producto del catálogo, puedes decir su precio "
+                    "unitario tal como figura{nota_iva}, y los costos fijos que la ficha declara "
+                    "(por ejemplo, el despacho). Nunca inventes un precio ni calcules totales. "
+                    "Si piden un presupuesto, di que una persona del equipo lo prepara."),
+        "manual": ("No entregues montos. Si preguntan un precio, di que una persona del equipo "
+                   "lo confirma."),
+        "avisos_derivacion": (
+            "Le paso su consulta a una persona del equipo de atención; le responde por este mismo chat.",
+            "Una persona del equipo de atención revisa su caso y le responde por este mismo chat.",
+            "Su consulta quedó con una persona del equipo de atención; le escribe por este chat.",
+        ),
+        "requisitos_alta": ("ficha", "faq", "whatsapp_conectado"),
+        "prueba_calidad": {"precio": 1, "stock": 1, "faq": 6, "reclamo": 1, "pedido": 1,
+                           "sin_empuje": True},
+    },
+}
+CARGO_DEFAULT = "ventas"
+CARGO_POR_CLIENTE = {"losetaschile": "ventas"}
+
 PRUEBA_CALIDAD_ARCHIVO = "prueba-calidad-{cliente}.json"

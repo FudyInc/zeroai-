@@ -52,7 +52,7 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUE
     WHATSAPP_FALLBACK_GREETINGS,
     WHATSAPP_FALLBACK_GREETINGS_NAMED,
     WHATSAPP_HUMAN_REQUEST_ACK_GENERICO, WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE,
-    WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE,
+    WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE, CARGOS_AGENTE,
     DERIVACION_PROBLEMA_SIN_DESTINO, DERIVACION_PROBLEMA_SIN_NUMERO, DERIVACION_PROBLEMA_ENVIO_FALLO,
     WHATSAPP_REVIEW_NOTICES,
     LOSETASCHILE_REVIEW_NOTICE_PATTERN, LOSETASCHILE_FALLBACK_GREETINGS,
@@ -94,7 +94,7 @@ from .losetas_polls import (DELIVERY_POLL_QUESTION as LOSETAS_DELIVERY_POLL_QUES
                             paver_review_reply, paver_review_sentence, paver_review_status,
                             border_review_sentence, review_thanks, unknown_option_named,
                             WHATSAPP_WEB_POLL_KEYS)
-from .client_data import client_data, effective_quote_mode, regla_de
+from .client_data import client_data, effective_cargo, effective_quote_mode, regla_de
 from .memory import SessionMemory
 from .quotes import (_fold, compute_quote, extract_request, format_quote,
                      normalize_pricing)
@@ -647,6 +647,14 @@ def _skip_repeated_agent_budget(memory, client_id: str, key: str,
                 "review_reason": "El cliente volvió a escribir; su presupuesto ya está en el grupo"}
     res["intent"] = "general"
     return res
+
+
+def _instrucciones_cargo(cargo: str) -> str:
+    """Identidad, foco y qué deriva el cargo (config.CARGOS_AGENTE); los textos de precios se
+    agregan donde se decide el modo de cotización. Las ramas de PoolEdge no pasan por aquí:
+    su cargo es fijo («ventas»)."""
+    preset = CARGOS_AGENTE[cargo]
+    return "".join(" " + texto for texto in (preset["instrucciones"], preset["deriva"]) if texto)
 
 
 class Zero:
@@ -2004,7 +2012,9 @@ class Zero:
         quote = (compute_quote(pricing, extract_request(message, pricing))
                  if pricing["items"] and quote_mode == "automatic"
                  and not client_data(self.memory, client_id).rules()["quote_review_required"] else None)
+        cargo = effective_cargo(client_id, profile)
         instructions = "Responde el mensaje entrante del lead, en su idioma, breve y útil."
+        instructions += _instrucciones_cargo(cargo)
         if profile.get("instructions"):
             instructions += (" Instrucciones de atención para este negocio: " +
                              profile["instructions"][:1200])
@@ -2044,19 +2054,9 @@ class Zero:
             nota_iva = ("" if not datos.regla_declarada("precios_con_iva") else
                         " (precio final, IVA incluido)" if datos.regla("precios_con_iva") is not False
                         else " (precio neto: se le suma IVA)")
-            instructions += (" Puedes decir el precio unitario de cualquier producto del catálogo de "
-                             "la ficha, tal como figura" + nota_iva + ", y los costos fijos que la "
-                             "ficha declara (por ejemplo, el despacho), tal como figuran."
-                             " Nunca inventes un precio: si el producto no está en el catálogo, no "
-                             "des ningún monto y ofrece consultarlo con una persona. No calcules "
-                             "totales, subtotales ni presupuestos de varias unidades; si piden "
-                             "varias unidades o un presupuesto, pide los datos imprescindibles y "
-                             "ofrece cotizar con una persona.")
+            instructions += " " + CARGOS_AGENTE[cargo]["precios"].format(nota_iva=nota_iva)
         elif quote_mode == "manual":
-            instructions += (" Los presupuestos de este negocio requieren revisión humana. "
-                             "No entregues montos ni totales. Solo si el contacto pregunta por "
-                             "precio o presupuesto, pide los datos imprescindibles y ofrece "
-                             "cotizar con una persona.")
+            instructions += " " + CARGOS_AGENTE[cargo]["manual"]
         instructions += (" Si el mensaje es solo un saludo, saluda y pregunta en qué puedes "
                          "ayudar; no presupongas que quiere cotizar ni pidas medidas.")
         task = TaskPayload(
@@ -3026,7 +3026,10 @@ class Zero:
                                                  ttl_hours=derivacion["pausa_horas"])
                 self.memory.log("whatsapp_handoff", client=client_id, lead=key, reason=reason)
                 self.memory.save()
-            notice = pick_variant(WHATSAPP_DERIVACION_NOTICES if pausa else WHATSAPP_REVIEW_NOTICES,
+            avisos_cargo = CARGOS_AGENTE[effective_cargo(
+                client_id, self.memory.get_client_agent_profile(client_id))]["avisos_derivacion"]
+            notice = pick_variant((avisos_cargo or WHATSAPP_DERIVACION_NOTICES) if pausa
+                                  else WHATSAPP_REVIEW_NOTICES,
                                   key, self._last_agent_text(client_id, key))
             notice_delivery = self._deliver(
                 client_id, key, rec.get("phone") or rec.get("email"),

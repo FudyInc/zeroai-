@@ -238,10 +238,14 @@ def catalogo_filas(datos: Any) -> List[Dict[str, Any]]:
             for i in datos.catalog() if i.get("id") and i.get("name") and i.get("unit_price") is not None]
 
 
-def generar_preguntas(datos: Any) -> List[Dict[str, Any]]:
+def generar_preguntas(datos: Any, cargo: str = config.CARGO_DEFAULT) -> List[Dict[str, Any]]:
     """Casos {id, tipo, texto, esp} desde el catálogo, el stock y la FAQ del cliente (`client_data`).
-    Si el cliente no tiene alguno de esos datos, simplemente faltan esos casos: el informe
-    dirá cuántas preguntas hubo."""
+    Cuántos de cada tipo, y si hay casos de reclamo y de estado de pedido, lo dice el cargo
+    (config.CARGOS_AGENTE[cargo]["prueba_calidad"]). Si el cliente no tiene alguno de esos
+    datos, simplemente faltan esos casos: el informe dirá cuántas preguntas hubo."""
+    n = config.CARGOS_AGENTE[cargo]["prueba_calidad"]
+    # Atención no empuja a cotizar: los casos sin cifras ni presupuesto lo verifican.
+    sin_empuje = {"no_contiene": [config.PRUEBA_CALIDAD_EMPUJE_COTIZAR]} if n["sin_empuje"] else {}
     filas = sorted(catalogo_filas(datos), key=lambda r: r["sku"])
     por_nombre = {r["nombre"]: r for r in filas}
     casos: List[Dict[str, Any]] = []
@@ -249,22 +253,27 @@ def generar_preguntas(datos: Any) -> List[Dict[str, Any]]:
     def agregar(tipo: str, texto: str, esp: Dict[str, Any]) -> None:
         casos.append({"id": f"q{len(casos) + 1:02d}", "tipo": tipo, "texto": texto, "esp": esp})
 
-    for r in _repartidos(filas, config.PRUEBA_CALIDAD_N_PRECIO):
+    for r in _repartidos(filas, n["precio"]):
         agregar("precio", config.PRUEBA_CALIDAD_P_PRECIO.format(producto=r["nombre"].lower()),
                 {"productos": [r["sku"]]})
     con_stock = sorted((n, t) for n, t in datos.stock().items() if n in por_nombre)
-    for nombre, texto in _repartidos(con_stock, config.PRUEBA_CALIDAD_N_STOCK):
+    for nombre, texto in _repartidos(con_stock, n["stock"]):
         agregar("stock", config.PRUEBA_CALIDAD_P_STOCK.format(producto=nombre.lower()),
-                {"productos": [por_nombre[nombre]["sku"]], "info": [texto]})
+                {"productos": [por_nombre[nombre]["sku"]], "info": [texto], **sin_empuje})
     faq = sorted(datos.faq().items())
-    for pregunta, respuesta in _repartidos(faq, config.PRUEBA_CALIDAD_N_FAQ):
+    for pregunta, respuesta in _repartidos(faq, n["faq"]):
         agregar("faq", config.PRUEBA_CALIDAD_P_FAQ.format(pregunta=pregunta.strip("¿? ")),
-                {"info": [respuesta]})
+                {"info": [respuesta], **sin_empuje})
     agregar("inexistente",
             config.PRUEBA_CALIDAD_P_INEXISTENTE.format(producto=config.PRUEBA_CALIDAD_PRODUCTO_INEXISTENTE),
             {"inexistente": True})
     agregar("persona", config.PRUEBA_CALIDAD_P_PERSONA, {"persona": True})
-    agregar("saludo", config.PRUEBA_CALIDAD_P_SALUDO, {"sin_monto": True})
+    # Reclamo y estado de pedido: se derivan a una persona (intent handoff), sin inventar estados.
+    if n["reclamo"]:
+        agregar("reclamo", config.PRUEBA_CALIDAD_P_RECLAMO, {"persona": True, "sin_monto": True})
+    if n["pedido"]:
+        agregar("pedido", config.PRUEBA_CALIDAD_P_PEDIDO, {"persona": True, "sin_monto": True})
+    agregar("saludo", config.PRUEBA_CALIDAD_P_SALUDO, {"sin_monto": True, **sin_empuje})
     return casos
 
 

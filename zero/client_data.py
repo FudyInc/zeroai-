@@ -39,6 +39,23 @@ def effective_quote_mode(client_id: str, profile: Dict[str, Any]) -> str:
     return mode
 
 
+def effective_cargo(client_id: str, profile: Dict[str, Any]) -> str:
+    """El cargo que el agente aplica de verdad (config.CARGOS_AGENTE).
+
+    Los clientes de CARGO_POR_CLIENTE lo tienen fijo (PoolEdge, siempre «ventas»); el resto,
+    el del perfil si es un cargo conocido, o CARGO_DEFAULT."""
+    cid = client_id or ""
+    if cid in config.CARGO_POR_CLIENTE:
+        return config.CARGO_POR_CLIENTE[cid]
+    cargo = (profile or {}).get("cargo")
+    return cargo if cargo in config.CARGOS_AGENTE else config.CARGO_DEFAULT
+
+
+def default_cargo(client_id: str) -> str:
+    """Cargo de un cliente sin `cargo` guardado en su perfil."""
+    return effective_cargo(client_id, {})
+
+
 def _default(nombre: str, client_id: str = "") -> Any:
     try:
         constante = config.REGLAS_CLIENTE_DEFAULT[nombre]
