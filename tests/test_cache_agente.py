@@ -29,7 +29,7 @@ class CacheAgenteTest(unittest.TestCase):
 
     def test_el_saludo_va_en_el_mensaje_nuevo(self):
         tarde = datetime(2026, 12, 2, 18, 0, tzinfo=timezone.utc)   # 15:00 en Chile
-        self.assertIn("SALUDO DE AHORA: «Buenas tardes»", self._user([], tarde))
+        self.assertIn("SALUDO DE AHORA: «Hola, buenas tardes»", self._user([], tarde))
 
     def test_bloques_concatenan_el_mismo_texto(self):
         historial = [{"role": "user", "text": "hola"}, {"role": "assistant", "text": "Buenas tardes."}]

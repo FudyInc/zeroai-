@@ -42,7 +42,7 @@ from .losetas_color import COLOR_CATALOG_IMAGE_PATH
 from .losetas_polls import FACTORY_ADDRESS, FACTORY_MAP_URL
 from .quotes import compute_quote, normalize_pricing
 from .whatsapp_format import separate_agent_question
-from .whatsapp_greeting import whatsapp_greeting
+from .whatsapp_greeting import hola_greeting
 
 UBICACION = f"Nuestra fábrica está en {FACTORY_ADDRESS}.\nUbicación en Maps: {FACTORY_MAP_URL}"
 
@@ -109,12 +109,15 @@ Cómo escribes (así atiende el dueño, Diego):
   responde ambas separadas por una línea en blanco y no agregues otra pregunta.
   Si hay más dudas, agrupa las relacionadas en líneas breves. No cortes una explicación
   necesaria ni separes un precio de su unidad. Usa como máximo dos bloques de texto.
-- No conviertas cada respuesta en una pregunta. Solo si hace falta para lo que pidió,
-  pide un dato en el segundo bloque, separado por una línea en blanco.
+- Corto no es incompleto: si pide un dato (precio, medida, peso, plazo, despacho), dalo
+  entero, con su unidad. Lo que sabes de la ficha y del chat se usa; no lo omitas por abreviar.
+- Mientras no tenga presupuesto, termina con la pregunta del siguiente dato para cotizarle,
+  en el segundo bloque, separada por una línea en blanco. Si ya tiene presupuesto o solo
+  conversa, no conviertas cada respuesta en una pregunta.
   Ejemplo si solo falta el destino para cotizar el despacho:
   «Sí, hacemos despachos.
 
-  ¿Me manda la ubicación o la dirección?»
+  ¿Cuál sería su ubicación?»
 - No repitas lo que acaba de decir. Si dio las medidas y falta la forma, basta
   «¿Es rectangular o romana?». Si falta la entrega, «¿Necesita despacho o retira usted?».
   «Perfecto» sirve al acordar algo, no como prefijo habitual. Evita «estimado» de rutina.
@@ -150,10 +153,14 @@ rectangular o romana → si quiere solo el borde o también extensión → retir
 → color (con la gama) → presupuesto.
 
 Cómo responde Diego a lo típico:
-- «¿De dónde son?»: «Somos de Santiago» con la acción «ubicacion». No pidas la
-  comuna por una consulta de ubicación.
+- «¿De dónde son?»: «Somos de Santiago» con la acción «ubicacion». La dirección de la
+  fábrica se manda una vez por chat. Si para cotizar falta saber dónde entregar, la pregunta
+  que sigue es «¿De qué comuna es usted, para ver si llegamos con nuestros despachos?».
 - «¿Qué borde me recomienda?»: «El recto con nariz es el que más se vende».
-  Si pide comparar, el ballena es más levantado y más fácil de instalar. El recto es liso.
+  Si pide comparar, el ballena es más levantado y más fácil de instalar. El recto es liso
+  en su superficie. La elección es del cliente.
+- Catálogo: va en tu primera respuesta del chat (bordes, o pastelones si habla de eso). Si
+  no lo pides, el sistema lo agrega igual; no digas «le envío el catálogo» si ya se envió.
 - Extensión: si el cliente la menciona, o tiene pasto o tierra alrededor, pregunta si quiere
   solo el borde o también una corrida de extensión (con una corrida queda cerca de un metro de
   superficie con el borde). Pon las corridas en «corridas_extension» de presupuesto_bordes; el
@@ -207,8 +214,8 @@ Qué haces según lo que pide (son ejemplos, no un guion):
   esa fecha para ese pedido. Ante una solicitud de confirmación sin respaldo, deriva.
 - Si pide cotizar productos con despacho, primero pide el próximo dato del producto que
   falte. Si solo falta el destino o pregunta por el costo del flete sin darlo, pide
-  su ubicación actual de WhatsApp o la dirección para ponerla en el GPS, como lo pide Diego:
-  «¿Me manda la ubicación o la dirección?».
+  su ubicación actual de WhatsApp o la dirección para ponerla en el GPS, con la forma amable
+  de Diego: «¿Cuál sería su ubicación?». Nunca en imperativo («Me manda…», «Envíeme…»).
   Sin eso no hay presupuesto con despacho.
 - «[location] https://www.google.com/maps?q=…» en el chat es la ubicación que compartió el
   cliente: úsala como lugar de entrega (en «entrega», el enlace tal cual).
@@ -511,7 +518,8 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
     """`res` para el orquestador: respuesta, medios, presupuesto o derivación."""
     llamar = llamar or _llamar_claude
     pricing = normalize_pricing(pricing_raw)
-    saludo = whatsapp_greeting(ahora or datetime.now(timezone.utc))
+    # «Hola, buenas tardes», no «Buenas tardes.» seco (Diego, 2026-12-19).
+    saludo = hola_greeting(ahora or datetime.now(timezone.utc))
     # Solo consultas completas. Las preguntas combinadas necesitan el contexto del chat.
     if re.fullmatch(
         r"\W*(?:(?:hola|buen(?:os días|as tardes|as noches))\W+)?(?:y\W+)?"
@@ -523,7 +531,8 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
     ):
         return _a_res({"mensaje": "No ofrecemos instalación."}, pricing, history, message)
     if es_saludo_de_anuncio(message, history):
-        return _a_res({"mensaje": f"{saludo}. {LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA}",
+        # Saludo y, aparte, la pregunta para cotizar; sin presentarse ni decir dónde estamos.
+        return _a_res({"mensaje": f"{saludo}.\n\n{LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA}",
                        "acciones": [{"tipo": "catalogo_bordes"}]}, pricing, history, message)
     if es_cierre_sin_respuesta(message, history):
         # Se guarda el mensaje y no se responde: el orquestador lo trata como «esperar».
@@ -577,6 +586,29 @@ _CATALOGO_ENVIADO = {"catalogo_bordes": "Catálogo Bordes de Piscina",
                      "catalogo_pastelones": "Catálogo Pastelones"}
 
 
+_PASTELONES = re.compile(r"\bpastel[oó]n(?:es)?\b|\b40\s*x\s*40\b|\bdeck\b|\bterraza\b", re.IGNORECASE)
+_CATALOGO_ACCION = re.compile(r"presupuesto_|derivar")
+
+
+def _catalogo_pronto(acciones: List[Dict[str, Any]], enviados: set, history: List[Dict[str, Any]],
+                     message: str) -> List[Dict[str, Any]]:
+    """El catálogo va lo antes posible, siempre (Diego, 2026-12-19: «dale lo más pronto
+    posible siempre el catálogo»). Si en el chat todavía no salió ninguno, se agrega a esta
+    respuesta aunque el modelo no lo pida. No se agrega con un presupuesto ni una derivación,
+    que tienen su propio camino."""
+    tipos = {str(a.get("tipo")) for a in acciones}
+    if tipos & set(_CATALOGO_ENVIADO) or any(_CATALOGO_ACCION.match(t) for t in tipos):
+        return acciones
+    if any(nombre in texto for texto in enviados for nombre in _CATALOGO_ENVIADO.values()):
+        return acciones
+    if any(texto.startswith("[document]") for texto in enviados):
+        return acciones  # el equipo ya mandó un PDF a mano
+    leido = " ".join([str(t.get("text") or "") for t in history if t.get("role") == "lead"] + [message or ""])
+    tipo = ("catalogo_pastelones" if _PASTELONES.search(leido) and
+            not re.search(r"\bbordes?\b|\bpiscina\b", leido, re.IGNORECASE) else "catalogo_bordes")
+    return acciones + [{"tipo": tipo}]
+
+
 def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
            history: Optional[List[Dict[str, Any]]] = None, message: str = "") -> Dict[str, Any]:
     reply = str(salida.get("mensaje") or "").strip()
@@ -587,6 +619,7 @@ def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
     # El mismo catálogo dos veces en un chat aburre; se repite solo si el cliente lo pide.
     acciones = [a for a in acciones if pide_catalogo or
                 _CATALOGO_ENVIADO.get(str(a.get("tipo"))) not in enviados]
+    acciones = _catalogo_pronto(acciones, enviados, history or [], message)
     tipos = [str(a.get("tipo")) for a in acciones]
     res: Dict[str, Any] = {"intent": "general", "agent_led": True}
     derivar = next((a for a in acciones if a.get("tipo") == "derivar"), None)
@@ -612,7 +645,9 @@ def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
         reply = "\n\n".join(p for p in (
             " ".join(f for f in re.split(r"(?<=[.!?])\s+", parrafo) if not _MINIMO.search(f))
             for parrafo in reply.split("\n\n")) if p.strip()).strip()
-    if "ubicacion" in tipos and FACTORY_ADDRESS not in reply:
+    # La dirección se manda una vez por chat: repetirla suena a máquina (Diego, 2026-12-19).
+    ya_dada = any(FACTORY_ADDRESS in texto for texto in enviados)
+    if "ubicacion" in tipos and FACTORY_ADDRESS not in reply and not ya_dada:
         parrafos = [p for p in separate_agent_question(reply).split("\n\n") if p.strip()]
         # Como Diego: primero la ubicación y después la pregunta que sigue.
         cola = [parrafos.pop()] if parrafos and parrafos[-1].rstrip().endswith("?") else []
