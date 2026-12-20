@@ -1,5 +1,15 @@
 # LosetasChile: cálculo de bordes de piscina
 
+El 19/12/2026 Diego pidió responder con lo mínimo necesario. Si solo preguntan
+por el servicio de instalación, responder «No ofrecemos instalación.» sin agregar
+ofertas ni preguntas. Reservar la explicación técnica para quien la pida.
+
+En los textos de WhatsApp, separar la respuesta de la pregunta necesaria.
+Si hay dos consultas, resolver ambas sin abrir otra. El 19/12/2026 se revisaron
+180 chats con mensajes y 177 historiales de memoria, con posible solapamiento.
+El agente pide una versión más corta al superar 120 caracteres de prosa.
+Conserva listas, precios y explicaciones necesarias. Máximo dos burbujas.
+
 Verificado el 2026-10-07 con Diego durante una prueba real del WhatsApp de
 LosetasChile. El catálogo versionado identifica el **borde recto con nariz** y
 la **esquina piscina** como piezas de 50 × 50 cm.

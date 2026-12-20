@@ -2,6 +2,30 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-19-ritmo-whatsapp",
+      "date": "2026-12-19",
+      "type": "change",
+      "title": "Mensajes breves y preguntas separadas",
+      "origin": "Pedido de PoolEdge y revisión con Claude",
+      "summary": "Una idea por mensaje. Separar la pregunta necesaria y evitar cierres de venta automáticos.",
+      "status": "Verificado en código local",
+      "scope": "WhatsApp PoolEdge",
+      "evidence": "180 chats con mensajes. Mediana de 31 caracteres en 1425 textos manuales filtrados. Pruebas de separación, ubicación, opciones y reconocimiento de mensajes propios.",
+      "pending": "Comprobar en chats reales e integrar en Git."
+    },
+    {
+      "id": "2026-12-19-brevedad-instalacion",
+      "date": "2026-12-19",
+      "type": "change",
+      "title": "Respuesta directa sobre instalación",
+      "origin": "Pedido de PoolEdge",
+      "summary": "Responder con lo mínimo y explicar el montaje solo si lo piden.",
+      "status": "Activo en el servidor local, pendiente de integrar en Git",
+      "scope": "WhatsApp PoolEdge",
+      "evidence": "Ficha v20 releída en Supabase. Pasaron 2491 pruebas en copia aislada. Servicio reiniciado y salud verificada.",
+      "pending": "Verificar en el siguiente chat real."
+    },
+    {
       "id": "2026-12-19-landing-catalogo-interactivo",
       "date": "2026-12-19",
       "type": "change",
