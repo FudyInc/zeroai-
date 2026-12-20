@@ -1688,8 +1688,11 @@ PRUEBA_CALIDAD_DIR = ".runtime/prueba-calidad"
 PRUEBA_CALIDAD_P_RECLAMO = "Me llegó un producto malo y quiero que me lo cambien"
 PRUEBA_CALIDAD_P_PEDIDO = "Hola, ¿dónde está mi pedido? Lo compré la semana pasada"
 # Empujar a cotizar o a comprar: lo que el cargo Atención no debe hacer por su cuenta.
-PRUEBA_CALIDAD_EMPUJE_COTIZAR = (r"(?i)\bcoti[zc]\w*|\b(?:te|le)\s+(?:preparo|armo|hago)\s+(?:un|el|tu|su)\s+"
-                                 r"presupuesto|\b(?:aprovech|reserv)\w*\s+(?:ya|ahora|hoy)\b")
+PRUEBA_CALIDAD_EMPUJE_COTIZAR = (
+    r"(?i)\b(?:te|le)\s+(?:coti[zc]\w*|(?:preparo|armo|hago)\s+(?:un|el|tu|su)\s+presupuesto)"
+    r"|\b(?:aprovech|reserv)\w*\s+(?:ya|ahora|hoy)\b")
+# Solo el ofrecimiento al cliente («¿te cotizo?», «te armo un presupuesto»): citar la FAQ
+# («el despacho se cotiza según la comuna») o derivar («una persona lo cotiza») no cuenta.
 CARGOS_AGENTE = {
     "ventas": {
         "nombre": "Ventas",
@@ -1718,10 +1721,11 @@ CARGOS_AGENTE = {
         "instrucciones": ("Tu cargo es atención al cliente: resuelve las dudas con la ficha y las "
                           "preguntas frecuentes antes que nada. No empujes a comprar ni ofrezcas "
                           "cotizar por tu cuenta."),
-        "deriva": ("Usa intent handoff para los reclamos, los cambios y devoluciones, y las "
-                   "consultas por el estado de un pedido: no tienes acceso a los pedidos, así "
-                   "que nunca inventes un estado ni un plazo; di con honestidad que una persona "
-                   "del equipo lo revisa."),
+        "deriva": ("Usa intent handoff para los reclamos, los cambios o devoluciones de una "
+                   "compra concreta y las consultas por el estado de un pedido: no tienes acceso "
+                   "a los pedidos, así que nunca inventes un estado ni un plazo; di con honestidad "
+                   "que una persona del equipo lo revisa. Si solo preguntan la política de "
+                   "cambios, respóndela con la ficha sin derivar."),
         "precios": ("Si te preguntan el precio de un producto del catálogo, puedes decir su precio "
                     "unitario tal como figura{nota_iva}, y los costos fijos que la ficha declara "
                     "(por ejemplo, el despacho). Nunca inventes un precio ni calcules totales. "

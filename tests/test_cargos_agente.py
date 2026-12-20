@@ -190,6 +190,11 @@ class ApiPerfil(unittest.TestCase):
         with self.assertRaises(Exception):
             api.AgentProfileBody(cargo="retencion")
 
+    def test_cargo_invalido_guardado_no_se_reescribe(self):
+        self.mem.set_client_agent_profile("tienda", {"cargo": "retencion"})
+        r = _guardar("tienda", self.mem, tone="x")
+        self.assertNotIn("cargo", r["profile"])
+
     def test_pooledge_nunca_guarda_cargo(self):
         mem = SessionMemory(None)
         mem.register_client("losetaschile", "STARTER")
@@ -269,6 +274,10 @@ class PruebaCalidadPorCargo(unittest.TestCase):
         patron = re.compile(config.PRUEBA_CALIDAD_EMPUJE_COTIZAR)
         self.assertIsNone(patron.search("Despachamos a todo Chile en 3 a 5 días hábiles."))
         self.assertIsNotNone(patron.search("¿Quieres que te cotice?"))
+        self.assertIsNotNone(patron.search("¿Te preparo un presupuesto?"))
+        for neutra in ("El despacho se cotiza según la comuna.",
+                       "Una persona del equipo lo cotiza y te responde por aquí."):
+            self.assertIsNone(patron.search(neutra), neutra)
 
     def test_reclamo_sin_handoff_no_pasa(self):
         caso = next(c for c in pc.generar_preguntas(self.datos, "atencion") if c["tipo"] == "reclamo")

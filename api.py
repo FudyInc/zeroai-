@@ -36,7 +36,7 @@ load_env()   # secrets locales (.env) — los de Render env ya están en os.envi
 from zero.cloud_env import backed_up_keys, load_into_environ, save_secret
 load_into_environ()   # + secretos guardados en la nube (sobreviven a redeploys)
 from zero.agents import build_agents
-from zero.config import (CARGO_POR_CLIENTE, REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLAS_PRESUPUESTO_GENERICAS,
+from zero.config import (CARGO_POR_CLIENTE, CARGOS_AGENTE, REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLAS_PRESUPUESTO_GENERICAS,
                          REGLAS_CLIENTE_DEFAULT, REGLAS_CLIENTE_ETIQUETAS, LOGIN_LOCK_BASE_SECONDS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_PAIR,
                          LOGIN_MAX_FAILS_PER_USER, LOGIN_MAX_TRUSTED_IPS_PER_USER, LOGIN_TRUSTED_IP_SECONDS,
                          LOGIN_MAX_TRACKED_KEYS, LOGIN_MAX_USERNAME_LEN, LOGIN_WINDOW_SECONDS, AGENCY_CLIENT_ID, CLIENT_DISPLAY_NAMES, CRM_OPEN_STAGES, CRM_STAGES,
@@ -3069,9 +3069,10 @@ def set_agent_profile(client: str, body: AgentProfileBody):
     sin_modo = not previo.get("quote_mode") and modo == default_quote_mode(client)
     # Cargo: el mismo truco que quote_mode (el default no se guarda); un cliente con cargo fijo
     # (CARGO_POR_CLIENTE, p. ej. PoolEdge) nunca lo guarda.
-    cargo = body.cargo or previo.get("cargo") or default_cargo(client)
+    previo_cargo = previo.get("cargo") if previo.get("cargo") in CARGOS_AGENTE else None
+    cargo = body.cargo or previo_cargo or default_cargo(client)
     sin_cargo = (client in CARGO_POR_CLIENTE or
-                 (not previo.get("cargo") and cargo == default_cargo(client)))
+                 (not previo_cargo and cargo == default_cargo(client)))
     profile = {"tone": body.tone.strip()[:300],
                "instructions": body.instructions.strip()[:1200],
                "whatsapp_number": number,
