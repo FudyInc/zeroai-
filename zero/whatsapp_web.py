@@ -492,11 +492,16 @@ def _finish_event(event_id: str, status: str, error: str = "") -> None:
                    (status, error[:500], json.dumps(context['timings']) if context else None, event_id))
 
 
-def _inbox_loop(processor) -> None:
+def _inbox_loop(processor, idle=None) -> None:
     while not _inbox_stop.is_set():
         try:
             message = _next_pending()
             if message is None:
+                if idle is not None:
+                    try:
+                        idle()
+                    except Exception:
+                        logging.exception("Tarea periódica de la bandeja falló")
                 _inbox_wake.wait(2)
                 _inbox_wake.clear()
                 continue
@@ -531,7 +536,7 @@ def _inbox_loop(processor) -> None:
             _inbox_stop.wait(2)
 
 
-def start_inbox_worker(processor) -> None:
+def start_inbox_worker(processor, idle=None) -> None:
     global _inbox_thread
     if os.environ.get("WHATSAPP_PROVIDER", "meta").lower() != "web" and not _client_ports():
         return
@@ -541,7 +546,7 @@ def start_inbox_worker(processor) -> None:
     with closing(_connect_events()) as db, db:
         db.execute("UPDATE received SET status='needs_review', error='Proceso interrumpido: revisar antes de reenviar', updated=CURRENT_TIMESTAMP, finished_at=CURRENT_TIMESTAMP WHERE status='processing'")
     _inbox_stop.clear()
-    _inbox_thread = threading.Thread(target=_inbox_loop, args=(processor,), name="whatsapp-web-inbox", daemon=True)
+    _inbox_thread = threading.Thread(target=_inbox_loop, args=(processor, idle), name="whatsapp-web-inbox", daemon=True)
     _inbox_thread.start()
 
 
