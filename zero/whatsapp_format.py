@@ -63,23 +63,32 @@ _BARE_GREETING = re.compile(
     r"disculpe la demora)[\s,.!]*$", re.IGNORECASE)
 
 
-def agent_bubbles(text: str, max_parts: int = 3) -> list:
-    """Burbujas ordenadas para el agente de PoolEdge (Diego, 2026-11-21: «ordenaditos»).
+def separate_agent_question(text: str) -> str:
+    """Separa la pregunta final sin cortar sus opciones, importes ni enlaces."""
+    before, mark, after = text.rpartition("¿")
+    if not mark or not before.strip() or not before[-1].isspace() or "?" not in after:
+        return text
+    if _LIST_LINE.search(before) or before.rstrip().endswith((",", ":")):
+        return text
+    return before.rstrip() + "\n\n¿" + after
 
-    1) el saludo junto con la respuesta, 2) la información (opciones, horario,
-    ubicación), 3) la pregunta que sigue con sus opciones. Nunca un «Buenas
-    noches.» solo ni una frase suelta. `"\n\n".join(...)` no siempre rehace el
-    texto: el saludo se une a la línea siguiente con un salto simple.
-    """
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", (text or "").strip()) if p.strip()]
+
+def agent_bubbles(text: str, max_parts: int = 3) -> list:
+    """Mantén juntos los datos y reserva la última burbuja para la pregunta."""
+    text = separate_agent_question((text or "").strip())
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
     if len(paragraphs) <= 1:
         return paragraphs or [""]
-    if _BARE_GREETING.match(paragraphs[0]):
+    greeting_question = (paragraphs[1].startswith("¿") and
+                         re.match(r"^(?:hola|buen[ao]s)\b", paragraphs[0], re.I))
+    if _BARE_GREETING.match(paragraphs[0]) and not greeting_question:
         paragraphs = [paragraphs[0] + "\n" + paragraphs[1]] + paragraphs[2:]
     asks = [i for i, p in enumerate(paragraphs) if p.rstrip().endswith("?")]
     if asks == [0]:
         return ["\n\n".join(paragraphs)]  # una pregunta con sus opciones: una sola burbuja
     tail_at = asks[-1] if asks and asks[-1] > 0 else len(paragraphs)
+    if max_parts == 2 and tail_at < len(paragraphs):
+        return ["\n\n".join(paragraphs[:tail_at]), "\n\n".join(paragraphs[tail_at:])]
     head, middle, tail = paragraphs[:1], paragraphs[1:tail_at], paragraphs[tail_at:]
     parts = head + (["\n\n".join(middle)] if middle else []) + (["\n\n".join(tail)] if tail else [])
     if len(parts) > max_parts:

@@ -812,7 +812,7 @@ LOSETASCHILE_AGENT = {
     # Diego, 2026-12-19: «respuestas más cortas y precisas, saturamos mucho el chat».
     # Largo máximo del texto, sin contar las líneas de opciones («• …»). Si se pasa, se pide
     # una versión más corta una vez; si sigue larga se envía igual (no es un error de datos).
-    "max_caracteres": 280,
+    "max_caracteres": 120,
     "max_burbujas": 2,
     # Ahorro (Diego, 2026-12-19). El manual del agente es igual para todos los chats: con
     # caché de 1 hora se escribe una vez por hora en vez de una vez cada 5 minutos sin tráfico.

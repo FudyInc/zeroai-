@@ -111,7 +111,7 @@ from .pool_border import (has_pool_size, POOL_PHOTO_MARKER, POOL_PHOTO_REQUEST, 
                           pool_border_models_reply, pool_measurement_message)
 from .vendors import credentials_for
 from .whatsapp_context import select_history, select_knowledge
-from .whatsapp_format import format_whatsapp_reply, pick_variant
+from .whatsapp_format import format_whatsapp_reply, pick_variant, separate_agent_question
 from .whatsapp_greeting import align_opening_greeting, whatsapp_greeting
 
 # --- pending offers (the CONCIERGE promises, ZERO fulfills) -------------------
@@ -612,7 +612,7 @@ def _agent_sent_texts(turns: list) -> set:
         if turn.get("role") != "agent":
             continue
         raw = str(turn.get("text") or "")
-        for text in (raw, format_whatsapp_reply(raw)):
+        for text in (raw, format_whatsapp_reply(raw), separate_agent_question(raw)):
             paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text.strip()) if p.strip()]
             known.add(" ".join(text.split()))
             # Cualquier tramo seguido de párrafos: así se reconocen las partes de
