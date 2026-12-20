@@ -446,7 +446,7 @@ class BurbujasTest(unittest.TestCase):
         from zero.whatsapp_format import agent_bubbles
         for respuesta, pregunta in (
             ("Buenas tardes.", "¿Cuáles son las medidas de su piscina?"),
-            ("Sí, hacemos despachos.", "¿Me manda la ubicación o la dirección?"),
+            ("Sí, hacemos despachos.", "¿Cuál sería su ubicación?"),
             ("Vale $6.000 la unidad.", "¿Cuántos necesita?"),
         ):
             for separador in (" ", "\n", "\n\n"):
