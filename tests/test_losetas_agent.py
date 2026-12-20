@@ -88,7 +88,72 @@ class AccionesTest(unittest.TestCase):
                                 ahora=datetime(2026, 12, 2, 16, 33, tzinfo=timezone.utc))
                 self.assertEqual(res["catalog_document"]["category"], "bordes")
                 self.assertTrue(res["reply_after_document"])
-                self.assertEqual(res["reply"], "Buenas tardes. ¿Cuáles son las medidas de su piscina?")
+                self.assertEqual(res["reply"], "Hola, buenas tardes.\n\n¿Cuáles son las medidas de su piscina?")
+
+    def test_saludo_humano_segun_la_hora_y_pregunta_aparte(self):
+        """Diego, 2026-12-19: «hola buenas tardes o buenos días según el horario y después
+        una pregunta asociada a cotizarle»; sin presentarse ni decir dónde estamos."""
+        from datetime import datetime, timezone
+
+        def sin_modelo(system, user):
+            raise AssertionError("no debe llamar al modelo")
+        for hora, saludo in ((13, "Hola, buenos días"), (19, "Hola, buenas tardes"),
+                             (2, "Hola, buenas noches")):
+            with self.subTest(hora=hora):
+                res = responder("¡Hola! Quiero más información", [], knowledge=FICHA,
+                                pricing_raw=PRICING, nombres=[], llamar=sin_modelo,
+                                ahora=datetime(2026, 12, 2, hora, 0, tzinfo=timezone.utc))
+                primero, segundo = res["reply"].split("\n\n")
+                self.assertEqual(primero, saludo + ".")
+                self.assertTrue(segundo.endswith("?"))
+                self.assertNotIn("Pintana", res["reply"])
+                self.assertNotIn("fábrica", res["reply"].lower())
+
+    def test_saludo_de_ahora_va_con_hola(self):
+        from datetime import datetime, timezone
+        llamar = modelo({"mensaje": "Hola, buenas tardes.", "acciones": []})
+        responder("Hola", [{"role": "user", "text": "Mi piscina es de 8 x 4"}], knowledge=FICHA,
+                  pricing_raw=PRICING, nombres=[], llamar=llamar,
+                  ahora=datetime(2026, 12, 2, 18, 0, tzinfo=timezone.utc))
+        self.assertIn("SALUDO DE AHORA: «Hola, buenas tardes»", llamar.llamadas[0][1])
+
+    def test_la_direccion_no_se_repite_en_el_mismo_chat(self):
+        historial = [{"role": "user", "text": "¿De dónde son?"},
+                     {"role": "assistant", "text": "Somos de Santiago.\n\n" + UBICACION}]
+        res = res_de({"mensaje": "Somos de Santiago.", "acciones": [{"tipo": "ubicacion"}]},
+                     mensaje="¿Dónde quedan?", historial=historial)
+        self.assertNotIn(UBICACION, res["reply"])
+        primera = res_de({"mensaje": "Somos de Santiago.", "acciones": [{"tipo": "ubicacion"}]},
+                         mensaje="¿Dónde quedan?")
+        self.assertIn(UBICACION, primera["reply"])
+
+    def test_catalogo_va_en_la_primera_respuesta_aunque_el_modelo_no_lo_pida(self):
+        """Diego, 2026-12-19: un cliente llegó desde la web con el modelo elegido y nunca
+        recibió el catálogo. «Dale lo más pronto posible siempre el catálogo»."""
+        res = res_de({"mensaje": "¿Es rectangular o romana?", "acciones": []},
+                     mensaje="Hola, vi la web y quiero cotizar Borde recto con nariz. Piscina de 5.3 x 3")
+        self.assertEqual(res["catalog_document"]["category"], "bordes")
+        self.assertTrue(res["reply_after_document"])
+        self.assertEqual(res["reply"], "¿Es rectangular o romana?")
+
+    def test_catalogo_de_pastelones_si_habla_de_pastelones(self):
+        res = res_de({"mensaje": "¿Cuántos m² necesita cubrir?", "acciones": []},
+                     mensaje="Hola, necesito pastelones 40x40 para una terraza")
+        self.assertEqual(res["catalog_document"]["category"], "pastelones")
+
+    def test_catalogo_no_se_repite_ni_se_mete_en_un_presupuesto(self):
+        ya = [{"role": "user", "text": "Hola"},
+              {"role": "assistant", "text": "Catálogo Bordes de Piscina"}]
+        res = res_de({"mensaje": "¿Es rectangular o romana?", "acciones": []},
+                     mensaje="6 x 3", historial=ya)
+        self.assertNotIn("catalog_document", res)
+        a_mano = [{"role": "user", "text": "Hola"}, {"role": "assistant", "text": "[document]"}]
+        res = res_de({"mensaje": "¿Es rectangular o romana?", "acciones": []},
+                     mensaje="6 x 3", historial=a_mano)
+        self.assertNotIn("catalog_document", res)
+        res = res_de({"mensaje": "", "acciones": [{"tipo": "derivar", "motivo": "foto"}]},
+                     mensaje="Es romana con escala")
+        self.assertNotIn("catalog_document", res)
 
     def test_saludo_de_anuncio_con_historial_lo_decide_el_modelo(self):
         llamar = modelo({"mensaje": "Buenas tardes. ¿Le ayudo con el presupuesto anterior?",
@@ -237,14 +302,14 @@ class OrquestadorTest(unittest.TestCase):
     def test_catalogo_y_pregunta(self):
         # Hora fija: el saludo del anuncio se arma con la hora real y el test fallaba
         # según la hora a la que corría la suite (de mañana decía «Buenos días»).
-        with mock.patch("zero.losetas_agent.whatsapp_greeting", return_value="Buenas noches"), \
+        with mock.patch("zero.losetas_agent.hola_greeting", return_value="Hola, buenas noches"), \
              mock.patch("zero.orchestrator.whatsapp_greeting", return_value="Buenas noches"):
             bodies, doc, _, _ = self.chat(
                 [{"mensaje": "Buenas noches. ¿Cuáles son las medidas de su piscina?",
                   "acciones": [{"tipo": "catalogo_bordes"}]}],
                 ["¡Hola! Quiero más información"])
         self.assertEqual(doc.call_count, 1)
-        self.assertEqual(bodies, ["Buenas noches. ¿Cuáles son las medidas de su piscina?"])
+        self.assertEqual(bodies, ["Hola, buenas noches.\n\n¿Cuáles son las medidas de su piscina?"])
 
     def test_presupuesto_va_al_grupo_y_no_al_cliente(self):
         bodies, _, group, _ = self.chat(
