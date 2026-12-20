@@ -2747,6 +2747,12 @@ class Zero:
                     # «Losetas Diego»; el borrador va a revisión con esa respuesta.
                     transport = (transport_destination(quote.get("delivery_detail"))
                                  if quote and client_id == "losetaschile" else None)
+                    review_draft_extra: Dict[str, Any] = {}
+                    if quote and client_id == "losetaschile":
+                        from .losetas_daily_date import apply_to_draft, today_answer
+                        internal_budget = apply_to_draft(
+                            internal_budget, review_draft_extra,
+                            today_answer(self.memory, review_today().isoformat()))
                     group_result = send_group_text(
                         client_id, to_phone_id,
                         LOSETASCHILE_FACTORY_GROUP_ID if transport else group_id,
@@ -2769,7 +2775,8 @@ class Zero:
                         **{k: replaced[k] for k in ("deposit_reported", "confirmed_deposit")
                            if replaced and k in replaced},
                         "quote": final_quote, "order": "pastelones" if paver_order else None,
-                        "issued": review_today().isoformat(), "text": internal_budget})
+                        "issued": review_today().isoformat(), "text": internal_budget,
+                        **review_draft_extra})
                     # Keep the group-send dedupe durable before sending the
                     # separate customer acknowledgment.
                     self.memory.save()
