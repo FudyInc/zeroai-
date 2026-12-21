@@ -302,6 +302,20 @@ class PruebaCalidadPorCargo(unittest.TestCase):
         self.assertEqual(datos["conversaciones"], [])
         self.assertIn("pedido", {c["tipo"] for c in datos["preguntas"]})
 
+    def test_el_ensayo_con_cargo_respeta_casos(self):
+        """--cargo y --casos juntos: los casos del cargo pasan por filtrar_casos."""
+        todos = ensayo.casos_de_cargo(self.mem, CLIENTE, "atencion")["preguntas"]
+        elegidos = ",".join(q["id"] for q in todos[:2])
+        datos = ensayo.casos_de_cargo(self.mem, CLIENTE, "atencion", elegidos)
+        self.assertEqual([q["id"] for q in datos["preguntas"]], [q["id"] for q in todos[:2]])
+        with self.assertRaises(SystemExit):
+            ensayo.casos_de_cargo(self.mem, CLIENTE, "atencion", "zz99")
+
+    def test_correr_con_cargo_y_casos_filtra(self):
+        """El camino de correr(): con --cargo, --casos no se ignora en silencio."""
+        fuente = (REPO / "scripts" / "ensayo_onboarding.py").read_text(encoding="utf-8")
+        self.assertIn('casos_de_cargo(memoria, cliente, cargo, getattr(args, "casos", None))', fuente)
+
     def test_el_script_de_prueba_usa_el_cargo_efectivo(self):
         fuente = (REPO / "scripts" / "prueba_calidad_cliente.py").read_text(encoding="utf-8")
         self.assertIn("effective_cargo(cliente", fuente)

@@ -53,13 +53,18 @@ class BaseAgent:
                 return p.read_text("utf-8")
         return f"You are {self.name}, a sub-agent of ZERO. Reply only with JSON."
 
+    def _mensajes(self, task: TaskPayload) -> Tuple[str, str]:
+        """(sistema, usuario) para el modelo. Un agente lo redefine si reparte distinto."""
+        return self.system_prompt(), task.to_json()
+
     def run(self, task: TaskPayload) -> AgentResponse:
         if self.mock:
             result, status, notes = self._mock_result(task)
             return AgentResponse(task.task_id, self.name, status, result, notes)
 
         try:
-            raw = self.backend.complete(self.system_prompt(), task.to_json(), self.model)
+            system, user = self._mensajes(task)
+            raw = self.backend.complete(system, user, self.model)
         except Exception as e:  # backend down / timeout / API error → degrade, don't crash
             return AgentResponse(task.task_id, self.name, "error", {}, f"backend falló: {e}")
 

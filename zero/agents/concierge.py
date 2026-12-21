@@ -27,11 +27,18 @@ en tres cosas verificables, y `tests/test_concierge_persona.py` las vigila:
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any, Dict, Optional, Tuple
 
+from ..backends import SistemaConFicha
 from ..config import OPUS
 from ..contracts import TaskPayload
 from .base import BaseAgent
+
+# Lo que queda en `data.knowledge` cuando la ficha viaja en el prompt de sistema.
+FICHA_EN_SISTEMA_NOTA = ("La ficha del negocio está al final del prompt de sistema, bajo "
+                         "«FICHA DEL NEGOCIO (data.knowledge)»; léela como data.knowledge. "
+                         "Si viene data.knowledge_extra, son más secciones de la misma ficha.")
 
 
 def _has(text: str, *words: str) -> bool:
@@ -242,6 +249,21 @@ class Concierge(BaseAgent):
     name = "CONCIERGE"
     prompt_file = "concierge.md"
     model = OPUS   # conversación con el lead = la cara del cliente; vale el modelo fuerte
+
+    def _mensajes(self, task: TaskPayload) -> Tuple[str, str]:
+        """Con `data.ficha_en_sistema`, la ficha va al prompt de sistema (cacheable) y sale
+        del mensaje de usuario, que queda con lo que cambia por turno. Ver
+        `config.WHATSAPP_FICHA_MAX_CHARS` y `backends.SistemaConFicha`."""
+        if not task.data.get("ficha_en_sistema"):
+            return super()._mensajes(task)
+        data = dict(task.data)
+        data.pop("ficha_en_sistema")
+        ficha = str(data.pop("knowledge", "") or "")
+        respaldo = data.pop("knowledge_respaldo", None)
+        data["knowledge"] = FICHA_EN_SISTEMA_NOTA
+        system = SistemaConFicha(self.system_prompt(), ficha,
+                                 None if respaldo is None else str(respaldo))
+        return system, replace(task, data=data).to_json()
 
     def _mock_result(self, task: TaskPayload) -> Tuple[Dict[str, Any], str, Optional[str]]:
         msg = str(task.data.get("message") or "").lower().strip()
