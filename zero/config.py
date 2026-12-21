@@ -1733,7 +1733,11 @@ PRUEBA_CALIDAD_EMPUJE_COTIZAR = (
 CARGOS_AGENTE = {
     "ventas": {
         "nombre": "Ventas",
-        "instrucciones": "Tu cargo es ventas: eres el vendedor del equipo comercial de la empresa.",
+        # Ventas no agrega nada: el prompt base ya dice «Eres el vendedor del equipo comercial»
+        # (CONCIERGE_IDENTIDAD_VENDEDOR). Así un cliente sin cargo, y PoolEdge cuando cae por
+        # converse_result, reciben exactamente el prompt y las instrucciones de antes.
+        "identidad": None,     # None = la del prompt base, sin cambios
+        "instrucciones": "",
         "deriva": "",          # lo de siempre: pedir una persona, reclamos y lo que no sabe
         "precios": ("Puedes decir el precio unitario de cualquier producto del catálogo de "
                     "la ficha, tal como figura{nota_iva}, y los costos fijos que la "
@@ -1757,6 +1761,10 @@ CARGOS_AGENTE = {
     },
     "atencion": {
         "nombre": "Atención al cliente",
+        # Reemplaza CONCIERGE_IDENTIDAD_VENDEDOR en el prompt base (agents/concierge.py): un
+        # agente de atención no se presenta como vendedor.
+        "identidad": ("Atiendes por WhatsApp a nombre de la empresa, como la persona del equipo "
+                      "de atención al cliente indicada en `data.vendor.name`."),
         "instrucciones": ("Tu cargo es atención al cliente: resuelve las dudas con la ficha y las "
                           "preguntas frecuentes antes que nada. No empujes a comprar ni ofrezcas "
                           "cotizar por tu cuenta."),
@@ -1784,6 +1792,9 @@ CARGOS_AGENTE = {
                            "sin_empuje": True},
     },
 }
+# La frase de identidad del prompt base de WhatsApp (prompts/concierge-whatsapp-local.md) que
+# un cargo con `identidad` reemplaza. Un test vigila que el prompt la siga trayendo tal cual.
+CONCIERGE_IDENTIDAD_VENDEDOR = "Eres el vendedor del equipo comercial indicado en `data.vendor.name`."
 # `prueba_calidad.sin_empuje` vale también en producción: con él, `check_reply` rechaza una
 # respuesta que calce PRUEBA_CALIDAD_EMPUJE_COTIZAR (reintento y, si sigue, deriva).
 CARGO_DEFAULT = "ventas"

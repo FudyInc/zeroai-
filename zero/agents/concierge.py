@@ -31,7 +31,7 @@ from dataclasses import replace
 from typing import Any, Dict, Optional, Tuple
 
 from ..backends import SistemaConFicha
-from ..config import OPUS
+from ..config import CONCIERGE_IDENTIDAD_VENDEDOR, OPUS
 from ..contracts import TaskPayload
 from .base import BaseAgent
 
@@ -254,15 +254,22 @@ class Concierge(BaseAgent):
         """Con `data.ficha_en_sistema`, la ficha va al prompt de sistema (cacheable) y sale
         del mensaje de usuario, que queda con lo que cambia por turno. Ver
         `config.WHATSAPP_FICHA_MAX_CHARS` y `backends.SistemaConFicha`."""
-        if not task.data.get("ficha_en_sistema"):
+        if not task.data.get("ficha_en_sistema") and not task.data.get("identidad_cargo"):
             return super()._mensajes(task)
         data = dict(task.data)
-        data.pop("ficha_en_sistema")
+        base = self.system_prompt()
+        identidad = data.pop("identidad_cargo", None)
+        if identidad:
+            # El cargo cambia la identidad del prompt base (config.CARGOS_AGENTE[...]["identidad"]).
+            # Es fija por cliente, así que la caché del sistema sigue sirviendo.
+            base = (base.replace(CONCIERGE_IDENTIDAD_VENDEDOR, identidad, 1)
+                    if CONCIERGE_IDENTIDAD_VENDEDOR in base else identidad + "\n\n" + base)
+        if not data.pop("ficha_en_sistema", False):
+            return base, replace(task, data=data).to_json()
         ficha = str(data.pop("knowledge", "") or "")
         respaldo = data.pop("knowledge_respaldo", None)
         data["knowledge"] = FICHA_EN_SISTEMA_NOTA
-        system = SistemaConFicha(self.system_prompt(), ficha,
-                                 None if respaldo is None else str(respaldo))
+        system = SistemaConFicha(base, ficha, None if respaldo is None else str(respaldo))
         return system, replace(task, data=data).to_json()
 
     def _mock_result(self, task: TaskPayload) -> Tuple[Dict[str, Any], str, Optional[str]]:

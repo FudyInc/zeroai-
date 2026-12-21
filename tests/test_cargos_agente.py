@@ -28,11 +28,12 @@ CLIENTE = config.ENSAYO_CLIENTE
 
 class _Backend:
     def __init__(self, reply="Claro, te ayudo.", intent="info"):
-        self.reply, self.intent, self.prompts = reply, intent, []
+        self.reply, self.intent, self.prompts, self.systems = reply, intent, [], []
 
     def complete(self, system, user, model, max_tokens=4096):
-        # Solo las instrucciones de la tarea: el prompt de sistema es compartido.
+        # Las instrucciones de la tarea; el prompt de sistema, aparte.
         self.prompts.append(json.loads(user)["instructions"])
+        self.systems.append(str(system))
         return json.dumps({"result": {"reply": self.reply, "intent": self.intent}})
 
 
@@ -69,7 +70,7 @@ class ResolucionDelCargo(unittest.TestCase):
         self.assertEqual(effective_cargo("losetaschile", {"cargo": "atencion"}), "ventas")
 
     def test_cada_cargo_trae_todo_su_preset(self):
-        claves = {"nombre", "instrucciones", "deriva", "precios", "manual", "quote_mode_degradado",
+        claves = {"nombre", "identidad", "instrucciones", "deriva", "precios", "manual", "quote_mode_degradado",
                   "avisos_derivacion", "requisitos_alta", "prueba_calidad"}
         for nombre, preset in config.CARGOS_AGENTE.items():
             self.assertEqual(set(preset), claves, nombre)
@@ -85,7 +86,6 @@ class PromptPorCargo(unittest.TestCase):
 
     def test_ventas_conserva_el_empuje_comercial_de_siempre(self):
         prompt = self._prompt("tienda", {})
-        self.assertIn("eres el vendedor del equipo comercial", prompt)
         self.assertIn("ofrece cotizar con una persona", prompt)
         self.assertIn("Puedes decir el precio unitario", prompt)
 
@@ -109,10 +109,58 @@ class PromptPorCargo(unittest.TestCase):
         self.assertIn("No entregues montos", prompt)
         self.assertNotIn("ofrece cotizar", prompt)
 
-    def test_el_prompt_base_es_neutral(self):
+    def test_el_prompt_base_conserva_la_identidad_de_vendedor(self):
+        """Revisión de #108: el prompt base es el de siempre; solo Atención cambia la identidad."""
         texto = (REPO / "prompts" / "concierge-whatsapp-local.md").read_text(encoding="utf-8")
-        self.assertNotIn("Eres el vendedor del equipo comercial", texto)
-        self.assertIn("tu cargo y tu foco llegan en las instrucciones", texto)
+        self.assertTrue(texto.startswith(config.CONCIERGE_IDENTIDAD_VENDEDOR))
+        self.assertEqual(config.CONCIERGE_IDENTIDAD_VENDEDOR,
+                         "Eres el vendedor del equipo comercial indicado en `data.vendor.name`.")
+
+    def _sistema(self, client, profile):
+        zero, be, _ = _zero(client, profile)
+        zero.agents["CONCIERGE"].prompt_file = "concierge-whatsapp-local.md"
+        zero.converse_result(client, "¿hacen despacho a regiones?")
+        return be.systems[-1], be.prompts[-1]
+
+    def test_cliente_sin_cargo_queda_como_antes(self):
+        """Sin cargo guardado: identidad de vendedor en el sistema y ninguna frase de cargo."""
+        sistema, prompt = self._sistema("tienda", {})
+        base = (REPO / "prompts" / "concierge-whatsapp-local.md").read_text(encoding="utf-8")
+        self.assertTrue(sistema.startswith(base))
+        self.assertIn(config.CONCIERGE_IDENTIDAD_VENDEDOR, sistema)
+        self.assertTrue(prompt.startswith("Responde el mensaje entrante del lead, en su idioma, "
+                                          "breve y útil."), prompt)
+        self.assertNotIn("Tu cargo", prompt)
+        # El texto de precios de main, tal cual.
+        self.assertIn("Puedes decir el precio unitario de cualquier producto del catálogo de la "
+                      "ficha, tal como figura, y los costos fijos que la ficha declara (por "
+                      "ejemplo, el despacho), tal como figuran. Nunca inventes un precio: si el "
+                      "producto no está en el catálogo, no des ningún monto y ofrece consultarlo "
+                      "con una persona. No calcules totales, subtotales ni presupuestos de varias "
+                      "unidades; si piden varias unidades o un presupuesto, pide los datos "
+                      "imprescindibles y ofrece cotizar con una persona.", prompt)
+
+    def test_atencion_cambia_la_identidad_del_prompt_base(self):
+        sistema, _ = self._sistema("tienda", {"cargo": "atencion"})
+        self.assertNotIn(config.CONCIERGE_IDENTIDAD_VENDEDOR, sistema)
+        self.assertNotIn("vendedor", sistema.split("\n", 1)[0])
+        self.assertTrue(sistema.startswith(config.CARGOS_AGENTE["atencion"]["identidad"]))
+
+    def test_pooledge_por_converse_result_recibe_el_prompt_de_siempre(self):
+        """PoolEdge cae por converse_result (simulador o modo no conduce): el sistema es el
+        prompt base tal cual y no se agrega ninguna frase de cargo."""
+        mem = SessionMemory(None)
+        ensayo.dar_de_alta(mem, "losetaschile")
+        be = _Backend()
+        zero = Zero(build_agents(backend=be, mock=False), memory=mem)
+        zero.agents["CONCIERGE"].prompt_file = "concierge-whatsapp-local.md"
+        zero.converse_result("losetaschile", "tienen garantía?", lead={}, history=[])
+        base = (REPO / "prompts" / "concierge-whatsapp-local.md").read_text(encoding="utf-8")
+        self.assertEqual(be.systems[-1], base)
+        for preset in config.CARGOS_AGENTE.values():
+            for clave in ("instrucciones", "deriva"):
+                if preset[clave]:
+                    self.assertNotIn(preset[clave], be.prompts[-1])
 
     def _instrucciones_pooledge(self, profile, mensaje):
         from zero.contracts import AgentResponse

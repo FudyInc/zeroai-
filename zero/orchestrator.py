@@ -654,9 +654,9 @@ def _skip_repeated_agent_budget(memory, client_id: str, key: str,
 
 
 def _instrucciones_cargo(cargo: str) -> str:
-    """Identidad, foco y qué deriva el cargo (config.CARGOS_AGENTE); los textos de precios se
-    agregan donde se decide el modo de cotización. Las ramas de PoolEdge no pasan por aquí:
-    su cargo es fijo («ventas»)."""
+    """Foco y qué deriva el cargo (config.CARGOS_AGENTE); los textos de precios se agregan
+    donde se decide el modo de cotización y la identidad va en el prompt base (CONCIERGE).
+    «ventas» (el default, y siempre PoolEdge) devuelve "": las instrucciones de siempre."""
     preset = CARGOS_AGENTE[cargo]
     return "".join(" " + texto for texto in (preset["instrucciones"], preset["deriva"]) if texto)
 
@@ -2093,6 +2093,9 @@ class Zero:
                   "quote": quote or {}, "greeting": greeting},
             constraints=Constraints(channels=[channel]),
         )
+        if CARGOS_AGENTE[cargo]["identidad"]:
+            # CONCIERGE la pone en el prompt base en vez de «vendedor» (agents/concierge.py).
+            task.data["identidad_cargo"] = CARGOS_AGENTE[cargo]["identidad"]
         if ficha_en_sistema:
             # CONCIERGE la mueve al prompt de sistema (agents/concierge.py::_mensajes).
             task.data.update({"ficha_en_sistema": True, "knowledge_respaldo": ficha_respaldo})
