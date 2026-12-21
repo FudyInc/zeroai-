@@ -86,7 +86,8 @@ def check_reply(result: Dict[str, Any],
     decir: citarlos no es inventar. Vacío (el default) = ninguna cifra, como siempre.
 
     `prohibidos` son regex que la respuesta no puede calzar (p. ej. el empuje a cotizar en
-    el cargo Atención, `config.PRUEBA_CALIDAD_EMPUJE_COTIZAR`). Vacío = nada extra.
+    el cargo Atención, `config.PRUEBA_CALIDAD_EMPUJE_COTIZAR`). Vacío = nada extra. No se
+    aplican a una respuesta con intent handoff: derivar a una persona que cotice no es empujar.
     """
     fallas: List[str] = []
     reply = result.get("reply")
@@ -121,7 +122,7 @@ def check_reply(result: Dict[str, Any],
     if etiqueta:
         fallas.append(f"usó una etiqueta interna ({etiqueta.group(0)!r}) frente al lead")
 
-    for patron in prohibidos:
+    for patron in (prohibidos if intent != "handoff" else ()):
         empuje = re.search(patron, reply)
         if empuje:
             fallas.append(f"empujó a cotizar o a comprar ({empuje.group(0)!r}): este cargo "

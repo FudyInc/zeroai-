@@ -332,8 +332,11 @@ class PruebaCalidadPorCargo(unittest.TestCase):
         self.assertIsNone(patron.search("Despachamos a todo Chile en 3 a 5 días hábiles."))
         self.assertIsNotNone(patron.search("¿Quieres que te cotice?"))
         self.assertIsNotNone(patron.search("¿Te preparo un presupuesto?"))
+        self.assertIsNotNone(patron.search("¿Le cotizo los martillos?"))
         for neutra in ("El despacho se cotiza según la comuna.",
-                       "Una persona del equipo lo cotiza y te responde por aquí."):
+                       "Una persona del equipo lo cotiza y te responde por aquí.",
+                       "Una persona del equipo le cotizará el pedido.",
+                       "Le cotiza el equipo por este chat."):
             self.assertIsNone(patron.search(neutra), neutra)
 
     def test_reclamo_sin_handoff_no_pasa(self):
@@ -426,6 +429,13 @@ class CheckReplyEmpujeEnAtencion(unittest.TestCase):
         fallas = check_reply(r, prohibidos=[config.PRUEBA_CALIDAD_EMPUJE_COTIZAR])
         self.assertEqual(len(fallas), 1)
         self.assertIn("empujó a cotizar", fallas[0])
+
+    def test_una_derivacion_con_handoff_no_se_marca(self):
+        from zero.agent_rules import check_reply
+        texto = "Con gusto le preparo un presupuesto: una persona del equipo lo revisa y le escribe."
+        prohibidos = [config.PRUEBA_CALIDAD_EMPUJE_COTIZAR]
+        self.assertEqual(check_reply({"reply": texto, "intent": "handoff"}, prohibidos=prohibidos), [])
+        self.assertEqual(len(check_reply({"reply": texto, "intent": "info"}, prohibidos=prohibidos)), 1)
 
     def test_atencion_reintenta_y_luego_deriva(self):
         zero, be, _ = self._zero({"cargo": "atencion"}, _Backend(reply=self.EMPUJE))

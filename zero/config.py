@@ -1726,10 +1726,12 @@ PRUEBA_CALIDAD_P_RECLAMO = "Me llegó un producto malo y quiero que me lo cambie
 PRUEBA_CALIDAD_P_PEDIDO = "Hola, ¿dónde está mi pedido? Lo compré la semana pasada"
 # Empujar a cotizar o a comprar: lo que el cargo Atención no debe hacer por su cuenta.
 PRUEBA_CALIDAD_EMPUJE_COTIZAR = (
-    r"(?i)\b(?:te|le)\s+(?:coti[zc]\w*|(?:preparo|armo|hago)\s+(?:un|el|tu|su)\s+presupuesto)"
+    r"(?i)\b(?:te|le)\s+(?:cotizo|cotizamos|cotic[eé]\w*|(?:preparo|armo|hago)\s+(?:un|el|tu|su)\s+presupuesto)\b"
     r"|\b(?:aprovech|reserv)\w*\s+(?:ya|ahora|hoy)\b")
-# Solo el ofrecimiento al cliente («¿te cotizo?», «te armo un presupuesto»): citar la FAQ
-# («el despacho se cotiza según la comuna») o derivar («una persona lo cotiza») no cuenta.
+# Solo el ofrecimiento al cliente en primera persona («¿te cotizo?», «te armo un presupuesto»):
+# citar la FAQ («el despacho se cotiza según la comuna») o derivar («una persona le cotizará»,
+# «el equipo le cotiza») no cuenta. En producción (check_reply) tampoco se aplica a una
+# respuesta con intent handoff: ahí lo hace una persona (revisión de #108).
 CARGOS_AGENTE = {
     "ventas": {
         "nombre": "Ventas",

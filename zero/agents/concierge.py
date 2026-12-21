@@ -261,7 +261,9 @@ class Concierge(BaseAgent):
         identidad = data.pop("identidad_cargo", None)
         if identidad:
             # El cargo cambia la identidad del prompt base (config.CARGOS_AGENTE[...]["identidad"]).
-            # Es fija por cliente, así que la caché del sistema sigue sirviendo.
+            # Es fija por cliente, así que la caché del sistema sigue sirviendo. Un prompt sin la
+            # frase (otro prompt_file) recibe la identidad antepuesta; el de WhatsApp la trae
+            # siempre (test en tests/test_cargos_agente.py).
             base = (base.replace(CONCIERGE_IDENTIDAD_VENDEDOR, identidad, 1)
                     if CONCIERGE_IDENTIDAD_VENDEDOR in base else identidad + "\n\n" + base)
         if not data.pop("ficha_en_sistema", False):
