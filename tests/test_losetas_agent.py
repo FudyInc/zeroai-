@@ -15,6 +15,20 @@ from zero.losetas_agent import UBICACION, responder, revisar_respuesta
 from zero.memory import SessionMemory
 from zero.orchestrator import Zero
 
+
+# La pregunta de fecha del primer presupuesto del día (zero/losetas_daily_date.py) manda
+# un mensaje aparte a «Losetas Diego»; aquí se cuentan solo los envíos al grupo de revisión.
+_SIN_PREGUNTA_DE_FECHA = mock.patch("zero.losetas_daily_date.needs_question", return_value=False)
+
+
+def setUpModule():
+    _SIN_PREGUNTA_DE_FECHA.start()
+
+
+def tearDownModule():
+    _SIN_PREGUNTA_DE_FECHA.stop()
+
+
 PRICING = {"currency": "CLP", "iva_rate": 0, "items": [
     {"id": "borde-recto-nariz-50x50", "name": "Borde recto con nariz 50x50", "unit_price": 6000, "unit": "unidad"},
     {"id": "borde-ballena-50x40", "name": "Borde ballena 50x40", "unit_price": 5500, "unit": "unidad"},

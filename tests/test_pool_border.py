@@ -28,6 +28,20 @@ from zero.pool_border import (POOL_PHOTO_MARKER, border_plan, delegates_piece_ca
 from zero.whatsapp_inbound import parse_inbound as parse_meta
 
 
+# La pregunta de fecha del primer presupuesto del día (zero/losetas_daily_date.py) manda
+# un mensaje aparte a «Losetas Diego»; aquí se cuentan solo los envíos al grupo de revisión.
+_SIN_PREGUNTA_DE_FECHA = mock.patch("zero.losetas_daily_date.needs_question", return_value=False)
+
+
+def setUpModule():
+    _SIN_PREGUNTA_DE_FECHA.start()
+
+
+def tearDownModule():
+    _SIN_PREGUNTA_DE_FECHA.stop()
+
+
+
 class PoolBorderCountTest(unittest.TestCase):
     def priced_memory(self, include_corner=True, include_tone=True, include_whale=False):
         memory = SessionMemory(None)

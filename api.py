@@ -2261,10 +2261,11 @@ def _process_review_group_message(memory, message: dict, crm=None) -> dict:
     from zero.losetas_review import handle_review_message
     if message.get("factory"):
         from zero.losetas_daily_date import handle_reply
-        if handle_reply(memory, message):
-            return {"matched": True, "manual_review": True, "factory_group": True, "daily_date": True}
         from zero.losetas_transport import handle_factory_reply
-        return handle_factory_reply(memory, message)
+        # Una misma respuesta puede traer la fecha del día y el flete (pregunta conjunta).
+        date_taken = handle_reply(memory, message)
+        out = handle_factory_reply(memory, message)
+        return dict(out, daily_date=True) if date_taken else out
     if (message.get("client") or "") != "losetaschile":
         from zero import presupuestos
         out = presupuestos.handle_review_message(memory, message, crm)
@@ -3830,23 +3831,6 @@ def _scheduler_loop() -> None:
             pass
 
 
-_daily_date_checked: dict = {"at": 0.0}
-
-
-def _losetas_daily_date_tick() -> None:
-    """Pregunta de las 11 en «Losetas Diego». Corre en el hilo de la bandeja, entre
-    mensajes, para no pisar el almacén; revisa a lo más una vez por minuto."""
-    import time as _time
-    if _time.monotonic() - _daily_date_checked["at"] < 60:
-        return
-    _daily_date_checked["at"] = _time.monotonic()
-    from zero.losetas_daily_date import _now, due
-    memory = make_memory(STATE_PATH)
-    if due((memory.clients.get("losetaschile") or {}).get("daily_date") or {}, _now()):
-        from zero.losetas_daily_date import ask_if_due
-        ask_if_due(memory)
-
-
 @app.on_event("startup")
 def _start_functions_scheduler():
     global _scheduler_thread
@@ -3854,7 +3838,7 @@ def _start_functions_scheduler():
     _scheduler_thread = threading.Thread(target=_scheduler_loop, daemon=True)
     _scheduler_thread.start()
     from zero.whatsapp_web import start_bridge, start_inbox_worker
-    start_inbox_worker(_process_inbound_messages, idle=_losetas_daily_date_tick)
+    start_inbox_worker(_process_inbound_messages)
     start_bridge()
 
 
