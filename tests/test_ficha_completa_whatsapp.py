@@ -113,6 +113,33 @@ class FichaSobreElTope(unittest.TestCase):
         self.assertLessEqual(len(data["knowledge_extra"]), config.WHATSAPP_FICHA_EXTRA_CHARS)
 
 
+    def test_sin_nada_afin_fuera_del_tope_no_va_extra(self):
+        zero, _ = _agente()
+        data = self._enviado(zero, "hola", [])
+        self.assertNotIn("knowledge_extra", data)
+
+    def test_un_monto_que_solo_esta_fuera_del_tope_se_puede_citar(self):
+        """En modo «precios» un costo de la ficha es dato, no invento, aunque llegue por
+        knowledge_extra (revisión de #106)."""
+        memory = SessionMemory(None)
+        memory.register_client("ficha_larga", "STARTER")
+        relleno = "\n\n".join(f"Dato general {i}: texto de relleno sin montos." for i in range(40))
+        memory.set_client_knowledge("ficha_larga", relleno + "\n\nArmado a domicilio: cuesta $12.345.")
+        memory.set_client_agent_profile("ficha_larga", {"quote_mode": "precios"})
+        zero = Zero({"CONCIERGE": mock.Mock(prompt_file="concierge-whatsapp-local.md")}, memory=memory)
+        respuesta = AgentResponse("t", "CONCIERGE", "done",
+                                  {"reply": "El armado a domicilio cuesta $12.345.", "intent": "info"})
+        with mock.patch("zero.orchestrator.WHATSAPP_FICHA_MAX_CHARS", 1500), \
+                mock.patch.object(zero, "dispatch", return_value=respuesta) as dispatch:
+            out = zero.converse_result("ficha_larga", "cuánto cuesta el armado a domicilio?",
+                                       lead={}, history=[])
+        data = dispatch.call_args.args[1].data
+        self.assertNotIn("12.345", data["knowledge"])
+        self.assertIn("12.345", data["knowledge_extra"])
+        self.assertEqual(dispatch.call_count, 1)                 # sin reintento
+        self.assertEqual(out["reply"], "El armado a domicilio cuesta $12.345.")
+
+
 class PoolEdgeConservaSuRecorte(unittest.TestCase):
     def test_poolEdge_recibe_el_mismo_recorte_de_antes(self):
         """Si PoolEdge cae en converse_result (modo «flujo», tope del plan, simulador), la

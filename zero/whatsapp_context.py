@@ -112,6 +112,32 @@ def select_knowledge(knowledge: str, question: str, max_chars: int = 1600) -> st
     return result[:max_chars]
 
 
+def relevant_knowledge(knowledge: str, question: str, max_chars: int) -> str:
+    """Solo las secciones que comparten términos con la pregunta, las más afines primero,
+    hasta el tope. Sin ninguna afín devuelve "" (a diferencia de `select_knowledge`, que
+    siempre suma la primera sección y rellena en orden)."""
+    sections = _sections(knowledge)
+    if not sections or max_chars <= 0:
+        return ""
+    query = _terms(question)
+    terms = [_terms(section) for section in sections]
+    frequency = Counter(term for section in terms for term in section)
+
+    def score(index: int) -> float:
+        return sum(log(1 + len(sections) / frequency[term]) for term in query & terms[index])
+
+    selected: List[int] = []
+    used = 0
+    for index in sorted(range(len(sections)), key=lambda i: (-score(i), i)):
+        if score(index) == 0:
+            break
+        cost = len(sections[index]) + (2 if selected else 0)
+        if used + cost <= max_chars:
+            selected.append(index)
+            used += cost
+    return "\n\n".join(sections[index] for index in sorted(selected))
+
+
 def stable_knowledge(knowledge: str, max_chars: int) -> Tuple[str, str]:
     """(fija, resto): las secciones en orden mientras quepan en el tope, y las demás aparte.
 

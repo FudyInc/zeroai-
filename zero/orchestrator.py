@@ -113,7 +113,7 @@ from .pool_border import (has_pool_size, POOL_PHOTO_MARKER, POOL_PHOTO_REQUEST, 
                           paver_price_reply,
                           pool_border_models_reply, pool_measurement_message)
 from .vendors import credentials_for
-from .whatsapp_context import select_history, select_knowledge, stable_knowledge
+from .whatsapp_context import relevant_knowledge, select_history, select_knowledge, stable_knowledge
 from .whatsapp_format import format_whatsapp_reply, pick_variant
 from .whatsapp_greeting import align_opening_greeting, whatsapp_greeting
 
@@ -1828,8 +1828,8 @@ class Zero:
                 if len(knowledge) > WHATSAPP_FICHA_MAX_CHARS:
                     knowledge, resto = stable_knowledge(knowledge, WHATSAPP_FICHA_MAX_CHARS)
                     if resto:
-                        ficha_extra = select_knowledge(resto, busqueda,
-                                                       max_chars=WHATSAPP_FICHA_EXTRA_CHARS)
+                        ficha_extra = relevant_knowledge(resto, busqueda,
+                                                         max_chars=WHATSAPP_FICHA_EXTRA_CHARS)
                 ficha_en_sistema = True
             else:
                 # PoolEdge: el recorte de siempre, sin cambios.
@@ -2109,7 +2109,8 @@ class Zero:
             precios = [float(i["unit_price"]) for i in datos_cliente.catalog()
                        if i.get("unit_price") is not None]
             montos_permitidos = {int(p) for p in precios} | {int(round(p)) for p in precios}
-            montos_permitidos |= montos_en(knowledge or "")
+            # Con ficha sobre el tope, los montos de lo extra también están en los datos.
+            montos_permitidos |= montos_en((knowledge or "") + "\n\n" + ficha_extra)
         with consumo.a_nombre_de(client_id):
             resp = self.dispatch("CONCIERGE", task)
         result = dict(resp.result or {})

@@ -19,6 +19,7 @@ from zero.backends import AnthropicBackend, FallbackBackend, SistemaConFicha
 from zero.client_data import client_data
 from zero.memory import SessionMemory
 from zero.orchestrator import Zero
+from zero.whatsapp_context import select_knowledge
 
 REPO = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("ensayo_cache", REPO / "scripts" / "ensayo_onboarding.py")
@@ -133,8 +134,13 @@ class PoolEdgeSinCambios(unittest.TestCase):
         self.assertEqual(len(payload["system"]), 1)
         self.assertNotIn("FICHA DEL NEGOCIO", payload["system"][0]["text"])
         data = json.loads(payload["messages"][0]["content"])["data"]
-        self.assertNotEqual(data["knowledge"], FICHA_EN_SISTEMA_NOTA)
-        self.assertLessEqual(len(data["knowledge"]), config.WHATSAPP_FICHA_RECORTE_CHARS)
+        ficha = client_data(zero.memory, "losetaschile").knowledge()
+        self.assertEqual(data["knowledge"],
+                         select_knowledge(ficha, "tienen garantía?",
+                                          max_chars=config.WHATSAPP_FICHA_RECORTE_CHARS))
+        self.assertNotIn("knowledge_extra", data)
+        self.assertNotIn("knowledge_respaldo", data)
+        self.assertNotIn("ficha_en_sistema", data)
 
 
 if __name__ == "__main__":

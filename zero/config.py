@@ -154,8 +154,11 @@ REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 # elegidas por relevancia con el mensaje y los últimos turnos del chat.
 #
 # Respaldo Groq (8000 tokens por minuto, ver WHATSAPP_ENGINE["cloud"]): con la ficha completa
-# un turno no cabe. Si Claude falla, el respaldo recibe la ficha recortada por relevancia a
-# WHATSAPP_FICHA_RESPALDO_CHARS (el tamaño de antes), en vez de fallar y derivar a una persona.
+# un turno no cabe. Si Claude (el primario) falla, el respaldo recibe la ficha recortada por
+# relevancia a WHATSAPP_FICHA_RESPALDO_CHARS (el tamaño de antes), en vez de fallar y derivar
+# a una persona. Solo el SUPLENTE de un FallbackBackend recibe el recorte: si Groq u Ollama
+# contestan como primario (sin key de Anthropic, o primary distinto de "anthropic"), reciben
+# la ficha completa, como antes de este cambio.
 WHATSAPP_FICHA_MAX_CHARS = 8000
 # Secciones de fuera del tope, elegidas por turno, que van en el mensaje de usuario.
 WHATSAPP_FICHA_EXTRA_CHARS = 1600
