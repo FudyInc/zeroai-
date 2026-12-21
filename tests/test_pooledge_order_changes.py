@@ -1,3 +1,4 @@
+from unittest import mock
 import os
 import unittest
 from unittest.mock import patch
@@ -5,6 +6,20 @@ from unittest.mock import patch
 from tests.test_paver_order_review import _chat, PHONE, BOT, CHAT, GROUP, LOCATION
 from tests.test_losetas_review import KNOWLEDGE
 from zero.losetas_review import handle_review_message
+
+
+# La pregunta de fecha del primer presupuesto del día (zero/losetas_daily_date.py) manda
+# un mensaje aparte a «Losetas Diego»; aquí se cuentan solo los envíos al grupo de revisión.
+_SIN_PREGUNTA_DE_FECHA = mock.patch("zero.losetas_daily_date.needs_question", return_value=False)
+
+
+def setUpModule():
+    _SIN_PREGUNTA_DE_FECHA.start()
+
+
+def tearDownModule():
+    _SIN_PREGUNTA_DE_FECHA.stop()
+
 
 
 class OrderChangesTest(unittest.TestCase):
