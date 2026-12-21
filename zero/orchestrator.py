@@ -53,6 +53,7 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUE
     WHATSAPP_FALLBACK_GREETINGS_NAMED,
     WHATSAPP_HUMAN_REQUEST_ACK_GENERICO, WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE,
     WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE, CARGOS_AGENTE,
+    PRUEBA_CALIDAD_EMPUJE_COTIZAR,
     DERIVACION_PROBLEMA_SIN_DESTINO, DERIVACION_PROBLEMA_SIN_NUMERO, DERIVACION_PROBLEMA_ENVIO_FALLO,
     WHATSAPP_REVIEW_NOTICES,
     LOSETASCHILE_REVIEW_NOTICE_PATTERN, LOSETASCHILE_FALLBACK_GREETINGS,
@@ -2080,10 +2081,14 @@ class Zero:
                        if i.get("unit_price") is not None]
             montos_permitidos = {int(p) for p in precios} | {int(round(p)) for p in precios}
             montos_permitidos |= montos_en(knowledge or "")
+        # Atención no empuja a cotizar: el mismo patrón que mide la prueba de calidad.
+        prohibidos = ([PRUEBA_CALIDAD_EMPUJE_COTIZAR]
+                      if CARGOS_AGENTE[cargo]["prueba_calidad"]["sin_empuje"] else [])
         with consumo.a_nombre_de(client_id):
             resp = self.dispatch("CONCIERGE", task)
         result = dict(resp.result or {})
-        failures = (check_reply(result, montos_permitidos=montos_permitidos)
+        failures = (check_reply(result, montos_permitidos=montos_permitidos,
+                                    prohibidos=prohibidos)
                     if local_whatsapp and channel == "whatsapp" else
                     ["respuesta vacía"] if not isinstance(result.get("reply"), str) or
                     not result["reply"].strip() else [])
@@ -2098,7 +2103,8 @@ class Zero:
             with consumo.a_nombre_de(client_id):
                 resp = self.dispatch("CONCIERGE", retry)
             result = dict(resp.result or {})
-            failures = (check_reply(result, montos_permitidos=montos_permitidos)
+            failures = (check_reply(result, montos_permitidos=montos_permitidos,
+                                    prohibidos=prohibidos)
                         if local_whatsapp and channel == "whatsapp" else
                         ["respuesta vacía"] if not isinstance(result.get("reply"), str) or
                         not result["reply"].strip() else [])

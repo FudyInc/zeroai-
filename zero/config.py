@@ -1710,6 +1710,8 @@ CARGOS_AGENTE = {
                    "No entregues montos ni totales. Solo si el contacto pregunta por "
                    "precio o presupuesto, pide los datos imprescindibles y ofrece "
                    "cotizar con una persona."),
+        # Modo de cotización → modo que el cargo aplica de verdad ({} = sin cambios).
+        "quote_mode_degradado": {},
         "avisos_derivacion": None,   # None = WHATSAPP_DERIVACION_NOTICES
         "requisitos_alta": ONBOARDING_CHECKLIST_REQUIRED,
         "prueba_calidad": {"precio": PRUEBA_CALIDAD_N_PRECIO, "stock": PRUEBA_CALIDAD_N_STOCK,
@@ -1732,6 +1734,9 @@ CARGOS_AGENTE = {
                     "Si piden un presupuesto, di que una persona del equipo lo prepara."),
         "manual": ("No entregues montos. Si preguntan un precio, di que una persona del equipo "
                    "lo confirma."),
+        # Atención no adjunta presupuestos calculados: «automatic» pasa a «precios» (dice el
+        # precio unitario si se lo preguntan, sin empujar a cotizar). Revisión de #108.
+        "quote_mode_degradado": {"automatic": "precios"},
         "avisos_derivacion": (
             "Le paso su consulta a una persona del equipo de atención; le responde por este mismo chat.",
             "Una persona del equipo de atención revisa su caso y le responde por este mismo chat.",
@@ -1742,6 +1747,8 @@ CARGOS_AGENTE = {
                            "sin_empuje": True},
     },
 }
+# `prueba_calidad.sin_empuje` vale también en producción: con él, `check_reply` rechaza una
+# respuesta que calce PRUEBA_CALIDAD_EMPUJE_COTIZAR (reintento y, si sigue, deriva).
 CARGO_DEFAULT = "ventas"
 CARGO_POR_CLIENTE = {"losetaschile": "ventas"}
 

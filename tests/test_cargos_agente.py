@@ -69,7 +69,7 @@ class ResolucionDelCargo(unittest.TestCase):
         self.assertEqual(effective_cargo("losetaschile", {"cargo": "atencion"}), "ventas")
 
     def test_cada_cargo_trae_todo_su_preset(self):
-        claves = {"nombre", "instrucciones", "deriva", "precios", "manual",
+        claves = {"nombre", "instrucciones", "deriva", "precios", "manual", "quote_mode_degradado",
                   "avisos_derivacion", "requisitos_alta", "prueba_calidad"}
         for nombre, preset in config.CARGOS_AGENTE.items():
             self.assertEqual(set(preset), claves, nombre)
@@ -200,6 +200,15 @@ class ApiPerfil(unittest.TestCase):
         mem.register_client("losetaschile", "STARTER")
         r = _guardar("losetaschile", mem, cargo="atencion")
         self.assertNotIn("cargo", r["profile"])
+        # Se ignora, pero no en silencio (revisión de #108).
+        self.assertEqual(len(r["avisos"]), 1)
+        self.assertIn("fijo", r["avisos"][0])
+
+    def test_pooledge_sin_cargo_en_el_cuerpo_no_avisa(self):
+        mem = SessionMemory(None)
+        mem.register_client("losetaschile", "STARTER")
+        self.assertNotIn("avisos", _guardar("losetaschile", mem, tone="x"))
+        self.assertNotIn("avisos", _guardar("tienda", self.mem, cargo="atencion"))
 
     def test_get_devuelve_el_cargo_efectivo(self):
         import api
@@ -297,6 +306,87 @@ class PruebaCalidadPorCargo(unittest.TestCase):
         fuente = (REPO / "scripts" / "prueba_calidad_cliente.py").read_text(encoding="utf-8")
         self.assertIn("effective_cargo(cliente", fuente)
         self.assertIn("generar_preguntas(datos, cargo)", fuente)
+
+
+class AtencionNoAdjuntaPresupuestos(unittest.TestCase):
+    """Revisión de #108: en Atención, «automatic» se degrada a «precios» (config)."""
+    MENSAJE = "quiero 2 alicate universal 8 pulgadas"
+
+    def _converse(self, profile):
+        mem = SessionMemory(None)
+        ensayo.dar_de_alta(mem, CLIENTE)
+        mem.set_client_agent_profile(CLIENTE, {**mem.get_client_agent_profile(CLIENTE), **profile})
+        be = _Backend()
+        zero = Zero(build_agents(backend=be, mock=False), memory=mem)
+        with mock.patch("zero.presupuestos.activos", return_value=False):
+            out = zero.converse_result(CLIENTE, self.MENSAJE, lead={}, history=[])
+        return out, be.prompts[-1]
+
+    def test_la_politica_esta_en_config(self):
+        self.assertEqual(config.CARGOS_AGENTE["atencion"]["quote_mode_degradado"],
+                         {"automatic": "precios"})
+        self.assertEqual(config.CARGOS_AGENTE["ventas"]["quote_mode_degradado"], {})
+
+    def test_modo_efectivo(self):
+        from zero.client_data import effective_quote_mode
+        self.assertEqual(effective_quote_mode("tienda", {"quote_mode": "automatic",
+                                                         "cargo": "atencion"}), "precios")
+        self.assertEqual(effective_quote_mode("tienda", {"quote_mode": "automatic"}), "automatic")
+        self.assertEqual(effective_quote_mode("tienda", {"quote_mode": "manual",
+                                                         "cargo": "atencion"}), "manual")
+
+    def test_ventas_en_automatic_sigue_adjuntando_el_presupuesto(self):
+        out, prompt = self._converse({"quote_mode": "automatic"})
+        self.assertIn("quote", out)
+        self.assertIn("presupuesto ya calculado", prompt)
+
+    def test_atencion_en_automatic_no_adjunta_presupuesto(self):
+        out, prompt = self._converse({"quote_mode": "automatic", "cargo": "atencion"})
+        self.assertNotIn("quote", out)
+        self.assertNotIn("presupuesto ya calculado", prompt)
+        self.assertIn("puedes decir su precio unitario", prompt)
+
+
+class CheckReplyEmpujeEnAtencion(unittest.TestCase):
+    """Revisión de #108: el patrón de empuje de la prueba de calidad vale en producción."""
+    EMPUJE = "Claro, te cotizo altiro los martillos."
+
+    @staticmethod
+    def _zero(profile, backend):
+        zero, be, mem = _zero("tienda", profile, backend)
+        zero.agents["CONCIERGE"].prompt_file = "concierge-whatsapp-local.md"  # como en producción
+        return zero, be, mem
+
+    def test_check_reply_marca_el_patron(self):
+        from zero.agent_rules import check_reply
+        r = {"reply": self.EMPUJE, "intent": "info"}
+        self.assertEqual(check_reply(r), [])
+        fallas = check_reply(r, prohibidos=[config.PRUEBA_CALIDAD_EMPUJE_COTIZAR])
+        self.assertEqual(len(fallas), 1)
+        self.assertIn("empujó a cotizar", fallas[0])
+
+    def test_atencion_reintenta_y_luego_deriva(self):
+        zero, be, _ = self._zero({"cargo": "atencion"}, _Backend(reply=self.EMPUJE))
+        out = zero.converse_result("tienda", "tienen martillos?")
+        self.assertEqual(len(be.prompts), 2)                       # reintento
+        self.assertIn("empujó a cotizar", be.prompts[1])
+        self.assertEqual(out["intent"], "handoff")
+        self.assertEqual(out["reply"], "")
+
+    def test_atencion_con_reintento_limpio_contesta(self):
+        class _Corrige(_Backend):
+            def complete(self, system, user, model, max_tokens=4096):
+                self.reply = self.reply if not self.prompts else "Sí, tenemos martillos."
+                return super().complete(system, user, model, max_tokens)
+        zero, be, _ = self._zero({"cargo": "atencion"}, _Corrige(reply=self.EMPUJE))
+        out = zero.converse_result("tienda", "tienen martillos?")
+        self.assertEqual(out["reply"], "Sí, tenemos martillos.")
+
+    def test_ventas_no_aplica_el_patron(self):
+        zero, be, _ = self._zero({}, _Backend(reply=self.EMPUJE))
+        out = zero.converse_result("tienda", "tienen martillos?")
+        self.assertEqual(len(be.prompts), 1)
+        self.assertEqual(out["reply"], self.EMPUJE)
 
 
 class AvisoDeDerivacionPorCargo(unittest.TestCase):

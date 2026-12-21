@@ -31,9 +31,13 @@ def default_quote_mode(client_id: str) -> str:
 
 def effective_quote_mode(client_id: str, profile: Dict[str, Any]) -> str:
     """El modo que el agente aplica de verdad: el del perfil, o el default del cliente.
-    Las empresas de revisión obligatoria degradan «precios» a «manual»."""
+    Las empresas de revisión obligatoria degradan «precios» a «manual», y el cargo puede
+    degradar el modo (config.CARGOS_AGENTE[cargo]["quote_mode_degradado"]: Atención no
+    adjunta presupuestos calculados)."""
     mode = (profile or {}).get("quote_mode") or config.QUOTE_MODE_POR_CLIENTE.get(
         client_id or "", config.QUOTE_MODE_DEFAULT)
+    mode = config.CARGOS_AGENTE[effective_cargo(client_id, profile)]["quote_mode_degradado"].get(
+        mode, mode)
     if mode == "precios" and (client_id or "") in QUOTE_REVIEW_REQUIRED_CLIENT_IDS:
         return "manual"
     return mode

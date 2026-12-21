@@ -3073,6 +3073,10 @@ def set_agent_profile(client: str, body: AgentProfileBody):
     cargo = body.cargo or previo_cargo or default_cargo(client)
     sin_cargo = (client in CARGO_POR_CLIENTE or
                  (not previo_cargo and cargo == default_cargo(client)))
+    avisos = []
+    if body.cargo and client in CARGO_POR_CLIENTE:
+        avisos.append(f"el cargo de {client} es fijo ({CARGO_POR_CLIENTE[client]}): "
+                      f"se ignoró «{body.cargo}»")
     profile = {"tone": body.tone.strip()[:300],
                "instructions": body.instructions.strip()[:1200],
                "whatsapp_number": number,
@@ -3089,7 +3093,8 @@ def set_agent_profile(client: str, body: AgentProfileBody):
     paused = _switch_response_mode(memory, client, body.response_mode)
     memory.set_client_agent_profile(client, profile)
     memory.save()
-    return {"client": client, "profile": profile, "paused_chats": len(paused)}
+    return {"client": client, "profile": profile, "paused_chats": len(paused),
+            **({"avisos": avisos} if avisos else {})}
 
 
 @app.get("/api/whatsapp-plan")
