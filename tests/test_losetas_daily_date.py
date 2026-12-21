@@ -50,12 +50,28 @@ class PreguntaEnElPrimerPresupuestoTest(unittest.TestCase):
 
     def test_respuesta_completa_la_fecha_del_borrador_que_pregunto(self):
         m = memoria()
-        m.clients["losetaschile"]["review_drafts"] = {"borrador-1": {"status": "pending", "text": "x"}}
+        hoy = dd._now().date().isoformat()
+        m.clients["losetaschile"]["review_drafts"] = {
+            "borrador-1": {"status": "pending", "text": "x", "issued": hoy},
+            "borrador-2": {"status": "pending", "text": "y", "issued": hoy},      # llegó antes de la respuesta
+            "ayer": {"status": "pending", "text": "z", "issued": "2026-01-01"},
+            "con-fecha": {"status": "pending", "issued": hoy, "partial": {"delivery": ["2027-02-01"]}}}
         dd.mark_asked(m, self.ID, "borrador-1")
         self.assertTrue(dd.handle_reply(m, {"text": "lunes 4 de enero",
                                             "quoted_id": "false_120363422290512708@g.us_ABC"}))
-        borrador = m.clients["losetaschile"]["review_drafts"]["borrador-1"]
-        self.assertEqual(len(borrador["partial"]["delivery"]), 1)
+        drafts = m.clients["losetaschile"]["review_drafts"]
+        self.assertEqual(len(drafts["borrador-1"]["partial"]["delivery"]), 1)
+        self.assertEqual(drafts["borrador-2"]["partial"], drafts["borrador-1"]["partial"])
+        self.assertNotIn("partial", drafts["ayer"])
+        self.assertEqual(drafts["con-fecha"]["partial"]["delivery"], ["2027-02-01"])
+
+    def test_la_fabrica_no_ve_el_numero_ni_las_instrucciones_de_revision(self):
+        interno = ("*PRESUPUESTO POOLEDGE · REVISIÓN INTERNA*\nNúmero: +56900000000\n\n42 × Borde = $1\n"
+                   "*Total productos: $1*\nFecha de entrega: pendiente de confirmación del equipo.\n\n"
+                   "*¿Fecha de retiro?*\nResponde citando este mensaje, por ejemplo: «Fecha: 3/12».\n"
+                   "Borrador interno. Revisar y enviar manualmente al cliente.")
+        copia = dd.factory_copy(interno)
+        self.assertEqual(copia, "*PRESUPUESTO POOLEDGE*\n\n42 × Borde = $1\n*Total productos: $1*")
 
 
 class RespuestaTest(unittest.TestCase):
@@ -99,6 +115,20 @@ class BorradorTest(unittest.TestCase):
         texto = dd.apply_to_draft(self.TEXTO, draft, {"answer": "en dos semanas", "dates": []})
         self.assertIn("«en dos semanas»", texto)
         self.assertNotIn("partial", draft)
+
+    def test_retiro_con_fecha_ya_no_pregunta_la_fecha(self):
+        texto = (self.TEXTO + "\n\n*¿Fecha de retiro?*\nResponde citando este mensaje, por ejemplo: «Fecha: 3/12».\n"
+                 "Borrador interno. Revisar y enviar manualmente al cliente.")
+        nuevo = dd.apply_to_draft(texto, {}, {"answer": "5 o 6 de enero", "dates": ["2027-01-05"]})
+        self.assertNotIn("¿Fecha de retiro?", nuevo)
+        self.assertIn("responde «ok» para enviarlo", nuevo)
+
+    def test_despacho_con_fecha_solo_pregunta_el_costo(self):
+        texto = (self.TEXTO + "\n\n*¿Costo y fecha de despacho?*\nResponde citando este mensaje, por ejemplo: "
+                 "«Despacho $20.000» y «Fecha: 3/12» (o «Retiro» si lo retira en fábrica).")
+        nuevo = dd.apply_to_draft(texto, {}, {"answer": "5/1", "dates": ["2027-01-05"]})
+        self.assertIn("*¿Costo de despacho?*", nuevo)
+        self.assertNotIn("«Fecha: 3/12»", nuevo)
 
     def test_sin_respuesta_no_cambia_nada(self):
         self.assertEqual(dd.apply_to_draft(self.TEXTO, {}, None), self.TEXTO)
