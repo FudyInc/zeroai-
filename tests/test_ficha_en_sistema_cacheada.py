@@ -99,6 +99,20 @@ class FichaEnBloqueDeSistemaCacheado(unittest.TestCase):
                       json.loads(dos["messages"][0]["content"])["data"]["knowledge_extra"])
 
 
+    def test_sin_ficha_el_sistema_es_el_prompt_base(self):
+        claude = _claude()
+        memory = SessionMemory(None)
+        memory.register_client("sin_ficha", "STARTER")
+        agente = Concierge(backend=claude)
+        agente.prompt_file = "concierge-whatsapp-local.md"
+        Zero({"CONCIERGE": agente}, memory=memory).converse_result("sin_ficha", "hola", lead={}, history=[])
+        payload = claude.client.messages.create.call_args.kwargs
+        self.assertEqual(len(payload["system"]), 1)
+        self.assertNotIn("FICHA DEL NEGOCIO", payload["system"][0]["text"])
+        self.assertNotEqual(json.loads(payload["messages"][0]["content"])["data"]["knowledge"],
+                            FICHA_EN_SISTEMA_NOTA)
+
+
 class RespaldoConFichaRecortada(unittest.TestCase):
     def test_si_claude_falla_el_respaldo_recibe_la_ficha_recortada(self):
         claude = _claude()
