@@ -2756,7 +2756,9 @@ class Zero:
                             today_answer(self.memory, review_today().isoformat()))
                         # Primer presupuesto del día: lleva la pregunta de fecha (Diego, 2026-12-21).
                         ask_date = needs_question(self.memory)
-                    factory_text = (factory_question(internal_budget, transport) if transport else "")
+                    from .losetas_daily_date import factory_copy
+                    factory_text = (factory_question(factory_copy(internal_budget), transport)
+                                    if transport else "")
                     if transport and ask_date:
                         from .losetas_daily_date import with_transport_question
                         factory_text = with_transport_question(factory_text)

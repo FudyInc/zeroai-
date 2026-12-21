@@ -445,6 +445,8 @@ LOSETASCHILE_DAILY_DATE_QUESTION = "¿Para cuándo estamos dando fecha para este
 LOSETASCHILE_DAILY_DATE_QUESTION_TRANSPORT = "¿Y para cuándo estamos dando fecha?"
 LOSETASCHILE_DAILY_DATE_PENDING_LINE = "Fecha de entrega: pendiente de confirmación del equipo."
 LOSETASCHILE_DAILY_DATE_LINE = "Fecha de entrega (Losetas Diego, hoy): «{respuesta}»"
+LOSETASCHILE_DAILY_DATE_HINT_PICKUP = ("La fecha ya está tomada de Losetas Diego: responde «ok» para enviarlo. "
+                                       "Para cambiarla, escribe «Fecha: …».")
 LOSETASCHILE_DAILY_DATE_HINT = ("La fecha ya está tomada de Losetas Diego: basta responder el despacho. "
                                 "Para cambiarla, escribe «Fecha: …».")
 LOSETASCHILE_DISPATCH = {"km_por_litro": 7, "diesel_clp_litro": 1510, "peajes_clp": 10000,
