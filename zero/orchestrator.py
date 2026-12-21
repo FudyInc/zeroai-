@@ -1839,7 +1839,7 @@ class Zero:
                     if resto:
                         ficha_extra = relevant_knowledge(resto, busqueda,
                                                          max_chars=WHATSAPP_FICHA_EXTRA_CHARS)
-                ficha_en_sistema = True
+                ficha_en_sistema = bool(knowledge.strip())   # sin ficha, nada que mover
             else:
                 # PoolEdge: el recorte de siempre, sin cambios.
                 # Short follow-ups often name no product or policy. Use the latest
