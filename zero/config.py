@@ -472,6 +472,18 @@ LOSETASCHILE_TRANSPORT_PLACES = (
     "Ñuble", "Biobío", "Bío Bío", "Araucanía", "Los Ríos", "Los Lagos", "Aysén",
     "Magallanes", "Atacama", "Tarapacá",
 )
+# Fecha del día (Diego, 2026-12-19; forma cambiada el 2026-12-21). No hay pregunta suelta
+# a una hora fija: «aprovecha para disimularlo en el primer presupuesto que tengas; lo
+# mandas y le preguntas fecha para este, así no se molestan por la misma pregunta todos
+# los días». El primer presupuesto del día va a «Losetas Diego» con esta pregunta; la
+# respuesta (texto citando ese mensaje) vale para todos los presupuestos de ese día.
+LOSETASCHILE_DAILY_DATE_QUESTION = "¿Para cuándo estamos dando fecha para este?"
+# Con empresa de transporte va en la misma línea que la pregunta del flete.
+LOSETASCHILE_DAILY_DATE_QUESTION_TRANSPORT = "¿Y para cuándo estamos dando fecha?"
+LOSETASCHILE_DAILY_DATE_PENDING_LINE = "Fecha de entrega: pendiente de confirmación del equipo."
+LOSETASCHILE_DAILY_DATE_LINE = "Fecha de entrega (Losetas Diego, hoy): «{respuesta}»"
+LOSETASCHILE_DAILY_DATE_HINT = ("La fecha ya está tomada de Losetas Diego: basta responder el despacho. "
+                                "Para cambiarla, escribe «Fecha: …».")
 LOSETASCHILE_DISPATCH = {"km_por_litro": 7, "diesel_clp_litro": 1510, "peajes_clp": 10000,
                          "chofer_dentro_clp": 20000, "chofer_fuera_clp": 40000}
 # Descuento manual: solo si Diego lo escribe en el grupo («descuento 5%»). Se aplica a
@@ -838,7 +850,7 @@ LOSETASCHILE_AGENT = {
     # Diego, 2026-12-19: «respuestas más cortas y precisas, saturamos mucho el chat».
     # Largo máximo del texto, sin contar las líneas de opciones («• …»). Si se pasa, se pide
     # una versión más corta una vez; si sigue larga se envía igual (no es un error de datos).
-    "max_caracteres": 280,
+    "max_caracteres": 120,
     "max_burbujas": 2,
     # Ahorro (Diego, 2026-12-19). El manual del agente es igual para todos los chats: con
     # caché de 1 hora se escribe una vez por hora en vez de una vez cada 5 minutos sin tráfico.

@@ -92,6 +92,9 @@ class FactoryGroupTest(unittest.TestCase):
         self.assertIn("*Total productos:", asked)
         self.assertTrue(asked.rstrip().endswith("?"))
         self.assertIn("empresa de transporte", asked.splitlines()[-1])
+        # Primer presupuesto del día: la pregunta de fecha va en la misma línea (Diego, 2026-12-21).
+        self.assertTrue(asked.rstrip().endswith("¿Y para cuándo estamos dando fecha?"))
+        self.assertEqual(memory.clients["losetaschile"]["daily_date"]["question_id"], "true_x_FACTORYQ1")
         self.assertNotIn("review_drafts", memory.clients["losetaschile"])
         zero._deliver.assert_not_called()
 

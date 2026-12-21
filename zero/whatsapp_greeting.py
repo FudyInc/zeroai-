@@ -35,6 +35,12 @@ def whatsapp_greeting(at: datetime | None = None) -> str:
     return "Buenas noches"
 
 
+def hola_greeting(at: datetime | None = None) -> str:
+    """«Hola, buenas tardes»: como saluda una persona por WhatsApp (Diego, 2026-12-19)."""
+    greeting = whatsapp_greeting(at)
+    return "Hola, " + greeting[0].lower() + greeting[1:]
+
+
 def align_opening_greeting(reply: str, greeting: str) -> str:
     """Correct only an opening salutation, preserving the rest of the reply."""
     compound = _COMPOUND_GREETING.match(reply)

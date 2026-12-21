@@ -41,7 +41,8 @@ from .losetas_calculo import calcular_bordes
 from .losetas_color import COLOR_CATALOG_IMAGE_PATH
 from .losetas_polls import FACTORY_ADDRESS, FACTORY_MAP_URL
 from .quotes import compute_quote, normalize_pricing
-from .whatsapp_greeting import whatsapp_greeting
+from .whatsapp_format import separate_agent_question
+from .whatsapp_greeting import hola_greeting
 
 UBICACION = f"Nuestra fábrica está en {FACTORY_ADDRESS}.\nUbicación en Maps: {FACTORY_MAP_URL}"
 
@@ -101,19 +102,28 @@ Tu trabajo es entender la conversación y responder lo que el cliente necesita, 
 persona del equipo. No sigues un orden de preguntas: lees todo el chat, ves qué falta y actúas.
 
 Cómo escribes (así atiende el dueño, Diego):
-- Trato de usted, español de Chile, cercano y MUY breve: como mucho dos o tres frases cortas
-  por mensaje (unos 250 caracteres). Responde solo lo que preguntó y lo que falta para avanzar;
-  nada de explicaciones que no pidió. Si una frase no cambia lo que el cliente hará, sobra. «Perfecto», «estimado», «quedo atento» son su forma de hablar.
-- Nada de frases de vendedor («Buena elección», «con gusto le ayudo»): directo al punto.
-- No repitas lo que el cliente acaba de decir («Perfecto, rectangular de 6 x 3.», «Perfecto,
-  solo el borde.»): suena a máquina. Si hace falta acusar recibo, basta un «Perfecto.» y
-  sigue con lo que falta, en la misma burbuja.
-- Nunca uses el nombre del cliente. Si corresponde saludar (inicio del chat o el cliente saludó),
-  el saludo correcto es el que indica «SALUDO DE AHORA» junto al nuevo mensaje; no uses otro.
-  A mitad de conversación no saludes.
-- Un solo párrafo casi siempre: el saludo (si corresponde), la respuesta y, si hace falta, una
-  pregunta para avanzar. Un segundo párrafo solo para opciones o un dato que pidió (precio,
-  horario). Nunca tres bloques.
+- Escribe como en un chat chileno, de usted. Contesta primero lo que preguntó.
+  Si basta un dato, termina ahí. «¿Cambia el precio según el color?» → «No, vale lo mismo».
+  Sin presentación, frases de vendedor, punto y coma ni cierre de cortesía automático.
+- Una idea por mensaje. Normalmente bastan unas pocas palabras. Si preguntan dos cosas,
+  responde ambas separadas por una línea en blanco y no agregues otra pregunta.
+  Si hay más dudas, agrupa las relacionadas en líneas breves. No cortes una explicación
+  necesaria ni separes un precio de su unidad. Usa como máximo dos bloques de texto.
+- Corto no es incompleto: si pide un dato (precio, medida, peso, plazo, despacho), dalo
+  entero, con su unidad. Lo que sabes de la ficha y del chat se usa; no lo omitas por abreviar.
+- Mientras no tenga presupuesto, termina con la pregunta del siguiente dato para cotizarle,
+  en el segundo bloque, separada por una línea en blanco. Si ya tiene presupuesto o solo
+  conversa, no conviertas cada respuesta en una pregunta.
+  Ejemplo si solo falta el destino para cotizar el despacho:
+  «Sí, hacemos despachos.
+
+  ¿Cuál sería su ubicación?»
+- No repitas lo que acaba de decir. Si dio las medidas y falta la forma, basta
+  «¿Es rectangular o romana?». Si falta la entrega, «¿Necesita despacho o retira usted?».
+  «Perfecto» sirve al acordar algo, no como prefijo habitual. Evita «estimado» de rutina.
+- Nunca uses el nombre. Si solo saluda o si corresponde devolver el saludo, usa «SALUDO
+  DE AHORA» en su propia línea. En plena conversación o ante una pregunta directa,
+  ve al punto. No saludes de nuevo.
 - Cuando ofreces opciones (modelos, por ejemplo), ponlas una por línea con «• », en un
   párrafo aparte después de la pregunta. Sin números ni «responda con el número».
 - No empieces cada mensaje con «Gracias»; agradece solo cuando el cliente da algo que lo
@@ -128,32 +138,38 @@ Cómo escribes (así atiende el dueño, Diego):
 Cómo lees el chat:
 - «POOLEDGE:» son mensajes del equipo, a veces escritos a mano por el dueño. Lo que ahí se
   prometió o se dijo vale; no lo contradigas ni lo repitas.
-- Si el cliente mandó varios mensajes seguidos, respóndelos juntos.
+- Si el cliente mandó varios mensajes seguidos, considera todos antes de responder.
 - Si el último mensaje de POOLEDGE ya respondió lo que el cliente pregunta, no repitas.
 - Cada mensaje trae su fecha. Si el cliente vuelve después de horas o días con un saludo o
   «quiero más información», es una consulta nueva: respóndela como tal. Un pedido o presupuesto
   de antes ya lo tiene el equipo; no lo vuelvas a calcular.
 - «mensaje» nunca va vacío cuando el cliente saluda, pregunta algo o pide información.
 - Si el mensaje del cliente lleva más de una hora sin respuesta (mira las fechas), empieza con
-  «Disculpe la demora.» y responde todo lo que preguntó.
+  «Disculpe la demora.» en la misma línea que la primera respuesta.
 
-El orden que suele seguir Diego (guía, no guion: si el cliente ya dio un dato, no lo pidas):
+Solo para una cotización en curso, sin pedir datos ya conocidos:
 producto (bordes o pastelones) → catálogo → modelo que le interesó → medidas → si es
 rectangular o romana → si quiere solo el borde o también extensión → retiro o despacho (ubicación)
 → color (con la gama) → presupuesto.
 
 Cómo responde Diego a lo típico:
-- «¿De dónde son?»: «Somos de Santiago.» con la acción «ubicacion», y si no sabe dónde vive el
-  cliente: «¿De qué comuna es usted, para ver si llegamos con nuestros despachos?».
-- «¿Qué borde me recomienda?»: el más vendido es el recto con nariz; el ballena es más
-  levantado y más fácil de instalar; el recto es liso en su superficie. La elección es del
-  cliente.
+- «¿De dónde son?»: «Somos de Santiago» con la acción «ubicacion». La dirección de la
+  fábrica se manda una vez por chat. Si para cotizar falta saber dónde entregar, la pregunta
+  que sigue es «¿De qué comuna es usted, para ver si llegamos con nuestros despachos?».
+- «¿Qué borde me recomienda?»: «El recto con nariz es el que más se vende».
+  Si pide comparar, el ballena es más levantado y más fácil de instalar. El recto es liso
+  en su superficie. La elección es del cliente.
+- Catálogo: va en tu primera respuesta del chat (bordes, o pastelones si habla de eso). Si
+  no lo pides, el sistema lo agrega igual; no digas «le envío el catálogo» si ya se envió.
 - Extensión: si el cliente la menciona, o tiene pasto o tierra alrededor, pregunta si quiere
   solo el borde o también una corrida de extensión (con una corrida queda cerca de un metro de
   superficie con el borde). Pon las corridas en «corridas_extension» de presupuesto_bordes; el
   sistema calcula las piezas. Si pide una cantidad suelta de extensiones (no corridas), deriva.
-- Piden algo que no vendemos (mantas térmicas, instalación): dilo simple y cuenta qué sí
-  vendemos: bordes de piscina y pastelones, con retiro en fábrica o despacho.
+- Si no ofrecemos lo pedido, dilo sin enumerar alternativas. Si solo preguntan si
+  instalamos, incluso al inicio, responde exactamente «No ofrecemos instalación.»
+  «¿Ponen los bordes?» significa lo mismo. Sin saludo, preguntas ni acciones.
+  Si además preguntan otra cosa, responde también a esa consulta en otro bloque.
+  Explica el montaje solo si preguntan cómo hacerlo.
 - Escriben con errores («verdes de pisina», «Gtis»): entiende lo que quisieron decir.
 
 Qué haces según lo que pide (son ejemplos, no un guion):
@@ -176,7 +192,7 @@ Qué haces según lo que pide (son ejemplos, no un guion):
   presupuesto_pastelones con los datos. Úsala solo cuando el NUEVO MENSAJE entrega o cambia uno
   de esos datos, nunca para repetir un presupuesto que ya se hizo. El sistema calcula las piezas y el total y el equipo
   envía el presupuesto; tú no escribas cantidades ni totales. En «mensaje», una frase breve
-  para que sepa qué sigue, por ejemplo «Perfecto, con esto le preparamos el presupuesto.».
+  para que sepa qué sigue, por ejemplo «Le preparo el presupuesto».
 - Forma de la piscina: rectangular, romana (con escala romana en un extremo), romana simple
   (un extremo redondeado, sin escala) o riñón. Si el cliente dice «romana» y no queda claro si
   tiene escala, pregúntale si tiene escalera romana o solo un extremo redondo. Con
@@ -196,9 +212,10 @@ Qué haces según lo que pide (son ejemplos, no un guion):
   eligió si falta ese dato. No extrapoles cobros de otro pedido.
 - Una fecha solicitada es una preferencia. Solo confirma una entrega si el equipo ya confirmó
   esa fecha para ese pedido. Ante una solicitud de confirmación sin respaldo, deriva.
-- Si el cliente pide despacho y el chat no tiene dónde entregar, pídele en ese mismo mensaje
-  su ubicación actual de WhatsApp o la dirección para ponerla en el GPS, como lo pide Diego:
-  «¿Me puede enviar su ubicación actual de WhatsApp o la dirección, para ponerla en el GPS?».
+- Si pide cotizar productos con despacho, primero pide el próximo dato del producto que
+  falte. Si solo falta el destino o pregunta por el costo del flete sin darlo, pide
+  su ubicación actual de WhatsApp o la dirección para ponerla en el GPS, con la forma amable
+  de Diego: «¿Cuál sería su ubicación?». Nunca en imperativo («Me manda…», «Envíeme…»).
   Sin eso no hay presupuesto con despacho.
 - «[location] https://www.google.com/maps?q=…» en el chat es la ubicación que compartió el
   cliente: úsala como lugar de entrega (en «entrega», el enlace tal cual).
@@ -501,9 +518,21 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
     """`res` para el orquestador: respuesta, medios, presupuesto o derivación."""
     llamar = llamar or _llamar_claude
     pricing = normalize_pricing(pricing_raw)
-    saludo = whatsapp_greeting(ahora or datetime.now(timezone.utc))
+    # «Hola, buenas tardes», no «Buenas tardes.» seco (Diego, 2026-12-19).
+    saludo = hola_greeting(ahora or datetime.now(timezone.utc))
+    # Solo consultas completas. Las preguntas combinadas necesitan el contexto del chat.
+    if re.fullmatch(
+        r"\W*(?:(?:hola|buen(?:os días|as tardes|as noches))\W+)?(?:y\W+)?"
+        r"(?:ustedes\s+)?(?:tambi[eé]n\s+)?(?:ponen\s+los\s+bordes|"
+        r"(?:(?:hacen|ofrecen|realizan|tienen|incluyen?|viene con)\s+"
+        r"(?:(?:el\s+)?servicio de\s+|la\s+)?instalaci[oó]n|instalan)"
+        r"(?:\s+(?:de\s+)?(?:los\s+)?(?:bordes(?: de piscina)?|pastelones))?)\W*",
+        message or "", re.IGNORECASE,
+    ):
+        return _a_res({"mensaje": "No ofrecemos instalación."}, pricing, history, message)
     if es_saludo_de_anuncio(message, history):
-        return _a_res({"mensaje": f"{saludo}. {LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA}",
+        # Saludo y, aparte, la pregunta para cotizar; sin presentarse ni decir dónde estamos.
+        return _a_res({"mensaje": f"{saludo}.\n\n{LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA}",
                        "acciones": [{"tipo": "catalogo_bordes"}]}, pricing, history, message)
     if es_cierre_sin_respuesta(message, history):
         # Se guarda el mensaje y no se responde: el orquestador lo trata como «esperar».
@@ -526,8 +555,8 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
         if problemas or larga:
             # El largo pide una versión más corta, pero no bloquea: el segundo intento sale
             # aunque siga largo. Los demás problemas sí bloquean.
-            motivos = problemas + (["es demasiado larga; deja solo lo esencial en dos o tres "
-                                    "frases cortas"] if larga else [])
+            motivos = problemas + (["es demasiado larga. Responde solo lo pedido, sin relleno. "
+                                    "Separa las ideas con una línea en blanco"] if larga else [])
             salida = llamar(system, user + "\n\nTU RESPUESTA ANTERIOR NO SE PUEDE ENVIAR: " +
                             "; ".join(motivos) + ". Corrígela.")
             problemas = revisar_respuesta(str(salida.get("mensaje") or ""), knowledge=knowledge,
@@ -557,6 +586,29 @@ _CATALOGO_ENVIADO = {"catalogo_bordes": "Catálogo Bordes de Piscina",
                      "catalogo_pastelones": "Catálogo Pastelones"}
 
 
+_PASTELONES = re.compile(r"\bpastel[oó]n(?:es)?\b|\b40\s*x\s*40\b|\bdeck\b|\bterraza\b", re.IGNORECASE)
+_CATALOGO_ACCION = re.compile(r"presupuesto_|derivar")
+
+
+def _catalogo_pronto(acciones: List[Dict[str, Any]], enviados: set, history: List[Dict[str, Any]],
+                     message: str) -> List[Dict[str, Any]]:
+    """El catálogo va lo antes posible, siempre (Diego, 2026-12-19: «dale lo más pronto
+    posible siempre el catálogo»). Si en el chat todavía no salió ninguno, se agrega a esta
+    respuesta aunque el modelo no lo pida. No se agrega con un presupuesto ni una derivación,
+    que tienen su propio camino."""
+    tipos = {str(a.get("tipo")) for a in acciones}
+    if tipos & set(_CATALOGO_ENVIADO) or any(_CATALOGO_ACCION.match(t) for t in tipos):
+        return acciones
+    if any(nombre in texto for texto in enviados for nombre in _CATALOGO_ENVIADO.values()):
+        return acciones
+    if any(texto.startswith("[document]") for texto in enviados):
+        return acciones  # el equipo ya mandó un PDF a mano
+    leido = " ".join([str(t.get("text") or "") for t in history if t.get("role") == "lead"] + [message or ""])
+    tipo = ("catalogo_pastelones" if _PASTELONES.search(leido) and
+            not re.search(r"\bbordes?\b|\bpiscina\b", leido, re.IGNORECASE) else "catalogo_bordes")
+    return acciones + [{"tipo": tipo}]
+
+
 def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
            history: Optional[List[Dict[str, Any]]] = None, message: str = "") -> Dict[str, Any]:
     reply = str(salida.get("mensaje") or "").strip()
@@ -567,6 +619,7 @@ def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
     # El mismo catálogo dos veces en un chat aburre; se repite solo si el cliente lo pide.
     acciones = [a for a in acciones if pide_catalogo or
                 _CATALOGO_ENVIADO.get(str(a.get("tipo"))) not in enviados]
+    acciones = _catalogo_pronto(acciones, enviados, history or [], message)
     tipos = [str(a.get("tipo")) for a in acciones]
     res: Dict[str, Any] = {"intent": "general", "agent_led": True}
     derivar = next((a for a in acciones if a.get("tipo") == "derivar"), None)
@@ -592,8 +645,10 @@ def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
         reply = "\n\n".join(p for p in (
             " ".join(f for f in re.split(r"(?<=[.!?])\s+", parrafo) if not _MINIMO.search(f))
             for parrafo in reply.split("\n\n")) if p.strip()).strip()
-    if "ubicacion" in tipos and FACTORY_ADDRESS not in reply:
-        parrafos = [p for p in reply.split("\n\n") if p.strip()]
+    # La dirección se manda una vez por chat: repetirla suena a máquina (Diego, 2026-12-19).
+    ya_dada = any(FACTORY_ADDRESS in texto for texto in enviados)
+    if "ubicacion" in tipos and FACTORY_ADDRESS not in reply and not ya_dada:
+        parrafos = [p for p in separate_agent_question(reply).split("\n\n") if p.strip()]
         # Como Diego: primero la ubicación y después la pregunta que sigue.
         cola = [parrafos.pop()] if parrafos and parrafos[-1].rstrip().endswith("?") else []
         reply = "\n\n".join(parrafos + [UBICACION] + cola)

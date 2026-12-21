@@ -2260,8 +2260,12 @@ def _process_review_group_message(memory, message: dict, crm=None) -> dict:
     por el lector de siempre."""
     from zero.losetas_review import handle_review_message
     if message.get("factory"):
+        from zero.losetas_daily_date import handle_reply
         from zero.losetas_transport import handle_factory_reply
-        return handle_factory_reply(memory, message)
+        # Una misma respuesta puede traer la fecha del día y el flete (pregunta conjunta).
+        date_taken = handle_reply(memory, message)
+        out = handle_factory_reply(memory, message)
+        return dict(out, daily_date=True) if date_taken else out
     if (message.get("client") or "") != "losetaschile":
         from zero import presupuestos
         out = presupuestos.handle_review_message(memory, message, crm)
