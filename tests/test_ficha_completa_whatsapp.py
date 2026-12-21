@@ -90,15 +90,27 @@ class FichaCompleta(unittest.TestCase):
 
 
 class FichaSobreElTope(unittest.TestCase):
-    def test_sobre_el_tope_recorta_por_relevancia_con_los_ultimos_turnos(self):
+    def _enviado(self, zero, mensaje, historial):
+        respuesta = AgentResponse("t", "CONCIERGE", "done", {"reply": "Le ayudo.", "intent": "info"})
+        with mock.patch("zero.orchestrator.WHATSAPP_FICHA_MAX_CHARS", 2500), \
+                mock.patch.object(zero, "dispatch", return_value=respuesta) as dispatch:
+            zero.converse_result(CLIENTE, mensaje, lead={}, history=historial)
+        return dispatch.call_args.args[1].data
+
+    def test_sobre_el_tope_la_parte_fija_no_cambia_y_lo_relevante_va_aparte(self):
+        """La parte que va al sistema (cacheada) es la misma en cada turno; lo de fuera del
+        tope que viene al caso llega por turno en knowledge_extra, con los últimos turnos."""
         zero, memory = _agente()
         ficha = client_data(memory, CLIENTE).knowledge()
         historial = _turnos(("quiero comprar tornillos para madera", "¿Cuántas cajas necesitas?"))
-        with mock.patch("zero.orchestrator.WHATSAPP_FICHA_MAX_CHARS", 2500):
-            enviada = _ficha_enviada(zero, CLIENTE, "ya, y cuánto serían 2 cajas?", historial)
-        self.assertLessEqual(len(enviada), 2500)
-        self.assertLess(len(enviada), len(ficha))
-        self.assertIn("Tornillos para madera 6x2", enviada)   # entra por el turno anterior
+        data = self._enviado(zero, "ya, y cuánto serían 2 cajas?", historial)
+        otro = self._enviado(zero, "tienen pintura?", [])
+        self.assertLessEqual(len(data["knowledge"]), 2500)
+        self.assertLess(len(data["knowledge"]), len(ficha))
+        self.assertEqual(data["knowledge"], otro["knowledge"])          # estable entre turnos
+        self.assertNotIn("Tornillos para madera 6x2", data["knowledge"])
+        self.assertIn("Tornillos para madera 6x2", data["knowledge_extra"])  # por el turno anterior
+        self.assertLessEqual(len(data["knowledge_extra"]), config.WHATSAPP_FICHA_EXTRA_CHARS)
 
 
 class PoolEdgeConservaSuRecorte(unittest.TestCase):

@@ -20,6 +20,43 @@ from . import consumo
 from .config import CONSUMO_CLIENTE_DEFAULT
 
 
+class SistemaConFicha(str):
+    """El prompt de sistema con la ficha del negocio al final, sabiendo dónde empieza cada uno.
+
+    Es un `str` (base + encabezado + ficha), así que todo backend lo usa tal cual sin
+    cambiar de firma. Dos lectores aprovechan la estructura:
+
+    - `AnthropicBackend` con `cache_system` lo manda en DOS bloques de sistema, cada uno
+      con su `cache_control`: el prompt base (igual para todos los clientes) y la ficha
+      (igual entre turnos del mismo cliente). Lo que cambia por turno va en el mensaje de
+      usuario, fuera de la caché.
+    - `FallbackBackend` le pasa al suplente `para_respaldo()`: la ficha recortada a
+      `config.WHATSAPP_FICHA_RESPALDO_CHARS`, porque el respaldo gratis (Groq) no cabe con
+      la ficha completa en su límite por minuto.
+    """
+
+    ENCABEZADO = "\n\n# FICHA DEL NEGOCIO (data.knowledge)\n\n"
+
+    def __new__(cls, base: str, ficha: str, respaldo: Optional[str] = None):
+        obj = super().__new__(cls, base + cls.ENCABEZADO + ficha)
+        obj.base = base
+        obj.ficha = ficha
+        obj.respaldo = respaldo
+        return obj
+
+    def bloques(self) -> list:
+        """Los dos bloques cacheados; concatenados dan exactamente este texto."""
+        return [{"type": "text", "text": self.base, "cache_control": {"type": "ephemeral"}},
+                {"type": "text", "text": self.ENCABEZADO + self.ficha,
+                 "cache_control": {"type": "ephemeral"}}]
+
+    def para_respaldo(self) -> str:
+        """El texto para un motor sin caché ni cupo: la ficha recortada, si la hay."""
+        if self.respaldo is None:
+            return str(self)
+        return self.base + self.ENCABEZADO + self.respaldo
+
+
 class AnthropicBackend:
     """Thin wrapper over the Anthropic Messages API.
 
@@ -75,8 +112,10 @@ class AnthropicBackend:
             extra["thinking"] = self.thinking
         if self.effort:
             extra["output_config"] = {"effort": self.effort}
-        system_param: Any = system
-        if self.cache_system and system:
+        system_param: Any = str(system)
+        if self.cache_system and isinstance(system, SistemaConFicha):
+            system_param = system.bloques()
+        elif self.cache_system and system:
             system_param = [{"type": "text", "text": system,
                              "cache_control": {"type": "ephemeral"}}]
         msg = self.client.messages.create(
@@ -282,6 +321,10 @@ class FallbackBackend:
                     self.on_fallback(primary_error)
                 except Exception:            # noqa: BLE001
                     pass
+            if isinstance(system, SistemaConFicha):
+                # El suplente no tiene caché y Groq cuenta tokens por minuto: va con la ficha
+                # recortada, en vez de fallar y derivar el turno a una persona.
+                system = system.para_respaldo()
             out = self.secondary.complete(system, user, model, max_tokens=max_tokens)
             self.last_engine = _engine_of(self.secondary)
             return out

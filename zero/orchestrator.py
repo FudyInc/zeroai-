@@ -54,6 +54,7 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUE
     WHATSAPP_HUMAN_REQUEST_ACK_GENERICO, WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE,
     WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE,
     WHATSAPP_FICHA_MAX_CHARS, WHATSAPP_FICHA_TURNOS_BUSQUEDA,
+    WHATSAPP_FICHA_EXTRA_CHARS, WHATSAPP_FICHA_RESPALDO_CHARS,
     WHATSAPP_FICHA_RECORTE_CLIENTES, WHATSAPP_FICHA_RECORTE_CHARS,
     DERIVACION_PROBLEMA_SIN_DESTINO, DERIVACION_PROBLEMA_SIN_NUMERO, DERIVACION_PROBLEMA_ENVIO_FALLO,
     WHATSAPP_REVIEW_NOTICES,
@@ -112,7 +113,7 @@ from .pool_border import (has_pool_size, POOL_PHOTO_MARKER, POOL_PHOTO_REQUEST, 
                           paver_price_reply,
                           pool_border_models_reply, pool_measurement_message)
 from .vendors import credentials_for
-from .whatsapp_context import select_history, select_knowledge
+from .whatsapp_context import select_history, select_knowledge, stable_knowledge
 from .whatsapp_format import format_whatsapp_reply, pick_variant
 from .whatsapp_greeting import align_opening_greeting, whatsapp_greeting
 
@@ -1808,19 +1809,28 @@ class Zero:
         # El contexto de Ollama en WhatsApp es pequeño. Un prompt de 11 KB más
         # toda la ficha del CRM hacía que Ollama recortara el mensaje entrante.
         lead_context = lead or {}
+        ficha_en_sistema, ficha_respaldo, ficha_extra = False, None, ""
         if local_whatsapp:
             lead_context = {key: lead_context[key] for key in ("name", "role", "company")
                             if lead_context.get(key)}
             if client_id not in WHATSAPP_FICHA_RECORTE_CLIENTES:
-                # Ficha completa hasta el tope de config; más larga, por relevancia con los
-                # últimos turnos sumados a la búsqueda (un seguimiento casi nunca nombra el
-                # producto: «ya, y cuánto serían 2 cajas?»).
+                # La ficha va al prompt de sistema, cacheada (ver config.WHATSAPP_FICHA_*):
+                # completa hasta el tope; más larga, las secciones en orden hasta el tope,
+                # siempre las mismas para que la caché sirva. Lo de fuera del tope que viene
+                # al caso, y la ficha recortada del respaldo, se eligen con el mensaje y los
+                # últimos turnos (un seguimiento casi nunca nombra el producto: «ya, y
+                # cuánto serían 2 cajas?»).
+                busqueda = " ".join([message] + [
+                    str(turn.get("text") or "")[:180]
+                    for turn in (history or [])[-WHATSAPP_FICHA_TURNOS_BUSQUEDA:]])
+                ficha_respaldo = select_knowledge(knowledge, busqueda,
+                                                  max_chars=WHATSAPP_FICHA_RESPALDO_CHARS)
                 if len(knowledge) > WHATSAPP_FICHA_MAX_CHARS:
-                    knowledge = select_knowledge(
-                        knowledge, " ".join([message] + [
-                            str(turn.get("text") or "")[:180]
-                            for turn in (history or [])[-WHATSAPP_FICHA_TURNOS_BUSQUEDA:]]),
-                        max_chars=WHATSAPP_FICHA_MAX_CHARS)
+                    knowledge, resto = stable_knowledge(knowledge, WHATSAPP_FICHA_MAX_CHARS)
+                    if resto:
+                        ficha_extra = select_knowledge(resto, busqueda,
+                                                       max_chars=WHATSAPP_FICHA_EXTRA_CHARS)
+                ficha_en_sistema = True
             else:
                 # PoolEdge: el recorte de siempre, sin cambios.
                 # Short follow-ups often name no product or policy. Use the latest
@@ -2082,6 +2092,11 @@ class Zero:
                   "quote": quote or {}, "greeting": greeting},
             constraints=Constraints(channels=[channel]),
         )
+        if ficha_en_sistema:
+            # CONCIERGE la mueve al prompt de sistema (agents/concierge.py::_mensajes).
+            task.data.update({"ficha_en_sistema": True, "knowledge_respaldo": ficha_respaldo})
+            if ficha_extra:
+                task.data["knowledge_extra"] = ficha_extra
         # En modo «precios» el modelo puede citar montos que están tal cual en los datos del
         # negocio (precio unitario del catálogo, despacho de la ficha): no son inventados. Sin
         # esto `check_reply` rechazaba cualquier cifra y la respuesta terminaba vacía (ensayo

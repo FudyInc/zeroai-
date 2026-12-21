@@ -9,7 +9,7 @@ import re
 import unicodedata
 from collections import Counter
 from math import log
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 
 _STOP = frozenset("a al con cual cuales de del el en es esta este la las le lo los me mi para por que se si su sus un una y ya".split())
@@ -110,6 +110,27 @@ def select_knowledge(knowledge: str, question: str, max_chars: int = 1600) -> st
             used += len(sections[index]) + 2
     result = "\n\n".join(sections[index] for index in sorted(selected))
     return result[:max_chars]
+
+
+def stable_knowledge(knowledge: str, max_chars: int) -> Tuple[str, str]:
+    """(fija, resto): las secciones en orden mientras quepan en el tope, y las demás aparte.
+
+    No depende del mensaje: la parte fija es byte a byte la misma en cada turno del mismo
+    cliente, y por eso se puede cachear. El resto se elige por relevancia en cada turno."""
+    sections = _sections(knowledge)
+    if not sections or max_chars <= 0:
+        return "", ""
+    fija: List[str] = []
+    used = 0
+    for section in sections:
+        cost = len(section) + (2 if fija else 0)
+        if used + cost > max_chars:
+            break
+        fija.append(section)
+        used += cost
+    if not fija:  # una primera sección más larga que el tope entra cortada
+        return sections[0][:max_chars], "\n\n".join(sections[1:])
+    return "\n\n".join(fija), "\n\n".join(sections[len(fija):])
 
 
 def select_history(turns: List[Dict[str, Any]], question: str,
