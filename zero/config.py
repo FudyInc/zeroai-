@@ -435,13 +435,14 @@ LOSETASCHILE_TRANSPORT_PLACES = (
     "Ñuble", "Biobío", "Bío Bío", "Araucanía", "Los Ríos", "Los Lagos", "Aysén",
     "Magallanes", "Atacama", "Tarapacá",
 )
-# Fecha del día (Diego, 2026-12-19): «todas las mañanas, tipo 11, hacer una pregunta
-# automática al grupo de para cuándo estamos dando fechas». La respuesta (texto citando
-# la pregunta) vale para todos los presupuestos de ese día. Ver zero/losetas_daily_date.py.
-LOSETASCHILE_DAILY_DATE_QUESTION = "¿Para cuándo estamos dando fechas?"
-LOSETASCHILE_DAILY_DATE_HOUR = 11
-LOSETASCHILE_DAILY_DATE_LAST_HOUR = 19        # si el sistema estuvo apagado, pregunta hasta esta hora
-LOSETASCHILE_DAILY_DATE_WEEKDAYS = frozenset(range(7))   # «todas las mañanas»; 0 = lunes
+# Fecha del día (Diego, 2026-12-19; forma cambiada el 2026-12-21). No hay pregunta suelta
+# a una hora fija: «aprovecha para disimularlo en el primer presupuesto que tengas; lo
+# mandas y le preguntas fecha para este, así no se molestan por la misma pregunta todos
+# los días». El primer presupuesto del día va a «Losetas Diego» con esta pregunta; la
+# respuesta (texto citando ese mensaje) vale para todos los presupuestos de ese día.
+LOSETASCHILE_DAILY_DATE_QUESTION = "¿Para cuándo estamos dando fecha para este?"
+# Con empresa de transporte va en la misma línea que la pregunta del flete.
+LOSETASCHILE_DAILY_DATE_QUESTION_TRANSPORT = "¿Y para cuándo estamos dando fecha?"
 LOSETASCHILE_DAILY_DATE_PENDING_LINE = "Fecha de entrega: pendiente de confirmación del equipo."
 LOSETASCHILE_DAILY_DATE_LINE = "Fecha de entrega (Losetas Diego, hoy): «{respuesta}»"
 LOSETASCHILE_DAILY_DATE_HINT = ("La fecha ya está tomada de Losetas Diego: basta responder el despacho. "
