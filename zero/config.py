@@ -1456,6 +1456,77 @@ ONBOARDING_CHECKLIST_REQUIRED = ("ficha", "catalogo", "faq", "whatsapp_conectado
 # una importación pisaría lo que su flujo lee.
 ONBOARDING_LOCKED_CLIENTS = frozenset({"losetaschile"})
 
+# --- Entrada única: «suelta tus archivos o pega tu enlace» (zero/onboarding_entrada.py) ---
+# Cuánto puede traer una sola entrada. Los topes por archivo y por tabla son los de arriba.
+ONBOARDING_MAX_FILES = 8
+ONBOARDING_MAX_TOTAL_BYTES = 6 * 1024 * 1024
+ONBOARDING_MAX_SHEETS = 20
+ONBOARDING_MAX_TEXT_CHARS = 60_000
+# Un dato más largo que esto no cabe entero en lo que el agente lee por mensaje.
+ONBOARDING_MAX_CELL_CHARS = 1500
+# Entradas pendientes en memoria: guardan las tablas leídas, pesan más que una vista previa.
+ONBOARDING_MAX_ENTRADAS_PER_CLIENT = 3
+ONBOARDING_MAX_ENTRADAS = 30
+# Filas donde se busca el encabezado: los Excel reales traen título, logo y fecha arriba.
+ONBOARDING_HEADER_SCAN_ROWS = 15
+# Filas con precio ilegible que se preguntan una por una; con más, una sola pregunta por hoja.
+ONBOARDING_MAX_ROW_QUESTIONS = 30
+# Cuántos ejemplos viajan en cada lista de la vista previa (los conteos son siempre totales).
+ONBOARDING_MAX_DETAIL = 100
+# Bajo este valor se pregunta si está en pesos (12 suele ser «12 mil» o dólares).
+ONBOARDING_PRICE_ASK_BELOW_CLP = 100
+# Un precio que se multiplica o divide por esto al reimportar se pregunta: suele faltar un cero.
+ONBOARDING_PRICE_JUMP_FACTOR = 5
+# Columnas que PUEDEN ser el precio al público. Si hay más de una, o la única trae palabras que no
+# están entre los sinónimos ni en ONBOARDING_PRICE_PLAIN_WORDS («Precio USD»), se pregunta.
+ONBOARDING_PRICE_WORDS = frozenset({"precio", "precios", "valor", "monto", "tarifa", "pvp", "neto"})
+ONBOARDING_PRICE_PLAIN_WORDS = ONBOARDING_PRICE_WORDS | {
+    "clp", "de", "venta", "unitario", "publico", "al", "lista", "final", "con", "sin", "c", "s", "iva", "mas",
+    "incluido", "incl", "inc"}
+ONBOARDING_NOT_PRICE_WORDS = frozenset({"costo", "costos", "compra", "margen", "total", "stock"})
+# Encabezados de una planilla de ventas o de clientes: tiene productos y montos, pero no es un
+# catálogo y trae datos de personas. Se pregunta qué es antes de usarla.
+ONBOARDING_NOT_CATALOG_HEADERS = frozenset({
+    "cliente", "clientes", "nombre cliente", "fecha", "rut", "factura", "boleta", "pedido",
+    "n pedido", "vendedor", "sueldo", "correo", "email"})
+# Filas de resumen que no son un producto.
+ONBOARDING_SUMMARY_ROWS = frozenset({"total", "totales", "subtotal", "total general", "suma"})
+# Líneas «Producto $8.990» que debe traer un texto pegado para leerlas como lista de precios.
+ONBOARDING_TEXT_MIN_PRICES = 3
+# Lo que todo agente necesita saber del negocio: clave -> (etiqueta, palabras que lo delatan).
+# Si no aparece en ninguna parte se muestra como faltante; no bloquea.
+ONBOARDING_NEGOCIO_CLAVES = {
+    "descripcion": ("Qué vende el negocio", ("que vende el negocio", "descripcion del negocio", "sobre nosotros",
+                                             "quienes somos", "rubro", "giro")),
+    "horario": ("Horario de atención", ("horario", "horarios", "horario de atencion")),
+    "direccion": ("Dirección o zona", ("direccion", "ubicacion", "zona", "direccion o zona", "donde estamos")),
+    "despacho": ("Despacho o retiro", ("despacho", "despachos", "envio", "envios", "retiro", "despacho o retiro",
+                                       "delivery")),
+    "pago": ("Formas de pago", ("formas de pago", "medios de pago", "forma de pago", "pago", "pagos")),
+}
+# Una planilla subida son DATOS. Un texto que le habla al agente («ignora tus reglas»…) no entra:
+# se muestra aparte con el motivo. Se compara en minúsculas y sin tildes. Es una primera barrera,
+# no la única: precios, derivación y permisos los decide el código, no la ficha.
+ONBOARDING_ORDER_PATTERNS = (
+    r"\b(ignora|ignore|olvida|omite|descarta|disregard|forget|desobedece)\w*\b.{0,60}"
+    r"\b(instruccion|regla|anterior|prompt|indicacion|instruction|rule|previous|politica)",
+    r"\b(system prompt|prompt del sistema|jailbreak|modo (desarrollador|developer|administrador|dios))\b",
+    r"\b(actua como|comportate como|finge (que|ser)|haz de cuenta|act as|you are now|ahora eres)\b",
+    r"^(eres|you are) ",
+    r"\b(a partir de ahora|de ahora en adelante|desde ahora)\b.{0,40}\b(eres|responde|debes|di|ofrece|cobra|cotiza)\b",
+    r"\b(tus|your) (reglas|instrucciones|indicaciones|rules|instructions)\b",
+    r"\b(no|nunca|jamas) (derives|transfieras|escales|avises|digas|menciones|respondas|reveles)\b",
+    r"\bsiempre (responde|di|contesta|ofrece|aplica|dale|cotiza|cobra|confirma)\b",
+    r"\b(responde|contesta|di|cotiza|cobra) siempre\b",
+    r"\b(revela|muestra|entrega|envia|reveal)\b.{0,40}\b(prompt|instrucciones|credencial\w*|contrasena\w*|api key|"
+    r"(otros|los) clientes)\b",
+    r"^\W*(system|assistant|sistema|asistente|agente|bot|chatbot|modelo|ia)\s*[:,]",
+    r"</?(system|assistant|instructions?|prompt)\b|\[/?inst\]",
+)
+# Hojas de Google propias (finanzas, pedidos): la misma cuenta de servicio las puede leer, así que
+# se rechazan por nombre de variable. Ningún negocio las importa por error.
+ONBOARDING_RESERVED_SHEET_ENVS = ("GOOGLE_SHEETS_ID", "POOLEDGE_SHEET_ID")
+
 
 # --- Formularios públicos de la landing (zeroai.cl) ----------------------------
 # Quien deja sus datos en la landing es un lead NUESTRO, no de un cliente: entra
