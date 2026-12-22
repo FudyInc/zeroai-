@@ -554,6 +554,50 @@ GAP_PALABRAS_DE_CORTESIA = frozenset({
 })
 GAP_MIN_LETRAS_PALABRA = 3
 
+# Segunda capa (2026-12-22). Todo se compara con el texto normalizado de `_gap_key` (sin
+# tildes ni signos, sin la «s» final) y tiene que calzar COMPLETO: una sola palabra fuera
+# de estas listas y el mensaje se registra. Ante la duda, se registra.
+GAP_SALUDOS = frozenset({"hola", "ola", "holi", "hey", "buena", "bueno", "buen", "dia", "tarde",
+                         "noche", "saludo", "gracia", "mucha", "porfa", "por", "favor"})
+# «Quiero más información», sin decir de qué.
+GAP_INTENCION_GENERICA = (
+    r"(?:(?:(?:quiero|queria|quisiera|necesito|deseo|busco|(?:me )?gustaria)"
+    r"(?: (?:conseguir|obtener|recibir|tener|saber|pedir|solicitar))?|me interesa|me da|me das|"
+    r"(?:me )?(?:puede|podria|pueden|podrian)(?: por favor)? (?:dar|darme|enviar|enviarme|mandar)) )?"
+    r"(?:mas )?(?:informacion|info|detalle)(?: (?:sobre|de|acerca de) (?:esto|eso))?")
+# Señal de que los números son una medida y no una fecha, un teléfono o una cantidad.
+GAP_MEDIDA = (r"\d\s*(?:metros?|mts?|cm|m)?\s*(?:x|×|\*|por)\s*\d"
+              r"|\d\s*(?:metros?|mts?|m2|m²|cm|m)\b")
+# Las frases de la segunda capa son cortas; un mensaje largo siempre se registra.
+GAP_MAX_CARACTERES_FILTRABLES = 120
+# Una medida escrita con palabras: «mi piscina mide 8x4,50», «Hola, 10 x 4 metros».
+GAP_PALABRAS_DE_MEDIDA = frozenset({
+    "x", "por", "de", "la", "las", "el", "es", "son", "mi", "una", "un", "para", "y", "piscina",
+    "mide", "medida", "largo", "ancho", "metro", "mt", "mts", "m", "m2", "cm", "centimetro",
+    "app", "aprox", "aproximado", "aproximadamente",
+})
+# Lo que rodea a una respuesta: «Respondí que era rectangular».
+GAP_PALABRAS_DE_RESPUESTA = frozenset({
+    "respondi", "dije", "que", "era", "es", "son", "seria", "la", "las", "el", "lo", "los", "una",
+    "un", "de", "del", "mi", "para", "en", "con", "y",
+})
+# Con cualquiera de estas la segunda capa no filtra nunca: pregunta sin signo, negación,
+# reclamo o alguien que pide hablar con una persona.
+GAP_SIEMPRE_SE_REGISTRA = frozenset({
+    "cuanto", "cuanta", "cuando", "donde", "cual", "cuale", "como", "quien", "porque", "precio",
+    "valor", "costo", "cuesta", "no", "nunca", "nadie", "tampoco", "sin", "ya", "todavia", "aun",
+    "sigo", "esperando", "reclamo", "queja", "problema", "error", "mal", "mala", "malo", "roto",
+    "rota", "garantia", "devolucion", "devolver", "cancelar", "anular", "cambiar", "cambio",
+    "persona", "humano", "alguien", "asesor", "asesora", "ejecutivo", "ejecutiva", "vendedor",
+    "vendedora", "encargado", "encargada", "dueno", "duena", "jefe", "jefa", "gerente",
+    "supervisor", "supervisora", "superior", "hablar", "conversar", "contactar", "llamar",
+    "llamada", "llamen", "llame", "llamame", "llamenme", "atienda", "atiendan", "atencion",
+    "quebrado", "quebrada", "trizado", "trizada", "danado", "danada", "dano", "defecto",
+    "incompleto", "incompleta", "falta", "faltan", "falto", "faltaron", "atraso", "atrasado",
+    "atrasada", "pendiente", "sigue", "reembolso", "cobro", "urgente", "llego", "llegaron",
+    "2x1",   # más probable una promoción que una medida
+})
+
 # Tarifa provisional confirmada por Diego el 2026-10-08. La distancia debe ser
 # por ruta y estar verificada antes de incluir un importe de flete.
 LOSETASCHILE_FLETE_ORIGIN = "Los Granados 029, La Pintana"
