@@ -807,7 +807,8 @@ LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA = "¿Cuáles son las medidas de su piscina?
 
 LOSETASCHILE_AGENT = {
     "modo": "conduce",
-    "model": "claude-opus-5-5",
+    # Opus 5.6 (Diego, 2026-12-22): mismo precio por token que 5.5 y más conciso.
+    "model": "claude-opus-5-6",
     "effort": "low",
     "max_tokens": 4000,
     "timeout_s": 60.0,
@@ -870,6 +871,10 @@ LOSETASCHILE_CIERRES_SIN_RESPUESTA = (
 # Consumo del LLM de pago (zero/consumo.py): USD por millón de tokens, precios oficiales
 # de Anthropic. Un modelo que no está aquí se registra igual, sin costo (no se inventa).
 LLM_PRECIOS_USD_POR_MTOK = {
+    # Opus 5.6 (desde 2026-12-22): precios oficiales de platform.claude.com, iguales a 5.5.
+    # Sin esta fila el consumo se registraría sin costo y los cupos/tope no contarían.
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0,
+                        "cache_write_1h": 8.0},
     "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0,
                         "cache_write_1h": 8.0},
     # Sonnet 5.5, hasta el 2026-12-19 el motor del agente general de WhatsApp. Derivado de lo medido el
@@ -1051,9 +1056,10 @@ WHATSAPP_ENGINE = {
     "local_backup": False,
     "anthropic": {
         "enabled": True,
-        # Opus 5.5 como mínimo en todos los planes (Diego, 2026-12-19): Sonnet no es
+        # Opus como mínimo en todos los planes (Diego, 2026-12-19): Sonnet no es
         # lo bastante fiable para negocios. El margen lo cuidan PLANES_WHATSAPP.
-        "model": "claude-opus-5-5",
+        # Opus 5.6 desde el 2026-12-22 (Diego): mismo precio por token que 5.5.
+        "model": "claude-opus-5-6",
         "key_env": "ANTHROPIC_API_KEY",
         # Explícito a propósito: el SDK obedece ANTHROPIC_BASE_URL del entorno, y en
         # esta máquina esa variable puede apuntar a un proxy que no es la cuenta de ZERO.

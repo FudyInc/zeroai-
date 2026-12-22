@@ -11,7 +11,7 @@ from unittest import mock
 
 from zero import consumo, losetas_agent
 
-OPUS = "claude-opus-5-5"
+OPUS = "claude-opus-5-6"
 
 
 def _usage(i=0, w=0, r=0, o=0):
