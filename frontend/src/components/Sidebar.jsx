@@ -12,7 +12,7 @@ import { api } from '../lib/api'
 import { canSeePage, homePath, isScoped, ROLE_LABELS } from '../lib/roles'
 
 const MORE_KEY = 'zero-sidebar-more-open'
-const SECTIONS = [
+export const SECTIONS = [
   {
     title: 'Agente', items: [
       { to: '/', label: 'Inicio', icon: LayoutDashboard, end: true },
