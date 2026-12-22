@@ -2,6 +2,8 @@ import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowDown, Check, CheckCheck, Clock3, File, Hand, Image, MessageCircle, Mic, RotateCcw, Video } from 'lucide-react'
 import { chatLabel, chatStatus, statusLabels } from './presentation'
 import { Avatar } from './ChatList'
+import ChatPhoto from './ChatPhoto'
+import { photoLabel } from './chat-photo'
 import { chatPhone, dayLabel, receipt, startsGroup } from './web-style'
 
 const timeFormat = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -38,7 +40,7 @@ function Tail({ outgoing }) {
   </svg>
 }
 
-function MessageBubble({ message, sender, date, first }) {
+function MessageBubble({ message, sender, date, first, loadPhoto }) {
   const outgoing = Boolean(message.fromMe)
   const type = message.type
   const isAttachment = type && type !== 'chat'
@@ -57,9 +59,11 @@ function MessageBubble({ message, sender, date, first }) {
         (first ? (outgoing ? 'rounded-tr-none' : 'rounded-tl-none') : '')}>
         {first && <Tail outgoing={outgoing} />}
         {name && <p className={'mb-0.5 text-[12.5px] font-medium ' + (outgoing ? 'text-(--wa-meta-out)' : 'text-(--wa-meta)')}>{name}</p>}
-        {isAttachment && <div className="mb-1 inline-flex items-center gap-2 text-sm text-(--wa-meta)">
-          <Icon size={17} aria-hidden="true" /> {label}
-        </div>}
+        {type === 'image' && loadPhoto
+          ? <ChatPhoto messageId={message.id} load={loadPhoto} label={photoLabel(outgoing, date && timeFormat.format(date))} />
+          : isAttachment && <div className="mb-1 inline-flex items-center gap-2 text-sm text-(--wa-meta)">
+              <Icon size={17} aria-hidden="true" /> {label}
+            </div>}
         {(showBody || !isAttachment) && <p className="whitespace-pre-wrap text-[14.2px] leading-[19px] [overflow-wrap:anywhere]">
           {showBody ? message.body : <span className="text-(--wa-meta) italic">Sin texto disponible</span>}
           {/* Hueco para que la hora no pise la última línea, como en WhatsApp. */}
@@ -77,7 +81,7 @@ function MessageBubble({ message, sender, date, first }) {
   )
 }
 
-function History({ messages, senderById, emptyReason }) {
+function History({ messages, senderById, emptyReason, loadPhoto }) {
   const scroller = useRef(null)
   const content = useRef(null)
   const following = useRef(true)
@@ -127,7 +131,7 @@ function History({ messages, senderById, emptyReason }) {
               {startsDay && <div className="my-2 flex justify-center">
                 <span className="rounded-lg bg-(--wa-day) px-3 py-1.5 text-xs text-(--wa-meta) shadow-(--wa-shadow)">{day}</span>
               </div>}
-              <MessageBubble message={message} sender={senderById?.[message.id]} date={date}
+              <MessageBubble message={message} sender={senderById?.[message.id]} date={date} loadPhoto={loadPhoto}
                 first={startsDay || startsGroup(message, messages[index - 1])} />
             </Fragment>
           })}
@@ -142,7 +146,7 @@ function History({ messages, senderById, emptyReason }) {
 }
 
 export default function ConversationPane({ chat, messages = [], handoff = chat?.handoff, responseMode, attention,
-  senderById, onTake, onRelease, actionDisabledReason, emptyReason, children }) {
+  senderById, loadPhoto, onTake, onRelease, actionDisabledReason, emptyReason, children }) {
   if (!chat) return (
     <section aria-label="Conversación" className="flex h-full min-h-0 flex-col items-center justify-center gap-3 border-b-[6px] border-(--wa-send) bg-(--wa-bar) p-6 text-center text-[var(--text)]">
       <MessageCircle aria-hidden="true" size={40} strokeWidth={1.3} className="text-(--wa-meta)" />
@@ -172,7 +176,7 @@ export default function ConversationPane({ chat, messages = [], handoff = chat?.
         </button>}
         {actionDisabledReason && <p className="w-full text-xs text-(--wa-meta)">{actionDisabledReason}</p>}
       </header>
-      <History key={chat.id} messages={messages} senderById={senderById} emptyReason={emptyReason} />
+      <History key={chat.id} messages={messages} senderById={senderById} loadPhoto={loadPhoto} emptyReason={emptyReason} />
       {children}
     </section>
   )
