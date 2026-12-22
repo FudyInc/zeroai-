@@ -269,6 +269,7 @@ class DiaAutonomo(unittest.TestCase):
              mock.patch.object(s, "_http", return_value=True), \
              mock.patch.object(s, "_corrio_en_mock", return_value=[]), \
              mock.patch.object(s, "_anthropic_principal", return_value=True), \
+             mock.patch.object(s, "_prueba_diaria", return_value=[]), \
              mock.patch.object(s, "_dia_autonomo", return_value=["CENTINELA"]), \
              mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "WHATSAPP_PROVIDER": "meta"}):
             self.assertIn("CENTINELA", s.revisar())
