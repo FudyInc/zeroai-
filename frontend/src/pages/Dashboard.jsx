@@ -34,7 +34,7 @@ export default function Dashboard() {
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
       <section className="workspace-section">
         <WorkspaceHero eyebrow={clientLabel(client)} title="Hoy" icon={MessageCircle}
-          description={hasWhatsApp ? 'Atención, conexión de WhatsApp y borradores por aprobar.' : 'Revisa los borradores de tu equipo.'} />
+          description={hasWhatsApp ? 'Lo que necesita tu atención, de lo más urgente a lo menos.' : 'Borradores de tu equipo que esperan revisión.'} />
         <DashboardToday client={client} role={role} />
       </section>
       <Card className="p-5">
