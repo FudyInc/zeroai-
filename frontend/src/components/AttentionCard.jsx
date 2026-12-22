@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { MessageSquareText, CheckCheck, ExternalLink, ChevronDown, Send, Lightbulb, X } from 'lucide-react'
 import { api } from '../lib/api'
-import { timeAgo } from '../lib/whatsapp-attention'
+import { attentionGroups, timeAgo } from '../lib/whatsapp-attention'
+import { errorText } from '../lib/util'
 import { Card, Button, Badge, Select, Skeleton } from './ui'
 
 /* Módulo «Atención»: lo que el agente no pudo resolver. Solo lo ve el equipo.
@@ -16,6 +17,12 @@ const TYPE = {
   pedido: { label: 'Pedido', color: '#0f766e' },
   evento: { label: 'Mensaje por revisar', color: '#b45309' },
 }
+const OTHER = { label: 'Sin clasificar', color: '#b45309' }
+
+const GROUPS = [
+  { key: 'waiting', id: 'wa-esperando', title: 'Cliente esperando', sub: 'Pedidos y mensajes que nadie ha atendido.', none: 'Ningún cliente esperando.' },
+  { key: 'questions', id: 'wa-preguntas', title: 'Preguntas por enseñar', sub: 'El agente no supo responderlas. Al contestar, las aprende.', none: 'Sin preguntas por enseñar.' },
+]
 
 export default function AttentionCard({ client }) {
   const qc = useQueryClient()
@@ -33,7 +40,8 @@ export default function AttentionCard({ client }) {
   }
 
   if (attn.isLoading) return <Skeleton className="h-40" />
-  if (attn.isError) return (
+  // Con datos a mano no se reemplaza la lista: se perdería la respuesta a medio escribir.
+  if (attn.isError && !attn.data) return (
     <Card className="wa-attn-empty">
       <p>No se pudo cargar la atención pendiente: {attn.error?.message || 'error desconocido'}.</p>
       <Button variant="soft" onClick={() => attn.refetch()}>Reintentar</Button>
@@ -42,23 +50,34 @@ export default function AttentionCard({ client }) {
 
   const items = attn.data?.items || []
   const options = attn.data?.options || []
-  const open = items.filter((i) => i.estado === 'abierta')
+  const groups = attentionGroups(items)
   const learned = items.filter((i) => i.estado === 'resuelta' || (i.tipo === 'evento' && i.estado === 'descartada'))
 
   return (
     <div className="wa-attn">
-      {open.length === 0 ? (
-        <Card className="wa-attn-empty">
-          <CheckCheck size={20} />
-          <p>No hay casos pendientes de revisión.</p>
+      {attn.isError && (
+        <Card role="alert" className="wa-attn-empty">
+          <p>No se pudo actualizar ({errorText(attn.error)}). Estos son los últimos casos recibidos.</p>
+          <Button variant="soft" onClick={() => attn.refetch()}>Reintentar</Button>
         </Card>
-      ) : (
-        <div className="wa-attn-list">
-          {open.map((item) => (
-            <CaseRow key={item.clave} item={item} client={client} options={options} linear={!!attn.data?.linear} onDone={refresh} onOpenChat={openChat} />
-          ))}
-        </div>
       )}
+      {GROUPS.map(({ key, id, title, sub, none }) => (
+        <section key={key} id={id} aria-labelledby={id + '-t'} className="wa-attn-group">
+          <header>
+            <h3 id={id + '-t'}>{title} <span>{groups[key].length}</span></h3>
+            <p>{sub}</p>
+          </header>
+          {groups[key].length === 0 ? (
+            <Card className="wa-attn-empty"><CheckCheck size={20} /><p>{none}</p></Card>
+          ) : (
+            <div className="wa-attn-list">
+              {groups[key].map((item) => (
+                <CaseRow key={item.clave} item={item} client={client} options={options} linear={!!attn.data?.linear} onDone={refresh} onOpenChat={openChat} />
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
 
       {learned.length > 0 && (
         <div className="wa-attn-learned">
@@ -88,8 +107,9 @@ function CaseRow({ item, client, options, linear, onDone, onOpenChat }) {
   const [text, setText] = useState('')
   const [option, setOption] = useState('')
   const isEvent = item.tipo === 'evento'
-  const isQuestion = item.tipo === 'pregunta' || !item.tipo
-  const type = TYPE[item.tipo] || TYPE.pregunta
+  // Igual que el servidor (zero/attention.py): lo que no es pedido ni evento se aprende al responder.
+  const isQuestion = !isEvent && item.tipo !== 'pedido'
+  const type = TYPE[item.tipo] || OTHER
   const who = item.contacto || 'el cliente'
 
   const answer = useMutation({

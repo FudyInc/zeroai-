@@ -20,19 +20,20 @@ const keys = rows => rows.map(item => item.key + ':' + item.level)
 test('sin pendientes, todo queda compacto', () => {
   const today = todayItems(input())
   assert.deepEqual(today.featured, [])
-  assert.deepEqual(keys(today.rest), ['connection:ok', 'balance:ok', 'cases:ok', 'chats:ok', 'drafts:ok'])
+  assert.deepEqual(keys(today.rest), ['connection:ok', 'balance:ok', 'waiting:ok', 'questions:ok', 'chats:ok', 'drafts:ok'])
   assert.equal(todayHeading(today), 'Nada pendiente')
 })
 
 test('lo que exige acción va primero, y lo no comprobado después', () => {
   const today = todayItems(input({ webReady: false }, {
     web: ok({ state: 'disconnected' }), credit: failed(502, 'Sin respuesta'),
-    cases: ok({ items: [{ estado: 'abierta' }, { estado: 'resuelta' }] }), pending: ok([{}, {}]),
+    cases: ok({ items: [{ tipo: 'pregunta', estado: 'abierta' }, { tipo: 'pedido', estado: 'abierta' }, { estado: 'abierta' }, { tipo: 'pedido', estado: 'resuelta' }] }), pending: ok([{}, {}]),
   }))
-  assert.deepEqual(keys(today.featured), ['connection:action', 'cases:action', 'drafts:action', 'balance:unknown'])
-  assert.equal(today.featured[1].text, '1 caso abierto')
-  assert.equal(today.featured[2].text, '2 borradores por aprobar')
-  assert.equal(todayHeading(today), '3 temas por atender · 1 dato sin comprobar')
+  assert.deepEqual(keys(today.featured), ['connection:action', 'waiting:action', 'questions:action', 'drafts:action', 'balance:unknown'])
+  assert.equal(today.featured[1].text, '2 casos esperan respuesta')
+  assert.equal(today.featured[2].text, '1 pregunta por enseñar')
+  assert.equal(today.featured[3].text, '2 borradores por aprobar')
+  assert.equal(todayHeading(today), '4 temas por atender · 1 dato sin comprobar')
 })
 
 test('un error nunca se lee como cero y se puede reintentar', () => {

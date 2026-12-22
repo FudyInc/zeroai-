@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, CheckCircle2, CircleHelp, FileCheck2, MessageCircle, MessageCircleQuestion, Unplug, Wallet } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, CircleHelp, FileCheck2, MessageCircle, MessageCircleQuestion, Unplug, UserRound, Wallet } from 'lucide-react'
 import { api } from '../lib/api'
 import { canSeePage } from '../lib/roles'
 import { showsAttentionQueue } from '../lib/whatsapp-attention'
@@ -11,7 +11,7 @@ function useTodayQuery(queryKey, queryFn, enabled, refetchInterval = 30_000) {
   return useQuery({ queryKey, queryFn, enabled, refetchInterval, retry: false })
 }
 
-const ICONS = { connection: Unplug, balance: Wallet, cases: MessageCircleQuestion, chats: MessageCircle, drafts: FileCheck2 }
+const ICONS = { connection: Unplug, balance: Wallet, waiting: UserRound, questions: MessageCircleQuestion, chats: MessageCircle, drafts: FileCheck2 }
 
 function Action({ to, variant = 'soft', children }) {
   // BrowserRouter cambia la ruta en el cliente. La sección ya montada puede

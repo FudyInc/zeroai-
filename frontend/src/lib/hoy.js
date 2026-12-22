@@ -1,5 +1,5 @@
 import { errorText } from './util.js'
-import { humanChats, openAttentionCases } from './whatsapp-attention.js'
+import { attentionGroups, humanChats } from './whatsapp-attention.js'
 
 /* Qué necesita atención hoy, en orden de prioridad. Recibe las consultas tal como
    las entrega react-query y devuelve una fila por tema, con su nivel:
@@ -92,11 +92,21 @@ export function todayItems({ admin, canWhatsApp, canApprove, hasCases, hasCredit
   if (hasCredit) items.push(row({ key: 'balance', title: 'Saldo del agente', actions: [['Ver saldo', '/whatsapp']] },
     [credit], () => readBalance(credit.data)))
 
-  if (hasCases) items.push(row({ key: 'cases', title: 'Casos sin resolver', actions: [['Ver casos', '/whatsapp?tab=atencion#wa-atencion']] },
-    [cases], () => Array.isArray(cases.data?.items) && {
-      ...count(openAttentionCases(cases.data.items), 'caso abierto', 'casos abiertos', 'Sin casos abiertos'),
-      detail: 'El agente no supo resolverlos y esperan tu respuesta.',
-    }))
+  if (hasCases) {
+    // Los dos grupos salen de una sola consulta: si no hay dato, se avisa una vez.
+    const base = { key: 'waiting', title: 'Atención', actions: [['Ver casos', '/whatsapp?tab=atencion#wa-atencion']] }
+    const groups = Array.isArray(cases.data?.items) && !cases.isError ? attentionGroups(cases.data.items) : null
+    if (!groups) items.push(row(base, [cases], () => null))
+    else items.push({
+      ...base, title: 'Cliente esperando',
+      ...count(groups.waiting, 'caso espera respuesta', 'casos esperan respuesta', 'Ningún cliente esperando'),
+      detail: 'Pedidos y mensajes que el agente dejó para una persona.',
+    }, {
+      key: 'questions', title: 'Preguntas por enseñar', actions: [['Ver preguntas', '/whatsapp?tab=atencion#wa-preguntas']],
+      ...count(groups.questions, 'pregunta por enseñar', 'preguntas por enseñar', 'Sin preguntas por enseñar'),
+      detail: 'El agente no supo responderlas. Al contestar, las aprende.',
+    })
+  }
 
   // Sin conexión no hay lista de chats: esa fila ya lo dice, no se repite aquí.
   if (webReady) items.push(row({ key: 'chats', title: 'Chats pendientes', actions: [['Ver chats', '/whatsapp?tab=bandeja#wa-bandeja']] },
