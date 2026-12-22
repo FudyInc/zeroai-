@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Linkedin, Clock, Radio } from 'lucide-react'
 import { api } from '../lib/api'
-import { repliedRecently } from '../lib/util'
+import { errorText, repliedRecently } from '../lib/util'
 import ChannelIcon from '../components/ChannelIcon'
-import { Card } from '../components/ui'
+import { Button, Card } from '../components/ui'
 import InstagramLeadsPanel, { useInstagramStatus } from '../components/InstagramLeadsPanel'
 import { useApp } from '../App'
+import { NoClient } from './Dashboard'
 import { rise, fade, surface, stagger } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 
@@ -31,6 +32,7 @@ export default function Agentes() {
   // El operador (scoped) solo ve el panel de Instagram: las demás consultas
   // darían 403 para su rol, así que ni se disparan.
   if (scoped) return <InstagramLeadsPanel client={client} />
+  if (!client) return <NoClient />
   return <AgentesGeneral client={client} />
 }
 
@@ -58,45 +60,49 @@ function AgentesGeneral({ client }) {
     ? `${n} ${n === 1 ? 'lead respondió' : 'leads respondieron'} en 24h`
     : null
 
-  const igStatus = !ig ? { t: igQ.isError ? 'Sin estado' : '…', tone: 'soon' }
+  // Mientras no se sepa el estado, no se afirma que falta configurar.
+  const channelStatus = (queries, connected, yes, no) => queries.some((x) => x.isError) ? { t: 'Sin comprobar', tone: 'soon' }
+    : queries.some((x) => x.isPending) ? { t: 'Consultando…', tone: 'soon' }
+    : connected ? { t: yes, tone: 'ok' } : { t: no, tone: 'warn' }
+  const igStatus = !ig ? { t: igQ.isError ? 'Sin comprobar' : 'Consultando…', tone: 'soon' }
     : !ig.connected ? { t: 'Meta no conectado', tone: 'warn' }
     : ig.lead_form_ids.length === 0 ? { t: 'Sin formularios', tone: 'warn' }
     : { t: 'Conectado', tone: 'ok' }
 
   const agents = [
     {
-      key: 'ig', name: 'Instagram · Formularios (Lead Ads)', branded: true, chip: 'bg-white border border-zinc-200',
-      desc: 'Importa los leads de los formularios de tus anuncios. Los DMs en frío siguen no siendo viables (la plataforma los bloquea).',
+      key: 'ig', name: 'Formularios de Instagram', branded: true, chip: 'bg-white border border-zinc-200',
+      desc: 'Trae a las personas que dejaron sus datos en tus anuncios.',
       status: igStatus,
       onClick: () => setIgOpen((o) => !o), activity: null,
     },
     {
-      key: 'email', name: 'Email', branded: true, chip: 'bg-white border border-zinc-200',
-      desc: 'Envía un pitch con demo a un prospecto y los seguimientos por correo.',
-      status: integrations?.email ? { t: 'Conectado', tone: 'ok' } : { t: 'Configurar', tone: 'warn' },
-      onClick: () => nav(integrations?.email ? '/vender' : '/config'),
+      key: 'email', name: 'Correo', branded: true, chip: 'bg-white border border-zinc-200',
+      desc: 'Escribe a posibles clientes y les hace seguimiento.',
+      status: channelStatus([integrationsQ], integrations?.email, 'Conectado', 'Falta conectar'),
+      onClick: () => nav(integrations && !integrations.email ? '/config?tab=conexiones' : '/vender'),
       activity: activityLine(emailReplied),
     },
     {
       key: 'call', name: 'Llamadas', branded: true, chip: '',
-      desc: 'Llama con un agente de voz (Fernanda) por teléfono.',
-      status: integrations?.vapi ? { t: 'Conectado', tone: 'ok' } : { t: 'Configurar', tone: 'warn' },
+      desc: 'Fernanda, la agente de voz, llama por teléfono.',
+      status: channelStatus([integrationsQ], integrations?.vapi, 'Conectado', 'Falta conectar'),
       onClick: () => nav('/llamadas'),
       activity: null,
     },
     {
       key: 'wa', name: 'WhatsApp', branded: true, chip: 'bg-white border border-zinc-200',
-      desc: 'Configura el agente, vincula WhatsApp Web y revisa o responde sus chats.',
-      status: ((integrations?.whatsapp_provider === 'web' && cfg?.whatsapp && whatsappAssigned) ||
-               (integrations?.whatsapp_provider === 'meta' && integrations?.whatsapp_cloud))
-        ? { t: 'Número asignado', tone: 'ok' } : { t: 'Configurar / probar', tone: 'warn' },
+      desc: 'Responde a los clientes y deriva a una persona cuando hace falta.',
+      status: channelStatus([integrationsQ, cfgQ, readinessQ],
+        (integrations?.whatsapp_provider === 'web' && cfg?.whatsapp && whatsappAssigned) ||
+        (integrations?.whatsapp_provider === 'meta' && integrations?.whatsapp_cloud), 'Número asignado', 'Falta configurar'),
       onClick: () => nav('/whatsapp'),
       activity: activityLine(waReplied),
     },
     {
       key: 'li', name: 'LinkedIn', icon: Linkedin, chip: 'bg-pewter/15 text-pewter',
-      desc: 'Automatizar mensajes rompe sus términos (riesgo de baneo).',
-      status: { t: 'No viable (ToS)', tone: 'bad' },
+      desc: 'No se usa: LinkedIn bloquea las cuentas que automatizan mensajes.',
+      status: { t: 'No disponible', tone: 'bad' },
       onClick: null, disabled: true, activity: null,
     },
   ]
@@ -105,26 +111,28 @@ function AgentesGeneral({ client }) {
   const usable = agents.filter((a) => !a.disabled)
   const connected = usable.filter((a) => a.status?.tone === 'ok').length
   // Mientras cargan los estados, un "0 de 4" sería un dato falso que luego salta.
-  const statusLoading = igQ.isLoading || cfgQ.isLoading || integrationsQ.isLoading || readinessQ.isLoading
+  const statusQueries = [igQ, cfgQ, integrationsQ, readinessQ]
+  const statusLoading = statusQueries.some((x) => x.isLoading)
+  const failed = statusQueries.filter((x) => x.isError)
 
   return (
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
       <motion.div variants={surface}>
         <WorkspaceHero eyebrow="Canales de contacto" title="Agentes"
-          description="Un agente por canal, todos con el mismo cerebro. Elige un canal para configurarlo o revisar su estado."
-          icon={Radio} aside={{ label: 'Canales conectados', value: statusLoading ? '—' : `${connected} de ${usable.length}`, detail: 'Instagram, email, llamadas y WhatsApp' }} />
+          description="Los canales por donde se atiende a los clientes y se contacta a los nuevos."
+          icon={Radio} aside={{ label: 'Canales conectados', value: statusLoading || failed.length ? '—' : `${connected} de ${usable.length}`, detail: failed.length ? 'Faltan estados por comprobar' : 'Instagram, correo, llamadas y WhatsApp' }} />
       </motion.div>
-      {cfgQ.isError && (
+      {failed.length > 0 && (
         <motion.div variants={fade}>
-          <Card className="p-4 text-sm text-rose-600">
-          No se pudo cargar el estado real de los canales (se muestran como "sin configurar" por
-            defecto, puede no ser cierto). <button className="underline" onClick={() => cfgQ.refetch()}>Reintentar</button>
+          <Card role="alert" className="flex items-center justify-between gap-4 p-4 text-sm text-zinc-600">
+            <span>No se pudo comprobar el estado de algunos canales. {errorText(failed[0].error)}</span>
+            <Button variant="soft" onClick={() => failed.forEach((x) => x.refetch())}>Reintentar</Button>
           </Card>
         </motion.div>
       )}
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="01 / Operación" title="Elige un canal"
-          description="Consulta su conexión, actividad reciente y configuración." />
+        <WorkspaceSectionHeading title="Elige un canal"
+          description="Ábrelo para usarlo o terminar de conectarlo." />
       <motion.div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" variants={stagger()} initial="hidden" animate="show">
         {agents.map((a) => (
           <motion.div key={a.key} variants={surface}>

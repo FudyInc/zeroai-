@@ -65,7 +65,7 @@ export default function ArchitectureBrain() {
       {q.isError && <div className="brain-error" role="alert">No se pudo actualizar la actividad. {q.data && 'Se conservan los últimos datos recibidos.'} <button onClick={() => q.refetch()}>Reintentar</button></div>}
       <div className="brain-workspace">
         <div className="brain-map-wrap">
-          <div className="brain-map-label"><span>01 / EL CEREBRO</span><span>Selecciona un agente <ArrowUpRight size={12} /></span></div>
+          <div className="brain-map-label"><span>EL CEREBRO</span><span>Selecciona un agente <ArrowUpRight size={12} /></span></div>
           <div className="brain-map">
             <svg className="brain-wires" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
               {AGENTS.map(a => {

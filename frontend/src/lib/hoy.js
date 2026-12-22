@@ -1,3 +1,4 @@
+import { errorText } from './util.js'
 import { humanChats, openAttentionCases } from './whatsapp-attention.js'
 
 /* Qué necesita atención hoy, en orden de prioridad. Recibe las consultas tal como
@@ -13,12 +14,11 @@ const usd = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'USD',
 const shortDate = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many)
-const failure = error => (error?.status ? error.message : 'No hubo respuesta del servidor.')
 
 // Una fila sale de una o más consultas: si una falla, la fila no afirma nada.
 function row(base, queries, read) {
   const failed = queries.find(query => query.isError)
-  if (failed) return { ...base, level: 'unknown', text: 'No se pudo consultar', detail: failure(failed.error), retry: failed.refetch }
+  if (failed) return { ...base, level: 'unknown', text: 'No se pudo consultar', detail: errorText(failed.error), retry: failed.refetch }
   if (queries.some(query => query.isPending)) return { ...base, level: 'loading' }
   return { ...base, ...(read() || { level: 'unknown', text: 'Dato no disponible' }) }
 }
@@ -71,7 +71,7 @@ export function todayItems({ admin, canWhatsApp, canApprove, hasCases, hasCredit
     }
     // 503 = el servidor contestó que WhatsApp está caído: es un hecho, no una duda.
     if (!isMeta && web.isError && web.error?.status === 503) items.push({
-      ...base, level: 'action', urgent: true, text: 'WhatsApp sin conexión', detail: failure(web.error), retry: web.refetch,
+      ...base, level: 'action', urgent: true, text: 'WhatsApp sin conexión', detail: errorText(web.error), retry: web.refetch,
     })
     else items.push(row(base, sources, () => {
       const down = (text, detail) => ({ level: 'action', urgent: true, text, detail })

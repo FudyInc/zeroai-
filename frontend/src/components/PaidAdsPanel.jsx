@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { Sparkles, AlertTriangle, Copy, X, ImageOff, ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
+import { errorText } from '../lib/util'
 import { Card, Button, Badge, Skeleton, Spinner, Eyebrow, SectionTitle } from './ui'
 import { Segmented } from './Segmented'
 import { WorkspaceSectionHeading } from './WorkspaceHero'
@@ -47,13 +48,13 @@ function sortAds(items, by) {
   })
 }
 
-export function PaidAdsPanel({ client, eyebrow, campaigns }) {
+export function PaidAdsPanel({ client, campaigns }) {
   const [sort, setSort] = useState('spend')
   const [scope, setScope] = useState('active')
   const [period, setPeriod] = useState('all')
   useEffect(() => { setSort('spend'); setScope('active') }, [client])
   const since = period === 'month' ? firstOfMonthChile() : undefined
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['campaign-ads', client, since ?? 'all'], queryFn: () => api.campaignAds(client, since),
     enabled: !!client, retry: false,
   })
@@ -62,7 +63,7 @@ export function PaidAdsPanel({ client, eyebrow, campaigns }) {
   // motivo. "Not Found" a secas es el 404 de FastAPI para una ruta que no
   // existe; cualquier otro 404 (cliente inexistente) trae su propio detail.
   const unavailable = error
-    ? (error.status === 404 && error.message === 'Not Found' ? 'El backend todavía no expone /api/campaigns/ads (HTTP 404).' : error.message)
+    ? (error.status === 404 && error.message === 'Not Found' ? 'El servidor todavía no entrega los anuncios: hay que actualizarlo.' : errorText(error))
     : data && data.source !== 'live' ? (data.reason || 'Meta no entregó anuncios para este negocio.') : null
   const items = !unavailable && data ? sortAds(visiblePaidAds(data.items || [], campaigns, scope), sort) : []
   // El objetivo de costo solo colorea si la API lo manda; el front no lo inventa.
@@ -70,7 +71,7 @@ export function PaidAdsPanel({ client, eyebrow, campaigns }) {
 
   return (
     <section className="workspace-section">
-      <WorkspaceSectionHeading eyebrow={eyebrow} title="Tus anuncios"
+      <WorkspaceSectionHeading title="Tus anuncios"
         description={target != null
           ? `Cada anuncio con su veredicto. «Va bien» = cada consulta te costó ${money(target)} o menos.`
           : 'Cada anuncio con su veredicto, lo que costó y las consultas que trajo.'}>
@@ -88,6 +89,7 @@ export function PaidAdsPanel({ client, eyebrow, campaigns }) {
           <Card className="py-14 px-6 text-center">
             <div className="font-semibold text-zinc-500">Anuncios no disponibles</div>
             <p className="text-sm text-zinc-400 mt-1 break-words max-w-xl mx-auto">{unavailable}</p>
+            <Button variant="soft" className="mt-4" onClick={() => refetch()} disabled={isFetching}>{isFetching ? 'Consultando…' : 'Reintentar'}</Button>
           </Card>
         </motion.div>
       ) : items.length === 0 ? (

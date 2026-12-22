@@ -68,7 +68,7 @@ export default function Config() {
           icon={Settings2} />
       </motion.div>
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="01 / Ajustes" title="Qué falta y dónde"
+        <WorkspaceSectionHeading eyebrow="Ajustes" title="Qué falta y dónde"
           description="Cada tarjeta dice arriba si está lista y qué hacer en una frase." />
       {/* Carga y error dentro de la sección: el hero se ve siempre, así la página nunca
           queda sin título mientras la configuración llega o falla. */}

@@ -75,7 +75,7 @@ export default function Finanzas() {
 
       <section className="workspace-section">
         <WorkspaceSectionHeading
-          eyebrow="01 / Resumen"
+          eyebrow="Resumen"
           title="Panorama mensual"
           description="Ingresos, costos y margen del periodo seleccionado."
         >
@@ -114,7 +114,7 @@ export default function Finanzas() {
 
       <section className="workspace-section">
         <WorkspaceSectionHeading
-          eyebrow="02 / Evolución"
+          eyebrow="Evolución"
           title="Resultados y costos"
           description="Revisa la tendencia del margen y el detalle de gastos del mes."
         />
