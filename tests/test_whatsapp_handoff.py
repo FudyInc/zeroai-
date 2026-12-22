@@ -305,6 +305,47 @@ class WhatsAppHandoffTest(unittest.TestCase):
         draft.assert_not_called()
         self.zero._deliver.assert_not_called()
 
+    def _held(self, text, **bridge):
+        with mock.patch("zero.whatsapp_web.read_chat_messages", **bridge), \
+             mock.patch.object(self.zero, "converse_result") as draft:
+            result = self.zero.handle_inbound(
+                "56933333333", text, to_phone_id="56911111111",
+                whatsapp_chat_id="56933333333@c.us",
+                whatsapp_message_id="losetaschile:false_56933333333@c.us_NEW")
+        # Con o sin entrada en Atención, la derivación es la misma.
+        self.assertTrue(result["manual_review"])
+        self.assertEqual(result["intent"], "handoff")
+        draft.assert_not_called()
+        self.zero._deliver.assert_not_called()
+        return [g["pregunta"] for g in self.memory.list_knowledge_gaps("losetaschile")]
+
+    def test_superseded_message_only_opens_a_gap_when_it_asks_something(self):
+        superseded = {"return_value": {"messages": [
+            {"id": "false_56933333333@c.us_LATER", "body": "Hola", "fromMe": False,
+             "timestamp": 1700000000}]}}
+        self.assertEqual(self._held("Mi piscina mide 7x3", **superseded), [])
+        self.assertEqual(self._held("Hola, quiero más información", **superseded), [])
+        self.memory.add_turn("losetaschile", "56933333333", "agent", "¿Es rectangular o romana?")
+        self.assertEqual(self._held("Respondí que era rectangular", **superseded), [])
+        self.assertEqual(self._held("¿Hacen boleta?", **superseded), ["¿Hacen boleta?"])
+
+    def test_unverified_chat_keeps_the_gap_because_nobody_else_sees_it(self):
+        self.assertEqual(self._held("Quiero más información", side_effect=RuntimeError("caído")),
+                         ["Quiero más información"])
+
+    def test_customer_left_waiting_for_a_person_always_opens_a_gap(self):
+        for client in ("losetaschile", "petlabs"):
+            for text in ("Mi piscina mide 7x3", "Quiero más información"):
+                with self.subTest(client=client, text=text), \
+                     mock.patch.object(self.zero, "_notify_review_group"), \
+                     mock.patch.object(self.zero, "converse_result", return_value={
+                         "reply": "", "intent": "handoff"}):
+                    self.zero.memory.clients[client].pop("whatsapp_handoffs", None)
+                    self.zero.memory.save()
+                    self.assertTrue(self.inbound(text, client=client)["manual_review"])
+                    self.assertIn(text, [g["pregunta"] for g in
+                                         self.zero.memory.list_knowledge_gaps(client)])
+
     def test_recent_live_messages_are_added_to_the_draft_context(self):
         older = {"id": "false_56933333333@c.us_OLD", "body": "Busco bordes para piscina",
                  "fromMe": False, "type": "chat", "timestamp": 1700000000}
