@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, MessageSquareReply, Send } from 'lucide-react'
 import { toast } from 'sonner'
+import { PROBLEM_TITLE, sendErrorOutcome, sendOutcome } from '../lib/envio-borrador'
 import { api } from '../lib/api'
 import { useDismiss } from '../hooks/useDismiss'
 import { STAGES, scoreColor } from '../lib/util'
@@ -120,6 +121,7 @@ function LeadBody({ r, client, onClose }) {
       ) : o && (
         <div className="mt-4 border border-zinc-200 rounded-xl p-3 bg-zinc-50/80">
           <div className="text-xs uppercase tracking-wide text-zinc-400 mb-1">Primer mensaje · {o.channel}</div>
+          {o.status === 'failed' && <p className="mb-1 text-sm text-rose-600">Se aprobó, pero el envío no se confirmó. El motivo está en el historial.</p>}
           {o.subject && <div className="text-sm font-medium">{o.subject}</div>}
           <div className="text-sm text-zinc-600 mt-1 whitespace-pre-wrap">{o.body}</div>
         </div>
@@ -153,18 +155,19 @@ function PendingOutreach({ o, r, client }) {
   const qc = useQueryClient()
   const [subject, setSubject] = useState(o.subject || '')
   const [body, setBody] = useState(o.body || '')
+  const [problem, setProblem] = useState(null)
+  const report = (outcome) => {
+    for (const queryKey of [['lead', client, r.key], ['board'], ['leads'], ['kpis'], ['pending-outreach', client]])
+      qc.invalidateQueries({ queryKey })
+    if (outcome.kind === 'sent') { toast.success('Mensaje enviado'); return }
+    setProblem(outcome)
+    toast.error([PROBLEM_TITLE[outcome.kind], outcome.detail].filter(Boolean).join(': '), { duration: 10000 })
+  }
 
   const send = useMutation({
     mutationFn: () => api.sendOutreach(client, r.key, { channel: o.channel, subject, body }),
-    onSuccess: (out) => {
-      qc.invalidateQueries({ queryKey: ['lead', client, r.key] })
-      qc.invalidateQueries({ queryKey: ['board'] })
-      qc.invalidateQueries({ queryKey: ['leads'] })
-      qc.invalidateQueries({ queryKey: ['kpis'] })
-      if (out?.result?.status === 'sent') toast.success('Mensaje enviado')
-      else toast.error('No se pudo enviar: ' + (out?.result?.error || 'error desconocido'))
-    },
-    onError: (e) => toast.error('No se pudo enviar: ' + e.message),
+    onSuccess: (out) => report(sendOutcome(out)),
+    onError: (e) => report(sendErrorOutcome(e)),
   })
 
   return (
@@ -178,9 +181,12 @@ function PendingOutreach({ o, r, client }) {
       )}
       <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5}
         className="w-full border border-zinc-200 rounded-xl px-3 py-2 text-sm outline-none transition focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 resize-y" />
-      {send.isError && <div className="text-sm text-rose-600 mt-2">{send.error.message}</div>}
+      {problem && <div role="alert" className="text-sm text-rose-600 mt-2">
+        {[PROBLEM_TITLE[problem.kind], problem.detail].filter(Boolean).join(': ')}
+        {problem.kind === 'unknown' && <p>Revisa en el canal si llegó antes de escribirle otra vez.</p>}
+      </div>}
       <div className="flex justify-end mt-2">
-        <Button variant="accent" onClick={() => send.mutate()} disabled={send.isPending || !body.trim()}>
+        <Button variant="accent" onClick={() => send.mutate()} disabled={send.isPending || !body.trim() || (problem && !problem.retry)}>
           <Send size={14} /> {send.isPending ? 'Enviando…' : 'Enviar'}
         </Button>
       </div>
