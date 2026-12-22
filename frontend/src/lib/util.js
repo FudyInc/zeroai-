@@ -5,6 +5,10 @@ export function cn(...inputs) {
   return twMerge(clsx(inputs))
 }
 
+// Motivo de un fallo para mostrar: el del servidor (en español) o, si no contestó,
+// uno propio en vez del «Failed to fetch» del navegador.
+export const errorText = (error) => (error?.status ? error.message : 'No hubo respuesta del servidor.')
+
 export const STAGES = {
   new: { l: 'Nuevos', c: '#64748b' },
   qualified: { l: 'Calificados', c: '#0284c7' },
