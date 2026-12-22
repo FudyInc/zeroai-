@@ -5,9 +5,35 @@ import { MessageCircle, CheckCircle2, WifiOff, AlertCircle, Copy, Check, Cpu } f
 import { api } from '../../lib/api'
 import { Card, Button, Badge, SectionTitle } from '../ui'
 import { useClientLabel } from '../../lib/clientLabels'
+import { backupText, whatsappEngine } from '../../lib/motor-whatsapp'
 
 /* Estado del canal: puente web (un número vinculado por QR) o Meta Cloud API.
    Movidas sin cambios desde pages/Whatsapp.jsx. */
+
+/* Qué motor contesta. Solo informa: se elige en zero/config.py (WHATSAPP_ENGINE), no aquí.
+   Un fallo de /api/config se ve como «sin dato», nunca como un motor supuesto. */
+function EngineInfo({ cfg, client }) {
+  const engine = whatsappEngine(cfg?.whatsapp_engine, client)
+  return (
+    <div className="text-xs text-zinc-500 bg-zinc-50 rounded-xl px-3 py-2 mb-2">
+      <div className="flex items-center justify-between gap-2">
+        <span>Motor que responde</span>
+        {engine?.model ? (
+          <span className="text-gold-deep font-medium flex items-center gap-1 min-w-0">
+            <Cpu size={13} className="shrink-0" />
+            <span className="truncate">{engine.model}</span>
+            <span className="text-zinc-400 font-normal shrink-0">· {engine.where}</span>
+          </span>
+        ) : <span className="font-medium">{engine?.own ? 'Propio de este agente' : 'Sin dato'}</span>}
+      </div>
+      <div className="text-[11px] text-zinc-400 mt-1">
+        {engine?.model ? backupText(engine)
+          : engine?.own ? 'Este negocio usa un agente a medida; el servidor todavía no informa qué motor usa.'
+          : 'El servidor no informó qué motor está activo.'}
+      </div>
+    </div>
+  )
+}
 
 /* Estado de la conexión por el puente web (WhatsApp Business vinculado). */
 export function WebStatusCard({ cfg, client, profile }) {
@@ -38,7 +64,8 @@ export function WebStatusCard({ cfg, client, profile }) {
           <img src={status.data.qr} alt="QR para vincular WhatsApp Business" className="w-64 h-64 bg-white p-2 rounded-xl" />
         </div>
       )}
-      {ready && <p className="text-sm text-zinc-600 mt-3">Número vinculado: {status.data.account || 'WhatsApp Business'}. Las respuestas del agente usan el motor local.</p>}
+      {ready && <p className="text-sm text-zinc-600 mt-3">Número vinculado: {status.data.account || 'WhatsApp Business'}.</p>}
+      {ready && <div className="mt-3"><EngineInfo cfg={cfg} client={client} /></div>}
       {ready && !numberMatches && <p className="text-xs text-amber-700 mt-2">El número conectado no coincide con el guardado para {clientLabel(client)}. Las respuestas automáticas no saldrán hasta corregirlo.</p>}
       {ready && <p className="text-xs text-amber-700 mt-2">Esta conexión corresponde a un solo número; cambiar la empresa en el dashboard no cambia el destinatario de los mensajes entrantes.</p>}
       {!ready && status.data?.state !== 'scan_qr' && <p className="text-sm text-zinc-600 mt-3">Estado: {status.data?.state || 'consultando…'}</p>}
@@ -128,33 +155,11 @@ export function StatusCard({ cfg, client, webhookReady, webhookUrl }) {
           </Button>
         </div>
         <div className="text-[11px] text-zinc-400 mt-2">
-          Usa como "Verify token" el mismo que guardaste en Configuración. En Meta suscribe también el campo "messages" de la cuenta WhatsApp correspondiente a +56 9 6453 7891.
+          Usa como "Verify token" el mismo que guardaste en Configuración. En Meta suscribe también el campo "messages" de la cuenta de WhatsApp de {clientLabel(client)}.
         </div>
       </div>
 
-      {/* Qué cerebro contesta. Informativo a propósito: no hay selector porque el
-          modelo local está enjaulado en WhatsApp por decisión de producto, y
-          poder cambiarlo desde acá sería abrir esa jaula. Se cambia en
-          zero/config.py (WHATSAPP_ENGINE). */}
-      {cfg?.whatsapp_engine && (
-        <div className="text-xs text-zinc-500 bg-zinc-50 rounded-xl px-3 py-2 mb-2">
-          <div className="flex items-center justify-between gap-2">
-            <span>Motor que responde</span>
-            <span className="text-gold-deep font-medium flex items-center gap-1 min-w-0">
-              <Cpu size={13} className="shrink-0" />
-              <span className="truncate">{cfg.whatsapp_engine.model}</span>
-              <span className="text-zinc-400 font-normal shrink-0">· local, sin costo</span>
-            </span>
-          </div>
-          <div className="text-[11px] text-zinc-400 mt-1">
-            {cfg.whatsapp_engine.fallback_ready
-              ? 'Si el motor local no responde, contesta Claude (API paga) y te llega un aviso al celular.'
-              : cfg.whatsapp_engine.fallback_to_paid
-                ? 'Respaldo a Claude declarado pero sin API key: si el motor local se cae, nadie contesta.'
-                : 'Sin respaldo: si el motor local se cae, nadie contesta.'}
-          </div>
-        </div>
-      )}
+      <EngineInfo cfg={cfg} client={client} />
 
       <div className="flex items-center justify-between text-xs text-zinc-500 bg-zinc-50 rounded-xl px-3 py-2">
         <span>Envío real (outbox)</span>

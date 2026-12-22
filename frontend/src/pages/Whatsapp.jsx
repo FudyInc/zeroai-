@@ -14,6 +14,7 @@ import AgentTab from '../components/whatsapp/AgentTab'
 import ProbarTab from '../components/whatsapp/ProbarTab'
 import ReadinessStrip from '../components/whatsapp/ReadinessStrip'
 import { resolveTab, openAttentionCount } from '../components/whatsapp/tabs'
+import { whatsappEngine } from '../lib/motor-whatsapp'
 import { showsAttentionQueue } from '../lib/whatsapp-attention'
 import AttentionCard from '../components/AttentionCard'
 import { rise, fade, surface } from '../lib/motion'
@@ -81,6 +82,7 @@ export default function Whatsapp() {
 
   const knowledgeSaved = (knowledgeQ.data?.knowledge || '').trim().length > 0
   const cfg = cfgQ.data
+  const engine = whatsappEngine(cfg?.whatsapp_engine, client)
   const provider = integrationsQ.data?.whatsapp_provider
   const connected = provider === 'web'
     ? !!cfg?.whatsapp && !!readinessQ.data?.number_bound
@@ -157,7 +159,7 @@ export default function Whatsapp() {
             <div className="wa-hero-meta">
               <span className="wa-meta-pill"><span className={'wa-status-dot ' + (connected ? 'is-ready' : '')} />{connected ? 'Canal configurado' : 'Conexión pendiente'}</span>
               <span className="wa-meta-pill"><SlidersHorizontal size={13} /> {!readinessQ.data ? (readinessQ.isError ? 'Modo sin comprobar' : 'Consultando modo…') : readinessQ.data.response_mode === 'manual' ? 'Atención manual' : 'Respuesta automática'}</span>
-              {cfg?.local_model && <span className="wa-meta-pill"><Cpu size={13} /> {cfg.local_model}</span>}
+              {engine?.model && <span className="wa-meta-pill"><Cpu size={13} /> {engine.model}</span>}
             </div>
           </div>
           <div className="wa-hero-side">
