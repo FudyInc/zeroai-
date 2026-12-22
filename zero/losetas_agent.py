@@ -485,7 +485,9 @@ def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
                          "console.anthropic.com. Mientras tanto los mensajes quedan en Atención.",
                          kind="sin_saldo_claude")
         raise
-    if getattr(msg, "stop_reason", None) in ("refusal", "max_tokens"):
+    # Opus 5.6: con salida estructurada puede terminar en `schema_enforcement_failed`
+    # (JSON que no cumple el esquema). Se trata igual que un corte: el chat va a Atención.
+    if getattr(msg, "stop_reason", None) in ("refusal", "max_tokens", "schema_enforcement_failed"):
         raise RuntimeError(f"Claude no terminó la respuesta ({msg.stop_reason})")
     usage = getattr(msg, "usage", None)
     if usage is not None:
