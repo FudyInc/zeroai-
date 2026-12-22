@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala ZERO en un servidor Ubuntu 24.04 (pensado para Oracle Cloud Always Free, ARM64).
+# Instala ZERO en un servidor Ubuntu 24.04: un VPS común (amd64, recomendado) o ARM (arm64).
 # Correr como root; se puede volver a correr las veces que haga falta (idempotente):
 #
 #   sudo bash install.sh
@@ -8,7 +8,6 @@
 #   ZERO_REPO_URL     repo a clonar        (def: git@github.com:FudyInc/zeroai-.git)
 #   ZERO_REPO_BRANCH  rama a desplegar     (def: main)
 #   ZERO_DOMINIO      dominio de Caddy     (def: <ip publica>.sslip.io, o el ya configurado)
-#   CHROMIUM_PPA      origen de Chromium sin snap (def: ppa:xtradeb/apps)
 #
 # Que NO hace: no escribe el .env (se copia a mano), no configura rclone, no toca el
 # firewall. Sin /srv/zero/zeroai/.env deja todo instalado pero NO arranca el backend
@@ -17,7 +16,6 @@ set -euo pipefail
 
 ZERO_REPO_URL="${ZERO_REPO_URL:-git@github.com:FudyInc/zeroai-.git}"
 ZERO_REPO_BRANCH="${ZERO_REPO_BRANCH:-main}"
-CHROMIUM_PPA="${CHROMIUM_PPA:-ppa:xtradeb/apps}"
 NODE_MAJOR=20
 
 ZERO_HOME=/srv/zero
@@ -39,7 +37,7 @@ export DEBIAN_FRONTEND=noninteractive
 echo "==> Paquetes base..."
 apt-get update -qq
 apt-get install -y -qq git curl ca-certificates gnupg rsync openssl \
-  python3 python3-venv python3-pip software-properties-common fonts-liberation caddy rclone
+  python3 python3-venv python3-pip fonts-liberation caddy rclone
 
 echo "==> Usuario de sistema zero (home $ZERO_HOME)..."
 if ! id zero >/dev/null 2>&1; then
@@ -56,18 +54,28 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'process.versions.node.spli
 fi
 echo "    node $(node -v)"
 
-# En Ubuntu 24.04 el paquete `chromium-browser` es un shim que instala un snap: el snap
-# esta confinado por AppArmor y no sirve con un usuario de sistema (HOME fuera de /home)
-# ni lanzado por el backend. Se usa un Chromium .deb nativo arm64 desde el PPA xtradeb.
-# Alternativa si el PPA deja de existir: Chromium de Debian con pinning, o Google Chrome
-# (solo x86). Ver deploy/servidor/README.md.
-echo "==> Chromium del sistema (sin snap)..."
-if ! command -v chromium >/dev/null 2>&1; then
-  add-apt-repository -y "$CHROMIUM_PPA"
+# Navegador del puente de WhatsApp: Google Chrome del repositorio oficial, el mismo que en el
+# PC (con el Chromium de puppeteer no se enviaba el video de colores). Hay .deb para amd64 y
+# arm64. No sirve el `chromium-browser` de Ubuntu: es un snap y AppArmor no lo deja correr con
+# un usuario de sistema.
+ARQ="$(dpkg --print-architecture)"
+case "$ARQ" in
+  amd64|arm64) ;;
+  *) echo "Arquitectura no soportada: $ARQ (se esperaba amd64 o arm64)" >&2; exit 1 ;;
+esac
+NAVEGADOR=/usr/bin/google-chrome-stable
+echo "==> Google Chrome ($ARQ)..."
+if [ ! -x "$NAVEGADOR" ]; then
+  install -d -m 755 /etc/apt/keyrings
+  curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+    | gpg --dearmor --yes -o /etc/apt/keyrings/google-chrome.gpg
+  chmod 644 /etc/apt/keyrings/google-chrome.gpg
+  echo "deb [arch=$ARQ signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+    > /etc/apt/sources.list.d/google-chrome.list
   apt-get update -qq
-  apt-get install -y -qq chromium
+  apt-get install -y -qq google-chrome-stable
 fi
-echo "    $(chromium --version 2>/dev/null || echo 'chromium instalado')"
+echo "    $("$NAVEGADOR" --version)"
 
 echo "==> Clave de despliegue para el repo..."
 if [[ "$ZERO_REPO_URL" == git@* || "$ZERO_REPO_URL" == ssh://* ]]; then
@@ -108,8 +116,8 @@ fi
 como_zero "$VENV/bin/pip" install -q --upgrade pip
 como_zero "$VENV/bin/pip" install -q -r "$REPO/requirements.txt"
 
-# Puppeteer intenta bajar su propio Chrome; en ARM64 Linux no existe y el npm ci fallaria.
-# El puente usa el Chromium del sistema via WHATSAPP_WEB_CHROME (index.js).
+# Puppeteer intenta bajar su propio Chrome: no hace falta, el puente usa el navegador del
+# sistema via WHATSAPP_WEB_CHROME (index.js).
 echo "==> Puente de WhatsApp: npm ci..."
 como_zero env PUPPETEER_SKIP_DOWNLOAD=1 PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=1 \
   npm --prefix "$REPO/whatsapp-web-bridge" ci --omit=dev
@@ -159,13 +167,20 @@ Desde tu PC (el .env tiene claves: solo por scp, nunca por chat ni git):
   sudo install -o zero -g zero -m 600 /tmp/zero.env $REPO/.env && rm /tmp/zero.env
 
 Antes de arrancar, revisa en ese .env las variables propias del servidor
-(lista completa en deploy/servidor/README.md): WHATSAPP_WEB_CHROME=/usr/bin/chromium,
+(lista completa en deploy/servidor/README.md): WHATSAPP_WEB_CHROME=$NAVEGADOR,
 RESPALDO_DESTINO, WHATSAPP_WEBHOOK_URL, y que exista users.json (login) en $REPO.
 
 Luego vuelve a correr:  sudo bash install.sh
 Dominio configurado: $ZERO_DOMINIO
 EOF
   exit 0
+fi
+
+# Sin un navegador válido el puente no conecta: mejor detenerse aquí que dejar el agente mudo.
+CHROME_ENV="$(sed -n 's/^WHATSAPP_WEB_CHROME=//p' "$REPO/.env" | tail -1 | tr -d "\"'")"
+if [ -n "$CHROME_ENV" ] && [ ! -x "$CHROME_ENV" ]; then
+  echo "WHATSAPP_WEB_CHROME=$CHROME_ENV no existe en este servidor. En el .env pon: WHATSAPP_WEB_CHROME=$NAVEGADOR" >&2
+  exit 1
 fi
 
 chown zero:zero "$REPO/.env"
@@ -184,10 +199,10 @@ systemctl enable --now zero-backend.service
 for t in zero-salud zero-instagram zero-sheets-sync zero-respaldo; do
   systemctl enable --now "$t.timer"
 done
-if grep -q "^POOLEDGE_EXCEL_BOOK=." "$REPO/.env"; then
+if grep -q "^POOLEDGE_SHEET_ID=." "$REPO/.env"; then
   systemctl enable --now pooledge-excel-sync.timer
 else
-  echo "    pooledge-excel-sync.timer NO activado: define POOLEDGE_EXCEL_BOOK en el .env."
+  echo "    pooledge-excel-sync.timer NO activado: define POOLEDGE_SHEET_ID en el .env."
 fi
 systemctl restart zero-backend.service
 
