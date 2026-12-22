@@ -109,6 +109,8 @@ export default function CicloPanel() {
 
   // Lo que se hizo, no lo que quedó pendiente: las tareas que la última tanda cerró.
   const cerradas = tareas.filter((t) => ['aprobada', 'rechazada', 'atascada'].includes(t.estado)).slice(0, 6)
+  // El servidor cuenta las rechazadas como abiertas (zero/tasks.py); aquí van con las cerradas.
+  const enCola = (cola?.abiertas || 0) - (cola?.por_estado?.rechazada || 0)
   const abiertas = tareas.filter((t) => ['pendiente', 'en_curso', 'en_revision'].includes(t.estado))
 
   return (
@@ -133,7 +135,9 @@ export default function CicloPanel() {
         </div>
         {estadoQ.isLoading ? <Skeleton className="h-20 w-full" />
           : estadoQ.error ? <NoSePudo>No se pudo leer el estado del ciclo: {String(estadoQ.error.message)}</NoSePudo>
-            : cerradas.length === 0 ? <Vacio>El ciclo todavía no cerró ninguna tarea.</Vacio>
+            : cerradas.length === 0 ? (cola?.total > tareas.length
+              ? <NoSePudo>La lista llega recortada ({tareas.length} de {cola.total} tareas) y no trae ninguna cerrada.</NoSePudo>
+              : <Vacio>El ciclo todavía no cerró ninguna tarea.</Vacio>)
               : (
                 <motion.div className="space-y-2" variants={staggerDense()} initial="hidden" animate="show">
                   {cerradas.map((t) => (
@@ -167,13 +171,17 @@ export default function CicloPanel() {
       {/* --- 3. La cola y los agentes ------------------------------------------ */}
       <motion.section className="space-y-2" variants={fade}>
         <Eyebrow>En la cola</Eyebrow>
-        {abiertas.length === 0
-          ? <Vacio>Nada pendiente. El planificador encola solo lo que haya que hacer.</Vacio>
+        {estadoQ.isLoading ? <Skeleton className="h-20 w-full" />
+          : estadoQ.error ? <NoSePudo>No se pudo leer la cola: {String(estadoQ.error.message)}</NoSePudo>
+          /* La lista viene recortada: si el total dice que hay más, no es «nada pendiente». */
+          : abiertas.length === 0 && enCola > 0 ? <NoSePudo>La lista llega recortada: tareas en cola que no aparecen aquí: {enCola}.</NoSePudo>
+          : abiertas.length === 0 ? <Vacio>Nada pendiente. El planificador encola solo lo que haya que hacer.</Vacio>
           : (
             <motion.div className="space-y-2" variants={staggerDense()} initial="hidden" animate="show">
               {abiertas.map((t) => (
                 <motion.div key={t.id} variants={surface}><Tarea tarea={t} /></motion.div>
               ))}
+              {enCola > abiertas.length && <p className="text-xs text-pewter">Se muestran {abiertas.length} de {enCola} en cola.</p>}
             </motion.div>
           )}
         {/* `ms`, no `seconds`: es la clave que emite zero/telemetry.py. */}
