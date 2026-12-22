@@ -193,3 +193,23 @@ inicio de cada tarifa queda vacía porque el catálogo activo no la informa.
 La esquina de piscina 50×50 figura a $3.800 como precio de lista. El pedido
 ya cerrado conserva el valor de $6.000 por esquina. Se guardó un respaldo
 y se comprobaron los valores y fórmulas de las otras cinco pestañas.
+
+## Google Sheets en paralelo (preparado el 2026-12-22)
+
+Diego decidió pasar esta planilla a Google Sheets. Mientras se comprueba, el Excel sigue siendo
+el que manda y el mismo proceso llena los dos. Las reglas son las mismas
+(`zero/pooledge_excel.py::reconcile`): no duplica pedidos ni pisa pagos o datos editados a mano.
+
+1. Con el Excel cerrado, subirlo a Google Drive, abrirlo y elegir **Archivo → Guardar como Hojas
+   de cálculo de Google**. Así conserva pestañas y fórmulas.
+2. Compartir esa hoja como **Editor** con la cuenta de servicio (`client_email` de la llave de
+   `GOOGLE_SHEETS_KEY_PATH`). No hacerla pública: tiene datos de clientes.
+3. Copiar el registro de lo ya aplicado, para que no se dupliquen ni se frenen correcciones:
+   `cp <carpeta del Excel>/.pooledge-pendientes.sqlite3 ~/.local/state/pooledge-excel/hoja.sqlite3`
+4. Comparar: `python3 scripts/comparar_pooledge_hoja.py --book "<Excel>" --sheet "<enlace>"`.
+   Muestra solo ubicaciones, no datos. Corregir las fórmulas que Google haya convertido mal.
+5. Poner `POOLEDGE_SHEET_ID=<ID>` en el `.env`. Desde el minuto siguiente se llenan los dos.
+
+Durante el paralelo, lo que se edita a mano (abonos, entregas, cobros) no pasa de un libro al
+otro: se sigue anotando en el Excel. Para el cambio definitivo se repiten los pasos 1 a 4 con el
+Excel al día, y desde ahí se edita solo la hoja.

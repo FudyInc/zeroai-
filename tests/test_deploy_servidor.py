@@ -52,6 +52,18 @@ class TestDeployServidor(unittest.TestCase):
             r = subprocess.run(["bash", "-n", str(DIR / nombre)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{nombre}: {r.stderr}")
 
+    def test_navegador_es_chrome_oficial_en_ambas_arquitecturas(self):
+        texto = (DIR / "install.sh").read_text("utf-8")
+        self.assertIn("amd64|arm64)", texto)
+        self.assertIn("NAVEGADOR=/usr/bin/google-chrome-stable", texto)
+        self.assertIn("signed-by=/etc/apt/keyrings/google-chrome.gpg", texto)
+        self.assertNotIn("add-apt-repository", texto)     # sin repositorios de terceros
+
+    def test_planilla_del_servidor_es_google_sheets(self):
+        unit = (DIR / "units" / "pooledge-excel-sync.service").read_text("utf-8")
+        self.assertNotIn("--book", unit)
+        self.assertIn('"^POOLEDGE_SHEET_ID=."', (DIR / "install.sh").read_text("utf-8"))
+
     def test_install_es_estricto(self):
         self.assertIn("set -euo pipefail", (DIR / "install.sh").read_text("utf-8"))
 

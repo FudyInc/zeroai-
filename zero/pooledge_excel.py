@@ -236,6 +236,152 @@ def invoice_notes(sale, deposit, existing='', previous=None):
     return '\n'.join(preserved)
 
 
+EXPECTED_INFO = {'A':'NOMBRE','B':'TELEFONO','C':'FECHA DESPACHO','D':'RETIRO','E':'DIRECCIÓN DESPACHO','F':'DETALLES CLIENTES','G':'ENTREGADO','H':'PRECIO DESPACHO','I':'ABONO CLIENTE','J':'ID PEDIDO'}
+EXPECTED_CASH = {'A':'ID PEDIDO','B':'FECHA','C':'CLIENTE','D':'DETALLE','E':'VENTA NETA','F':'COMISIÓN'}
+
+
+def reconcile(info, cash, sales, previous=None):
+    """Reglas únicas para Excel y Google Sheets: qué celdas cambia cada venta.
+
+    `info` y `cash` son tablas con `numbers()`, `get(fila, col)`, `has_formula(fila, col)` y
+    `put(fila, col, dato, formula=False)`. No se tocan pagos ni datos editados a mano.
+    """
+    for table, expected in ((info, EXPECTED_INFO), (cash, EXPECTED_CASH)):
+        if any(table.get(1, col) != label for col, label in expected.items()):
+            raise ValueError('encabezados cambiados; requiere revision')
+
+    def index_rows(table, column):
+        index = {}
+        for number in table.numbers():
+            key = table.get(number, column)
+            if number > 1 and key:
+                index.setdefault(key, []).append(number)
+        return index
+
+    def free(table, cols):
+        numbers = set(table.numbers())
+        for n in range(2, 502):
+            if n in numbers and not any(table.get(n, c) for c in cols):
+                return n
+        raise ValueError('capacidad agotada o estructura no compatible')
+
+    info_rows, cash_rows = index_rows(info, 'J'), index_rows(cash, 'A')
+    count = duplicates = updated = 0
+    issues = {}
+    previous = previous or {}
+    for sale in sales:
+        sid = sale['id']
+        if sid in info_rows or sid in cash_rows:
+            if len(info_rows.get(sid, [])) != 1 or len(cash_rows.get(sid, [])) != 1:
+                issues[sid] = 'El número de pedido debe aparecer una vez en INFO y una vez en PLATAS'
+                continue
+            i, c = info_rows[sid][0], cash_rows[sid][0]
+            if info.get(i, 'B') != sale['phone'] or plain(info.get(i, 'A')).strip() != plain(sale['name']).strip():
+                issues[sid] = 'El cliente del presupuesto difiere del registrado en la planilla'
+                continue
+            prior = previous.get(sid)
+            if prior and bool(prior.get('pickup')) != bool(sale.get('pickup')):
+                if info.get(i, 'D') != ('Sí' if sale.get('pickup') else 'No'):
+                    issues[sid] = 'El presupuesto cambia entre retiro y despacho. Revisar el campo RETIRO en INFO.'
+                    continue
+            fields = [(cash, c, 'D', 'detail'), (cash, c, 'E', 'products'), (info, i, 'H', 'shipping')]
+            # Dirección vacía en un presupuesto corregido conserva los datos de entrega.
+            if sale['address']:
+                fields.append((info, i, 'E', 'address'))
+            edits = [(t, n, col, key) for t, n, col, key in fields if t.get(n, col) != str(sale[key])]
+            notes_changed = prior and prior['notes'] != sale['notes']
+            if not edits and not notes_changed:
+                duplicates += 1
+                continue
+            if not prior or any(t.get(n, col) != str(prior[key]) or t.has_formula(n, col)
+                                for t, n, col, key in edits):
+                issues[sid] = 'Revisar los datos editados en la planilla antes de aplicar la corrección'
+                continue
+            try:
+                deposit = int(info.get(i, 'I') or 0)
+            except ValueError:
+                deposit = -1
+            if deposit < 0 or deposit > sale['products'] + sale['shipping']:
+                issues[sid] = 'Revisar el abono registrado frente al nuevo total'
+                continue
+            notes = invoice_notes(sale, deposit, info.get(i, 'F'), prior)
+            if not edits and info.get(i, 'F') == notes:
+                duplicates += 1
+                continue
+            for t, n, col, key in edits:
+                t.put(n, col, sale[key])
+            info.put(i, 'F', notes)
+            updated += 1
+            continue
+        if sid in previous:
+            issues[sid] = 'El pedido previamente registrado ya no figura en la planilla'
+            continue
+        i, c = free(info, 'ABCDEFHIJ'), free(cash, 'ABDE')
+        for col, data in {'A':sale['name'],'B':sale['phone'],'D':'Sí' if sale.get('pickup') else 'No','E':sale['address'],
+                          'F':invoice_notes(sale, 0),'G':'No','H':sale['shipping'],'J':sid}.items():
+            info.put(i, col, data)
+        # I ABONO y C FECHA DESPACHO quedan vacíos: el presupuesto no confirma pago ni fecha exacta.
+        serial = (sale['sold']-date(1899,12,30)).days
+        for col, data in {'A':sid,'B':serial,'D':sale['detail'],'E':sale['products']}.items():
+            cash.put(c, col, data)
+        if not cash.has_formula(c, 'F'):
+            cash.put(c, 'F', f'IF(A{c}="","",ROUND(E{c}*{POOLEDGE_COMMISSION_RATE},0))', True)
+        info_rows[sid], cash_rows[sid] = [i], [c]
+        count += 1
+    return {'added': count, 'updated': updated, 'duplicates': duplicates,
+            'conflicts': len(issues), 'issues': issues}
+
+
+class _XmlTable:
+    """Una pestaña del .xlsx vista como tabla para `reconcile`."""
+
+    def __init__(self, root, strings):
+        self.root, self.strings = root, strings
+        self.rows = {int(r.get('r')): r for r in root.find(Q+'sheetData')}
+
+    def numbers(self):
+        return list(self.rows)
+
+    def _cell(self, number, col):
+        row = self.rows.get(number)
+        return None if row is None else row.find(f"{Q}c[@r='{col}{number}']")
+
+    def get(self, number, col):
+        return value(self._cell(number, col), self.strings)
+
+    def has_formula(self, number, col):
+        cell = self._cell(number, col)
+        return cell is not None and cell.find(Q+'f') is not None
+
+    def put(self, number, col, data, formula=False):
+        c = self._cell(number, col)
+        if c is None:
+            raise ValueError('estructura no compatible')
+        for child in list(c):
+            c.remove(child)
+        c.attrib.pop('t', None)
+        if formula:
+            ET.SubElement(c,Q+'f').text = data
+            ET.SubElement(c,Q+'v')
+        elif isinstance(data,(int,float)):
+            ET.SubElement(c,Q+'v').text = str(data)
+        else:
+            c.set('t','inlineStr')
+            ET.SubElement(ET.SubElement(c,Q+'is'),Q+'t').text = str(data)
+
+
+class _InfoXmlTable(_XmlTable):
+    def put(self, number, col, data, formula=False):
+        existed = bool(self.get(number, 'J'))
+        super().put(number, col, data, formula)
+        links = self.root.find(Q+'hyperlinks')
+        if col == 'E' and existed and links is not None:
+            # Una dirección corregida no puede conservar el enlace de la anterior.
+            for link in list(links):
+                if link.get('ref') == f'E{number}':
+                    links.remove(link)
+
+
 def update_book(path: Path, sales: list[dict], apply=False, *, previous=None) -> dict:
     """Preserva todas las pestañas y fórmulas; deduplica por ID. No modifica pagos."""
     if path.with_name('~$'+path.name).exists():
@@ -256,116 +402,9 @@ def update_book(path: Path, sales: list[dict], apply=False, *, previous=None) ->
         strings = [''.join(n.text or '' for n in si.iter(Q+'t')) for si in ET.fromstring(content['xl/sharedStrings.xml'])]
     info_path, cash_path = (paths[t] for t in ('INFO PEDIDOS POOLEDGE','PLATAS 2026'))
     info, cash = (ET.fromstring(content[p]) for p in (info_path,cash_path))
-    def rows(root):
-        return {int(r.get('r')): r for r in root.find(Q+'sheetData')}
-    ir, cr = rows(info), rows(cash)
-    def cell(row, col):
-        return row.find(f"{Q}c[@r='{col}{row.get('r')}']")
-
-    def get(row, col):
-        return value(cell(row, col), strings)
-    expected_info = {'A':'NOMBRE','B':'TELEFONO','C':'FECHA DESPACHO','D':'RETIRO','E':'DIRECCIÓN DESPACHO','F':'DETALLES CLIENTES','G':'ENTREGADO','H':'PRECIO DESPACHO','I':'ABONO CLIENTE','J':'ID PEDIDO'}
-    expected_cash = {'A':'ID PEDIDO','B':'FECHA','C':'CLIENTE','D':'DETALLE','E':'VENTA NETA','F':'COMISIÓN'}
-    for table, expected in ((ir,expected_info),(cr,expected_cash)):
-        if any(get(table.get(1),col)!=label for col,label in expected.items()):
-            raise ValueError('encabezados cambiados; requiere revision')
-    def index_rows(table, column):
-        index = {}
-        for number, row in table.items():
-            key = get(row, column)
-            if number > 1 and key:
-                index.setdefault(key, []).append(row)
-        return index
-    info_rows = index_rows(ir, 'J')
-    cash_rows = index_rows(cr, 'A')
-    def free(table, cols):
-        for n in range(2,502):
-            if n in table and not any(get(table[n], c) for c in cols): return n
-        raise ValueError('capacidad agotada o estructura no compatible')
-    def put(row, col, data, formula=False):
-        ref = col+row.get('r')
-        c = next((c for c in row if c.get('r')==ref), None)
-        if c is None:
-            raise ValueError('estructura no compatible')
-        for child in list(c): c.remove(child)
-        c.attrib.pop('t', None)
-        if formula:
-            ET.SubElement(c,Q+'f').text = data
-            ET.SubElement(c,Q+'v')
-        elif isinstance(data,(int,float)):
-            ET.SubElement(c,Q+'v').text = str(data)
-        else:
-            c.set('t','inlineStr')
-            ET.SubElement(ET.SubElement(c,Q+'is'),Q+'t').text = str(data)
-    count = duplicates = updated = 0
-    issues = {}
-    previous = previous or {}
-    for sale in sales:
-        sid = sale['id']
-        if sid in info_rows or sid in cash_rows:
-            if len(info_rows.get(sid, [])) != 1 or len(cash_rows.get(sid, [])) != 1:
-                issues[sid] = 'El número de pedido debe aparecer una vez en INFO y una vez en PLATAS'
-                continue
-            info_row, cash_row = info_rows[sid][0], cash_rows[sid][0]
-            if get(info_row, 'B') != sale['phone'] or plain(get(info_row, 'A')).strip() != plain(sale['name']).strip():
-                issues[sid] = 'El cliente del presupuesto difiere del registrado en Excel'
-                continue
-            prior = previous.get(sid)
-            if prior and bool(prior.get('pickup')) != bool(sale.get('pickup')):
-                if get(info_row, 'D') != ('Sí' if sale.get('pickup') else 'No'):
-                    issues[sid] = 'El presupuesto cambia entre retiro y despacho. Revisar el campo RETIRO en INFO.'
-                    continue
-            fields = [(cash_row, 'D', 'detail'), (cash_row, 'E', 'products'), (info_row, 'H', 'shipping')]
-            # Dirección vacía en un presupuesto corregido conserva los datos de entrega.
-            if sale['address']:
-                fields.append((info_row, 'E', 'address'))
-            edits = [(row, col, key) for row, col, key in fields if get(row, col) != str(sale[key])]
-            notes_changed = prior and prior['notes'] != sale['notes']
-            if not edits and not notes_changed:
-                duplicates += 1
-                continue
-            if not prior or any(get(row, col) != str(prior[key]) or cell(row, col).find(Q+'f') is not None
-                                for row, col, key in edits):
-                issues[sid] = 'Revisar los datos editados en Excel antes de aplicar la corrección'
-                continue
-            try:
-                deposit = int(get(info_row, 'I') or 0)
-            except ValueError:
-                deposit = -1
-            if deposit < 0 or deposit > sale['products'] + sale['shipping']:
-                issues[sid] = 'Revisar el abono registrado frente al nuevo total'
-                continue
-            notes = invoice_notes(sale, deposit, get(info_row, 'F'), prior)
-            if not edits and get(info_row, 'F') == notes:
-                duplicates += 1
-                continue
-            for row, col, key in edits:
-                put(row, col, sale[key])
-                if key == 'address':
-                    links = info.find(Q+'hyperlinks')
-                    ref = col + row.get('r')
-                    if links is not None:
-                        for link in list(links):
-                            if link.get('ref') == ref:
-                                links.remove(link)
-            put(info_row, 'F', notes)
-            updated += 1
-            continue
-        if sid in previous:
-            issues[sid] = 'El pedido previamente registrado ya no figura en Excel'
-            continue
-        i, c = free(ir,'ABCDEFHIJ'), free(cr,'ABDE')
-        for col, data in {'A':sale['name'],'B':sale['phone'],'D':'Sí' if sale.get('pickup') else 'No','E':sale['address'],
-                          'F':invoice_notes(sale, 0),'G':'No','H':sale['shipping'],'J':sid}.items(): put(ir[i],col,data)
-        # I ABONO y C FECHA DESPACHO quedan vacíos: el presupuesto no confirma pago ni fecha exacta.
-        serial = (sale['sold']-date(1899,12,30)).days
-        for col,data in {'A':sid,'B':serial,'D':sale['detail'],'E':sale['products']}.items(): put(cr[c],col,data)
-        if cell(cr[c], 'F').find(Q+'f') is None:
-            put(cr[c],'F',f'IF(A{c}="","",ROUND(E{c}*{POOLEDGE_COMMISSION_RATE},0))',True)
-        info_rows[sid], cash_rows[sid] = [ir[i]], [cr[c]]
-        count += 1
-    result = {'state': 'preview' if not apply else 'unchanged', 'added': count, 'updated': updated,
-              'duplicates': duplicates, 'conflicts': len(issues), 'issues': issues}
+    outcome = reconcile(_InfoXmlTable(info, strings), _XmlTable(cash, strings), sales, previous)
+    count, updated = outcome['added'], outcome['updated']
+    result = {'state': 'preview' if not apply else 'unchanged', **outcome}
     if not apply or not (count or updated):
         return result
     content[info_path] = serialize(info,content[info_path])
