@@ -102,7 +102,8 @@ class Timers(unittest.TestCase):
         salud = _script("revisar-salud")
         run = mock.Mock(return_value=SimpleNamespace(
             returncode=1, stdout="", stderr="Failed to connect to bus"))
-        env = {"ZERO_SALUD_DASHBOARD_USUARIO": "0", "ZERO_SALUD_SERVICIOS": "zero-backend"}
+        env = {"ZERO_SALUD_DASHBOARD_USUARIO": "0", "ZERO_SALUD_SERVICIOS": "zero-backend",
+               "ZERO_SALUD_PRUEBA_DIARIA": "0"}
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(
                 os.environ, dict(env, ZERO_SALUD_ESTADO=d + "/s.json", WHATSAPP_PROVIDER="meta",
                                  OWNER_EMAIL_TO="a@b.cl")), \

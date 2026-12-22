@@ -133,8 +133,8 @@ Puente de WhatsApp (con un número de prueba): `journalctl -u zero-backend -f`, 
   `zero-supabase-keepalive` (el backend ya usa Supabase todo el día y lo mantiene activo) ·
   `zero-sync-workspaces`, `zero-estado`, `zero-dia` (proceso de desarrollo: operan sobre
   los worktrees `zero-*` y `scripts/dia.sh` tiene `/home/diego/zeroai` fijo; no existen
-  en el servidor) · `zero-golden` (prueba el modelo local; con Claude como motor
-  `revisar-salud` ya no la exige y gastaría tokens) · `zero-dashboard` (el dashboard va
+  en el servidor) · `zero-golden` (por ahora solo en el PC; la unit de salud del
+  servidor lleva `ZERO_SALUD_PRUEBA_DIARIA=0`) · `zero-dashboard` (el dashboard va
   compilado tras Caddy).
 - **`revisar-salud`:** en el PC exige `zero-tunnel` y un dashboard de usuario. La unit del
   servidor fija `ZERO_SALUD_SERVICIOS=zero-backend,caddy` y `ZERO_SALUD_DASHBOARD_USUARIO=0`

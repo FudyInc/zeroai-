@@ -56,6 +56,23 @@ class PruebaDiaria(unittest.TestCase):
         self.assertEqual(codigo, 2)
         aviso.assert_not_called()
 
+    def test_regla_rota_se_avisa_aunque_el_motor_caiga_despues(self):
+        malo = json.dumps({"status": "done", "result": {"reply": "Cuesta $49.980", "intent": "pricing"}})
+
+        class SeCae(_Motor):
+            llamadas = 0
+
+            def complete(self, *a, **k):
+                self.llamadas += 1
+                if self.llamadas > 2:      # el primer caso: respuesta y su corrección
+                    raise RuntimeError("HTTP 429")
+                return self.salida
+
+        codigo, salida, aviso = self._correr(SeCae(malo))
+        self.assertEqual(codigo, 1)
+        self.assertIn("HTTP 429", salida)
+        aviso.assert_called_once()
+
     def test_regla_rota_de_verdad_sigue_avisando(self):
         malo = json.dumps({"status": "done", "result": {"reply": "Cuesta $49.980", "intent": "pricing"}})
         codigo, salida, aviso = self._correr(_Motor(malo))

@@ -457,15 +457,25 @@ class MotorClaude(unittest.TestCase):
         ollama.assert_not_called()
         self.assertFalse([f for f in fallas if "motor local" in f or "ollama" in f])
 
-    def test_con_claude_no_corre_la_prueba_diaria_del_modelo_local(self):
+    def test_con_claude_la_prueba_diaria_se_exige_solo_contra_la_nube(self):
+        # Local: Ollama está apagado y nunca completaría. Servidor ("0"): no hay zero-golden.
+        for motor, exigida, veces in (("cloud", None, 1), ("local", None, 0), ("cloud", "0", 0)):
+            with self.subTest(motor=motor, exigida=exigida):
+                self.assertEqual(self._exigida(motor, exigida), veces)
+
+    def _exigida(self, motor, exigida):
         salud = _cargar()
-        with mock.patch.object(salud, "_anthropic_principal", return_value=True), \
+        env = {"ANTHROPIC_API_KEY": "x", "WHATSAPP_PROVIDER": "meta"}
+        if exigida is not None:
+            env["ZERO_SALUD_PRUEBA_DIARIA"] = exigida
+        with mock.patch.object(salud, "GOLDEN_MOTOR", motor), \
+                mock.patch.object(salud, "_anthropic_principal", return_value=True), \
                 mock.patch.object(salud, "_nube_principal", return_value=False), \
                 mock.patch.object(salud, "_servicio", return_value=True), \
                 mock.patch.object(salud, "_http", return_value=True), \
                 mock.patch.object(salud, "_corrio_en_mock", return_value=[]), \
                 mock.patch.object(salud, "_prueba_diaria", return_value=["x"]) as diaria, \
                 mock.patch.object(salud, "_dia_autonomo", return_value=[]), \
-                mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "WHATSAPP_PROVIDER": "meta"}):
+                mock.patch.dict(os.environ, env):
             salud.revisar()
-        diaria.assert_not_called()
+        return diaria.call_count

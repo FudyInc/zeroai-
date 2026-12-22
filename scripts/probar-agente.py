@@ -89,8 +89,7 @@ def _motor():
         cfg = WHATSAPP_ENGINE["cloud"]
         key = (os.environ.get(cfg["key_env"]) or "").strip()
         return key and LocalBackend(model=cfg["model"], base_url=cfg["base_url"], api_key=key,
-                                    timeout=cfg["timeout_s"], max_tokens_cap=cfg["max_tokens"],
-                                    require_json=True) or None
+                                    timeout=cfg["timeout_s"], max_tokens_cap=cfg["max_tokens"]) or None
     if GOLDEN_MOTOR == "local":
         return LocalBackend(
             model=(os.environ.get("LOCAL_MODEL") or "").strip() or WHATSAPP_ENGINE["model"],
@@ -120,7 +119,7 @@ def main() -> int:
     segmento = segmento_vigilado(memory.get_client_icp(args.cliente))
     print(f"segmento vigilado: {', '.join(segmento) or '(ninguno)'}\n")
 
-    rotos = []
+    rotos, sin_motor = [], False
     for n, caso in enumerate(CASOS):
         if n and GOLDEN_PAUSA_S:
             time.sleep(GOLDEN_PAUSA_S)
@@ -129,10 +128,12 @@ def main() -> int:
             res = z.converse_result(args.cliente, caso["mensaje"], lead={"name": "Juan"})
         except Exception as e:   # noqa: BLE001 — el motor caído no es una regla rota
             print(f"⚠ {caso['id']}: el motor no respondió ({e})")
-            return 2
+            sin_motor = True
+            break
         if motor.error and not ((res or {}).get("reply") or "").strip():
             print(f"⚠ {caso['id']}: el motor no respondió ({motor.error})")
-            return 2
+            sin_motor = True
+            break
 
         fallas = check_reply(res or {}, expected_intents=caso.get("espera_intent"),
                              segmento=segmento)
@@ -144,6 +145,9 @@ def main() -> int:
             rotos.append(f"{caso['id']}: {f}")
 
     print()
+    # Lo que ya falló se avisa aunque el motor se haya caído a mitad de camino.
+    if sin_motor and not rotos:
+        return 2
     if not rotos:
         print(f"{len(CASOS)}/{len(CASOS)} casos dentro de las reglas")
         return 0
