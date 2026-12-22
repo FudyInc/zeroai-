@@ -172,6 +172,14 @@ export const api = {
     req('/api/onboarding/preview?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   onboardingApply: (c, body) =>
     req('/api/onboarding/apply?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  /* Entrada única: archivos, enlace de Google Sheets o texto → qué se entendió; responder; confirmar. */
+  onboardingSheets: (c) => req('/api/onboarding/sheets?client=' + q(c)),
+  onboardingEntrada: (c, body) =>
+    req('/api/onboarding/entrada?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  onboardingResponder: (c, token, respuestas) =>
+    req('/api/onboarding/entrada/respuestas?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, respuestas }) }),
+  onboardingConfirmar: (c, token) =>
+    req('/api/onboarding/entrada/aplicar?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }),
   onboardingReglas: (c) => req('/api/onboarding/reglas?client=' + q(c)),
   setOnboardingReglas: (c, reglas) =>
     req('/api/onboarding/reglas?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reglas }) }),

@@ -10,6 +10,8 @@ import { Card, Button, Badge, Eyebrow, SectionTitle, Input, Select, Spinner, Ske
 import { WorkspaceHero } from '../components/WorkspaceHero'
 import KnowledgeHistory from '../components/KnowledgeHistory'
 import AgentTester from '../components/AgentTester'
+import EntradaUnica from '../components/onboarding/EntradaUnica'
+import { leerBase64 } from '../lib/onboarding-entrada'
 import { useApp } from '../App'
 import { useClientLabel } from '../lib/clientLabels'
 import { rise, surface, stagger } from '../lib/motion'
@@ -109,15 +111,6 @@ function Progreso({ pasos, activo, onIr }) {
       </div>
     </Card>
   )
-}
-
-function leerBase64(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(String(r.result).split(',')[1] || '')
-    r.onerror = () => reject(new Error('no se pudo leer el archivo'))
-    r.readAsDataURL(file)
-  })
 }
 
 function Importar({ client, kind, nombre, onApplied }) {
@@ -395,6 +388,25 @@ function Reglas({ client }) {
   )
 }
 
+/* Catálogo y FAQ entran por la entrada única de arriba. La plantilla de una sola lista queda
+   a mano para quien prefiera llenarla desde cero. */
+function PorPlantilla({ onSubir, children }) {
+  const [abierta, setAbierta] = useState(false)
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="soft" onClick={onSubir}><Upload size={14} /> Subir mis archivos</Button>
+        <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline">
+          <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', abierta && 'rotate-180')} />
+          Prefiero llenar una plantilla
+        </button>
+      </div>
+      {abierta && children}
+    </div>
+  )
+}
+
 /* Cuando todo lo obligatorio está listo: lo que queda es probar y encender. */
 function ListoParaActivar() {
   return (
@@ -425,6 +437,7 @@ export default function Onboarding() {
     qc.invalidateQueries({ queryKey: ['knowledge', id] })
     qc.invalidateQueries({ queryKey: ['knowledge-versions', id] })
     qc.invalidateQueries({ queryKey: ['pricing', id] })
+    qc.invalidateQueries({ queryKey: ['onboarding-reglas', id] })
   }
 
   // Qué paso está abierto. Se fija al cargar (el siguiente pendiente) y después solo lo
@@ -444,6 +457,10 @@ export default function Onboarding() {
       document.getElementById(`paso-${clave}-boton`)?.focus({ preventScroll: true })
     })
   }
+  const irAEntrada = () => {
+    document.getElementById('entrada-unica')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document.getElementById('entrada-elegir')?.focus({ preventScroll: true })
+  }
   const alternar = (clave) => setSel({ client: id, clave: activo === clave ? null : clave })
 
   const gate = pageState({
@@ -461,8 +478,8 @@ export default function Onboarding() {
         <KnowledgeHistory client={id} />
       </div>
     ),
-    catalogo: <Importar client={id} kind="catalogo" nombre="Catálogo" onApplied={refrescar} />,
-    faq: <Importar client={id} kind="faq" nombre="Preguntas frecuentes" onApplied={refrescar} />,
+    catalogo: <PorPlantilla onSubir={irAEntrada}><Importar client={id} kind="catalogo" nombre="Catálogo" onApplied={refrescar} /></PorPlantilla>,
+    faq: <PorPlantilla onSubir={irAEntrada}><Importar client={id} kind="faq" nombre="Preguntas frecuentes" onApplied={refrescar} /></PorPlantilla>,
     whatsapp_conectado: <Link to="/config" className="text-sm text-gold-deep font-medium hover:underline">Cargar credenciales en Configuración →</Link>,
     grupo_revision: null,
     reglas: <Reglas client={id} />,
@@ -486,6 +503,9 @@ export default function Onboarding() {
       <motion.div className="space-y-3 mt-6" variants={stagger()} initial="hidden" animate="show">
         <motion.div variants={surface} className="mb-5">
           <Progreso pasos={pasos} activo={activo} onIr={ir} />
+        </motion.div>
+        <motion.div variants={surface} id="entrada-unica" className="mb-5 scroll-mt-6">
+          <EntradaUnica key={id} client={id} onApplied={refrescar} />
         </motion.div>
         {pasos.map((p) => (
           <Paso key={p.clave} paso={p} abierto={activo === p.clave} onToggle={() => alternar(p.clave)}>
