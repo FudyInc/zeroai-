@@ -16,7 +16,8 @@ const lastTexts = [
   '¿Tienen el presupuesto actualizado?',
 ]
 const initialChats = Array.from({ length: 360 }, (_, i) => ({
-  id: String(10000000 + i) + '@lid', name: 'Cliente de prueba ' + (i + 1),
+  id: i % 3 === 2 ? String(10000000 + i) + '@lid' : '5690000' + String(1000 + i).padStart(4, '0') + '@c.us',
+  name: i % 7 === 3 ? '' : 'Cliente de prueba ' + (i + 1),
   timestamp: now - 60 - i * 420, lastMessage: lastTexts[i % lastTexts.length],
   isGroup: false, lastFromMe: false, unreadCount: i % 4 === 1 ? 2 : 0,
   handoff: i % 5 === 0 ? { reason: 'El equipo tomó el chat', at: new Date(now * 1000).toISOString() } : null,
@@ -28,9 +29,11 @@ const firstMessages = [
   [true, 'chat', 'Sí. ¿Me compartes también una imagen de referencia?', -86100],
   [false, 'image', '[image]', -3600],
   [true, 'chat', 'Ya revisamos la imagen. Te dejé el detalle de los productos en el presupuesto.', -1800],
+  [true, 'chat', 'Quedo atento a cualquier duda.', -1700],
+  [false, 'chat', '¿El despacho llega mañana?', -120],
   [false, 'chat', lastTexts[0], -60],
 ].map(([fromMe, type, body, offset], i) => ({
-  id: 'prueba-' + i, fromMe, type, body, timestamp: now + offset, author: null, ack: fromMe ? 3 : null,
+  id: 'prueba-' + i, fromMe, type, body, timestamp: now + offset, author: null, ack: fromMe ? (offset > -2000 ? 2 : 3) : null,
 }))
 const demoQuote = { currency: 'CLP', lines: [{ id: 'muestra', name: 'Muestra de prueba', qty: 2, subtotal: 16000 }],
   subtotal: 16000, iva: 3040, total: 19040, shipping_pending: false }
