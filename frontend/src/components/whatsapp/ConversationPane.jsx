@@ -17,8 +17,8 @@ const receiptIcons = { error: AlertCircle, pending: Clock3, sent: Check, deliver
 // Estado del agente en el encabezado, con su color.
 const STATUS_STYLE = {
   agent: 'bg-[color-mix(in_srgb,var(--wa-green)_18%,transparent)] text-(--wa-green-text)',
-  paused: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-100',
-  attention: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200',
+  paused: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-900',
+  attention: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-700',
   manual: 'bg-(--wa-active) text-(--text-muted)',
   unknown: 'bg-(--wa-active) text-(--text-muted)',
 }

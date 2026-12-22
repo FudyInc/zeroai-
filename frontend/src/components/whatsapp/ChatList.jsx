@@ -9,8 +9,8 @@ const FILTERS = [['all', 'Todos'], ['agent', 'Agente'], ['paused', 'En pausa'], 
 /* Marca del chat en la fila. El agente activo es el caso normal y no lleva marca,
    como un chat cualquiera en WhatsApp; lo que pide a una persona sí se ve. */
 const MARKS = {
-  attention: { label: 'Atención', title: 'Requiere atención de una persona', icon: CircleAlert, className: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200' },
-  paused: { label: 'Derivado', title: 'Derivado al equipo: el agente está en pausa en este chat', icon: Hand, className: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-100' },
+  attention: { label: 'Atención', title: 'Requiere atención de una persona', icon: CircleAlert, className: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-700' },
+  paused: { label: 'Derivado', title: 'Derivado al equipo: el agente está en pausa en este chat', icon: Hand, className: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-900' },
   unknown: { label: 'Sin confirmar', title: 'Estado del agente sin confirmar', icon: CircleHelp, className: 'bg-(--wa-active) text-(--text-muted)' },
   manual: { label: 'Manual', title: 'Atención manual: el agente no responde', icon: Hand, className: 'bg-(--wa-active) text-(--text-muted)' },
 }
