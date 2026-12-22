@@ -13,6 +13,7 @@ EnvironmentFile=/srv/zero/zeroai/.env
 # WHATSAPP_WEBHOOK_URL (en .env) debe apuntar a https://<dominio>/api/webhooks/whatsapp.
 Environment=ZERO_SALUD_SERVICIOS=zero-backend,caddy
 Environment=ZERO_SALUD_DASHBOARD_USUARIO=0
+Environment=ZERO_SALUD_PRUEBA_DIARIA=0
 ExecStart=/srv/zero/venv/bin/python /srv/zero/zeroai/scripts/revisar-salud.py
 # Devuelve 1 cuando hay fallas: eso es informacion, no un error del timer.
 SuccessExitStatus=0 1
