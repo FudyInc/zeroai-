@@ -33,10 +33,10 @@ class _Motor:
 class PruebaDiaria(unittest.TestCase):
     def _correr(self, motor, argv=("probar-agente.py", "--avisar")):
         from zero.crm import CRM
-        from zero.memory import Memory
+        from zero.memory import SessionMemory
         m, out = _modulo(), io.StringIO()
         with mock.patch.object(m, "_motor", return_value=motor), \
-             mock.patch.object(m, "make_memory", return_value=Memory()), \
+             mock.patch.object(m, "make_memory", return_value=SessionMemory()), \
              mock.patch.object(m, "make_crm", return_value=CRM()), \
              mock.patch.object(m, "GOLDEN_PAUSA_S", 0), \
              mock.patch("sys.argv", list(argv)), \
