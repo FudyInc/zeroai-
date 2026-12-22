@@ -8,6 +8,7 @@ import { useClientLabel } from '../../lib/clientLabels'
 import KnowledgeHistory from '../KnowledgeHistory'
 import PricingCard from '../PricingCard'
 import { WebStatusCard, StatusCard } from './ConnectionCards'
+import { effectiveResponseMode } from './tabs'
 
 /* Pestaña «Agente». A la vista queda lo esencial —quién responde, cómo se cotiza
    y la ficha—; el resto (reglas, número, precios, personalidad y asignación) va
@@ -72,16 +73,27 @@ export default function AgentTab({
 function useAgentProfileForm(client, profileQ) {
   const qc = useQueryClient()
   const [profile, setProfile] = useState({ tone: '', instructions: '', whatsapp_number: '',
-    quote_mode: 'precios', response_mode: 'manual' })
+    quote_mode: 'precios', response_mode: 'automatic' })
   useEffect(() => {
     setProfile({ tone: profileQ.data?.profile?.tone || '', instructions: profileQ.data?.profile?.instructions || '',
       whatsapp_number: profileQ.data?.profile?.whatsapp_number || '',
       quote_mode: profileQ.data?.profile?.quote_mode || profileQ.data?.quote_mode_efectivo || 'precios',
-      response_mode: profileQ.data?.profile?.response_mode || (client === 'zeroai' ? 'automatic' : 'manual') })
+      response_mode: effectiveResponseMode(profileQ.data?.profile) })
   }, [client, profileQ.data])
 
+  const saved = profileQ.data?.profile || {}
+  const dirtyMode = profile.response_mode !== effectiveResponseMode(saved)
+  // Mismo criterio que antes, separado por tarjeta para avisar de lo que no se ve.
+  const dirtyModes = profile.quote_mode !== (saved.quote_mode || profileQ.data?.quote_mode_efectivo || 'precios') ||
+    dirtyMode
+  const dirtyRules = profile.tone !== (saved.tone || '') || profile.instructions !== (saved.instructions || '') ||
+    profile.whatsapp_number !== (saved.whatsapp_number || '')
+  const dirty = dirtyModes || dirtyRules
   const save = useMutation({
-    mutationFn: () => api.setAgentProfile(client, profile),
+    // Si aquí no se tocó el modo, se envía el que está guardado ahora: pudo cambiar con el
+    // interruptor o en otra ventana, y guardar una regla no debe encender ni apagar al agente.
+    mutationFn: async () => api.setAgentProfile(client, dirtyMode ? profile
+      : { ...profile, response_mode: effectiveResponseMode((await api.agentProfile(client)).profile) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['agent-profile', client] })
       qc.invalidateQueries({ queryKey: ['whatsapp-readiness', client] })
@@ -89,13 +101,6 @@ function useAgentProfileForm(client, profileQ) {
     },
     onError: (e) => toast.error('No se pudo guardar: ' + e.message),
   })
-  const saved = profileQ.data?.profile || {}
-  // Mismo criterio que antes, separado por tarjeta para avisar de lo que no se ve.
-  const dirtyModes = profile.quote_mode !== (saved.quote_mode || profileQ.data?.quote_mode_efectivo || 'precios') ||
-    profile.response_mode !== (saved.response_mode || 'automatic')
-  const dirtyRules = profile.tone !== (saved.tone || '') || profile.instructions !== (saved.instructions || '') ||
-    profile.whatsapp_number !== (saved.whatsapp_number || '')
-  const dirty = dirtyModes || dirtyRules
   const set = (key) => (e) => setProfile((p) => ({ ...p, [key]: e.target.value }))
   return { profile, setProfile, set, save, dirty, dirtyModes, dirtyRules }
 }
@@ -121,7 +126,8 @@ function ResponseModesCard({ form, profileQ }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-medium text-zinc-600 mb-1">Modo de respuesta</label>
-          <select value={profile.response_mode} onChange={set('response_mode')} className={selectClass}>
+          <select value={profileQ.data ? profile.response_mode : ''} disabled={!profileQ.data} onChange={set('response_mode')} className={selectClass}>
+            {!profileQ.data && <option value="">{profileQ.isError ? 'Sin dato' : 'Cargando…'}</option>}
             <option value="manual">Yo respondo desde la bandeja de WhatsApp</option>
             <option value="automatic">El agente responde automáticamente</option>
           </select>

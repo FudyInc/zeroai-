@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { availableTabs, resolveTab, readinessMissing, readinessChips, openAttentionCount } from './tabs.js'
+import { availableTabs, resolveTab, readinessMissing, readinessChips, openAttentionCount, effectiveResponseMode } from './tabs.js'
 
 test('Atención solo aparece con cola de atención', () => {
   assert.deepEqual(availableTabs({ showQueue: false }), ['bandeja', 'agente', 'probar'])
@@ -31,4 +31,10 @@ test('contador de atención: cuenta los abiertos, o usa open, o null sin dato', 
   assert.equal(openAttentionCount({ open: 3, items: [] }), 0)
   assert.equal(openAttentionCount({}), null)
   assert.equal(openAttentionCount({ items: [{ estado: 'abierta' }, { estado: 'resuelta' }, { estado: 'abierta' }] }), 2)
+})
+
+test('sin modo guardado se muestra como lo trata el servidor: automático', () => {
+  assert.equal(effectiveResponseMode({}), 'automatic')
+  assert.equal(effectiveResponseMode(undefined), 'automatic')
+  assert.equal(effectiveResponseMode({ response_mode: 'manual' }), 'manual')
 })

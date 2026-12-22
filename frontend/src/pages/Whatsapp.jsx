@@ -156,7 +156,7 @@ export default function Whatsapp() {
             <p>Conversaciones, agente y pruebas en un solo lugar.</p>
             <div className="wa-hero-meta">
               <span className="wa-meta-pill"><span className={'wa-status-dot ' + (connected ? 'is-ready' : '')} />{connected ? 'Canal configurado' : 'Conexión pendiente'}</span>
-              <span className="wa-meta-pill"><SlidersHorizontal size={13} /> {readinessQ.data?.response_mode === 'automatic' ? 'Respuesta automática' : 'Atención manual'}</span>
+              <span className="wa-meta-pill"><SlidersHorizontal size={13} /> {!readinessQ.data ? (readinessQ.isError ? 'Modo sin comprobar' : 'Consultando modo…') : readinessQ.data.response_mode === 'manual' ? 'Atención manual' : 'Respuesta automática'}</span>
               {cfg?.local_model && <span className="wa-meta-pill"><Cpu size={13} /> {cfg.local_model}</span>}
             </div>
           </div>
@@ -297,7 +297,7 @@ function MasterSwitch({ client, mode, loading }) {
       <Power size={18} />
       <span className="wa-master-text">
         <small>Agente de WhatsApp</small>
-        <strong>{busy ? 'Cambiando…' : on ? 'Encendido' : 'Apagado'}</strong>
+        <strong>{busy ? 'Cambiando…' : !mode ? 'Sin comprobar' : on ? 'Encendido' : 'Apagado'}</strong>
       </span>
       <span className="wa-master-track"><span className="wa-master-thumb" /></span>
     </button>
