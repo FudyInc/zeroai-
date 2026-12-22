@@ -191,7 +191,8 @@ class AvisoFalla(unittest.TestCase):
         outbox = mock.Mock()
         outbox.send.return_value = {"status": "sent"}
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(
-                os.environ, {"ALERTAS_PATH": d + "/a.json", "OWNER_WHATSAPP_TO": "1", "OWNER_EMAIL_TO": ""}):
+                os.environ, {"ALERTAS_PATH": d + "/a.json", "OWNER_WHATSAPP_TO": "1",
+                             "OWNER_WHATSAPP_PAUSED": "0", "OWNER_EMAIL_TO": ""}):
             alerts._last_sent.clear()
             kw = dict(kind="falla:system:zero-backend.service", throttle_minutes=60, outbox=outbox)
             self.assertEqual(alerts.notify_owner("x", now=1000.0, **kw)["status"], "sent")

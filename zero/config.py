@@ -1097,6 +1097,14 @@ WHATSAPP_ENGINE = {
     },
 }
 
+# Motor de la prueba diaria de reglas (scripts/probar-agente.py): "cloud" = la nube gratis,
+# que es el respaldo real de WhatsApp; "local" = Ollama, apagado desde el 2026-11-08.
+# No prueba a Claude, que es quien contesta: cada corrida saldría del saldo de los clientes.
+GOLDEN_MOTOR = "cloud"
+# Pausa entre casos: la cuenta gratis admite 8 000 tokens por minuto. Con 30 s, el quinto caso
+# chocó con el límite (HTTP 429, 2026-12-22); corre de madrugada, así que puede ir lenta.
+GOLDEN_PAUSA_S = 60
+
 # --- Avisos al dueño (zero/alerts.py) -----------------------------------------
 # Caer al motor pagado es exactamente el evento que no debe pasar inadvertido:
 # empieza a costar plata sin que nadie lo haya pedido. Se avisa al celular por el

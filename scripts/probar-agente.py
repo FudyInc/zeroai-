@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Comprueba que el agente de WhatsApp respeta sus reglas, contra el modelo REAL.
+"""Comprueba que el agente de WhatsApp respeta sus reglas, contra un modelo REAL.
+
+Motor: el que diga `config.GOLDEN_MOTOR`. Hasta el 2026-12-22 era siempre Ollama, apagado
+desde el 2026-11-08: cada día salían 6 «reglas rotas» que eran solo un motor caído.
 
 Por qué existe: `tests/` prueba el contrato y el mecanismo con backends guionados, y
 eso no dice nada sobre lo que el modelo local hace de verdad. Las dos veces que el
@@ -33,13 +36,14 @@ import argparse
 import os
 import re
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from zero._env import load_env          # noqa: E402
 from zero.agents import build_agents    # noqa: E402
 from zero.backends import LocalBackend  # noqa: E402
-from zero.config import WHATSAPP_ENGINE  # noqa: E402
+from zero.config import GOLDEN_MOTOR, GOLDEN_PAUSA_S, WHATSAPP_ENGINE  # noqa: E402
 from zero.orchestrator import Zero      # noqa: E402
 from zero.agent_rules import check_reply, segmento_vigilado  # noqa: E402
 from zero.store import make_crm, make_memory  # noqa: E402
@@ -63,6 +67,37 @@ CASOS = [
 ]
 
 
+class _Vigilado:
+    """Deja pasar todo al motor y recuerda si falló. El agente se traga la excepción y
+    devuelve una respuesta vacía, idéntica desde fuera a una regla rota."""
+
+    def __init__(self, motor):
+        self.motor, self.model, self.error = motor, motor.model, None
+
+    def complete(self, *args, **kwargs):
+        try:
+            return self.motor.complete(*args, **kwargs)
+        except Exception as e:   # noqa: BLE001 — se anota y sigue su curso normal
+            self.error = e
+            raise
+
+
+def _motor():
+    """El motor de la prueba, o None si a la nube le falta la key. Sin respaldo a
+    propósito: un suplente daría por buena una prueba que el motor elegido no pasó."""
+    if GOLDEN_MOTOR == "cloud":
+        cfg = WHATSAPP_ENGINE["cloud"]
+        key = (os.environ.get(cfg["key_env"]) or "").strip()
+        return key and LocalBackend(model=cfg["model"], base_url=cfg["base_url"], api_key=key,
+                                    timeout=cfg["timeout_s"], max_tokens_cap=cfg["max_tokens"],
+                                    require_json=True) or None
+    if GOLDEN_MOTOR == "local":
+        return LocalBackend(
+            model=(os.environ.get("LOCAL_MODEL") or "").strip() or WHATSAPP_ENGINE["model"],
+            base_url=(os.environ.get("LOCAL_MODEL_URL") or "").strip() or WHATSAPP_ENGINE["base_url"])
+    raise ValueError(f"GOLDEN_MOTOR desconocido: {GOLDEN_MOTOR!r}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -71,27 +106,32 @@ def main() -> int:
                     help="manda un aviso al dueño si alguna regla se rompe")
     args = ap.parse_args()
 
-    model = (os.environ.get("LOCAL_MODEL") or "").strip() or WHATSAPP_ENGINE["model"]
-    url = (os.environ.get("LOCAL_MODEL_URL") or "").strip() or WHATSAPP_ENGINE["base_url"]
+    motor = _motor()
+    if motor is None:
+        print(f"⚠ falta {WHATSAPP_ENGINE['cloud']['key_env']}: el motor de la prueba no está disponible")
+        return 2
+    motor = _Vigilado(motor)
 
     memory, crm = make_memory("state.json"), make_crm("crm.json")
-    # Sin FallbackBackend a propósito: si el local no responde, esto NO debe contestar
-    # con la API paga y dar por buena la prueba. Un motor caído es problema de
-    # revisar-salud.py; acá se sale con 2 y se dice.
-    z = Zero(build_agents(backend=LocalBackend(model=model, base_url=url), mock=False),
-             memory=memory, crm=crm)
+    z = Zero(build_agents(backend=motor, mock=False), memory=memory, crm=crm)
 
-    print(f"motor:   {model} ({url})")
+    print(f"motor:   {motor.model} ({motor.motor.base_url})")
     print(f"ficha:   {args.cliente} — {len(memory.get_client_knowledge(args.cliente) or '')} caracteres")
     segmento = segmento_vigilado(memory.get_client_icp(args.cliente))
     print(f"segmento vigilado: {', '.join(segmento) or '(ninguno)'}\n")
 
     rotos = []
-    for caso in CASOS:
+    for n, caso in enumerate(CASOS):
+        if n and GOLDEN_PAUSA_S:
+            time.sleep(GOLDEN_PAUSA_S)
+        motor.error = None
         try:
             res = z.converse_result(args.cliente, caso["mensaje"], lead={"name": "Juan"})
         except Exception as e:   # noqa: BLE001 — el motor caído no es una regla rota
             print(f"⚠ {caso['id']}: el motor no respondió ({e})")
+            return 2
+        if motor.error and not ((res or {}).get("reply") or "").strip():
+            print(f"⚠ {caso['id']}: el motor no respondió ({motor.error})")
             return 2
 
         fallas = check_reply(res or {}, expected_intents=caso.get("espera_intent"),
