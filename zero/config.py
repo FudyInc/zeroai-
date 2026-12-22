@@ -857,6 +857,14 @@ PLAN_WHATSAPP_CLIENTES = {
     DEFAULT_INBOUND_CLIENT_ID: {"plan": "a_medida", "cupo_conversaciones": None,
                                 "cupo_respuestas": None, "tope_diario_usd": 2.0},
 }
+# Fotos en el chat del panel: se leen de WhatsApp al pedirlas, nunca se guardan. Los topes
+# protegen al navegador del puente, que es el mismo que responde a los clientes.
+WHATSAPP_CHAT_PHOTO = {
+    "max_bytes": 8 * 1024 * 1024,
+    "timeout_s": 20,          # lo que se espera a WhatsApp por cada foto
+    "concurrent": 2,          # descargas a la vez en todo el panel
+    "queue_wait_s": 30,       # espera por un turno; después se pide reintentar
+}
 WHATSAPP_VENTANA_CONVERSACION_H = 24   # una conversación = ventana de 24 h por contacto
 WHATSAPP_CUPO_UMBRAL_AVISO = 0.8       # al 80% del cupo se avisa al dueño, una vez por mes y umbral
 WHATSAPP_AVISO_CUPO_THROTTLE_MIN = 12 * 60   # cupo agotado / tope diario: reaviso como máximo cada 12 h

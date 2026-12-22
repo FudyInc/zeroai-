@@ -43,6 +43,7 @@ const { safeTypingMs } = require('./humanize')
 const { sendGuarded } = require('./send-guard')
 const { chatAliases } = require('./chat-aliases')
 const { readChatMessages } = require('./chat-history')
+const { servePhoto } = require('./chat-media')
 const { recentInbound } = require('./recovery')
 const { CATALOGS, makeCatalogPdf } = require('./catalog-document')
 const { actsFor } = require('./account-scope')
@@ -684,6 +685,11 @@ const server = http.createServer(async (req, res) => {
       }) : []
       return respond(res, 200, { state, messageEvents, voteEvents, forwardedMessages, pendingInbound: pending.size, recentEvents, recentChats })
     } catch (err) { return respond(res, 500, { error: err.message, messageEvents, forwardedMessages, recentEvents }) }
+  }
+  const mediaPath = url.pathname.match(/^\/chats\/([^/]+)\/media$/)
+  if (req.method === 'GET' && mediaPath) {
+    if (state !== 'ready') return respond(res, 503, { error: 'WhatsApp Web is not ready' })
+    return servePhoto(client.pupPage, mediaPath[1], url.searchParams, res)
   }
   if (url.pathname === '/chats' || /^\/chats\/[^/]+\/messages$/.test(url.pathname)) {
     if (state !== 'ready') return respond(res, 503, { error: 'WhatsApp Web is not ready' })
