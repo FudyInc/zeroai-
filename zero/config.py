@@ -1544,6 +1544,12 @@ ONBOARDING_PRICE_PLAIN_WORDS = ONBOARDING_PRICE_WORDS | {
     "clp", "de", "venta", "unitario", "publico", "al", "lista", "final", "con", "sin", "c", "s", "iva", "mas",
     "incluido", "incl", "inc"}
 ONBOARDING_NOT_PRICE_WORDS = frozenset({"costo", "costos", "compra", "margen", "total", "stock"})
+# Una celda de precio con estas palabras y sin números es el título de otra tabla («Costo»,
+# «Precio distribuidor»), salvo que diga que el precio está por verse («valor a convenir»).
+ONBOARDING_TABLE_TITLE_WORDS = ONBOARDING_PRICE_WORDS | ONBOARDING_NOT_PRICE_WORDS | {
+    "usd", "dolar", "dolares", "uf", "mayorista", "distribuidor"}
+ONBOARDING_NO_PRICE_YET_WORDS = frozenset({
+    "sin", "convenir", "consultar", "consulte", "consulta", "segun", "pendiente", "preguntar", "cotizar", "variable"})
 # Encabezados de una planilla de ventas o de clientes: tiene productos y montos, pero no es un
 # catálogo y trae datos de personas. Se pregunta qué es antes de usarla.
 ONBOARDING_NOT_CATALOG_HEADERS = frozenset({

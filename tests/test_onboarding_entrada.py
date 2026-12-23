@@ -224,11 +224,14 @@ class PreciosTest(unittest.TestCase):
             self.assertIn("Taladro", r["no_entran"][0]["texto"])
         r = ver(csv_("Producto,Precio\nMartillo,5000\nHerramienta,Costo\nTaladro,3000\n"), iva=True)
         self.assertEqual(precios_de(r), {"Martillo": 5000})
+        for titulo in ("Herramienta,Precio distribuidor", "Detalle,Precio USD", "Detalle,USD"):
+            r = ver(csv_(f"Producto,Precio\nMartillo,5000\n{titulo}\nTaladro,3000\n"), iva=True)
+            self.assertEqual((precios_de(r), ids(r)), ({"Martillo": 5000}, ["f0h0c1:otra_tabla:3"]), titulo)
 
     def test_un_producto_no_se_confunde_con_otra_tabla(self):
         r = ver(csv_("Producto,Precio,Tipo\nA,5000,Producto\nInstalacion,a convenir,Producto\nB,900,Producto\n"
-                     "C,sin precio,Producto\n"), iva=True)
-        self.assertEqual((precios_de(r), ids(r)), ({"A": 5000, "B": 900}, ["f0h0c1:precio:3", "f0h0c1:precio:5"]))
+                     "C,sin precio,Producto\nD,valor a convenir,Producto\n"), iva=True)
+        self.assertEqual((precios_de(r), ids(r)), ({"A": 5000, "B": 900}, ["f0h0c1:precio:3", "f0h0c1:precio:5", "f0h0c1:precio:6"]))
 
     def test_nota_de_iva_fuera_del_encabezado(self):
         for texto, dice in (("No incluye IVA", False), ("Precios no incluyen IVA", False), ("IVA no incluido", False),
@@ -244,7 +247,8 @@ class PreciosTest(unittest.TestCase):
     def test_notas_que_no_hablan_del_precio(self):
         for nota, dice in (("El peso neto puede variar", set()), ("Atun peso neto 160g", set()),
                            ("IVA incluido, no hacemos factura", {True}), ("IVA incluido. No cobramos despacho", {True}),
-                           ("No incluye despacho, IVA incluido", {True}), ("Precios netos", {False})):
+                           ("No incluye despacho, IVA incluido", {True}), ("Precios netos", {False}),
+                           ("IVA: no incluido", {False}), ("IVA, no incluido", {False}), ("Valores: netos", {False})):
             self.assertEqual(ent._iva_de_nota(nota), dice, nota)
         r = ver(csv_("Producto,Precio\nA,5000\nAtun peso neto 160g,\n"))
         self.assertEqual(ids(r), ["f0h0c1:precio:3", "iva:f0h0c1"])
@@ -255,6 +259,10 @@ class PreciosTest(unittest.TestCase):
         self.assertEqual(precios_de(r), {"Martillo": 5000, "Sierra": 7000, "Lija": 900})
         self.assertEqual([(f["dato"], f["valor"]) for f in r["filas"]["negocio"]],
                          [("Costos de envío", "Maipú $3.000"), ("Costos de envío", "Cerrillos $4.000")])
+
+    def test_lista_con_despacho_en_el_titulo_sigue_siendo_catalogo(self):
+        r = ver(ent.fuente_texto("Precios con despacho incluido:\nMartillo $5.000\nSierra $7.000\nLija $900"), iva=True)
+        self.assertEqual(precios_de(r), {"Martillo": 5000, "Sierra": 7000, "Lija": 900})
 
     def test_con_y_sin_sku_es_el_mismo_producto(self):
         r = ver(csv_("sku,nombre,precio con iva\nA1,Martillo,8990\n"), csv_(CAT + "martillo,8990\n"))

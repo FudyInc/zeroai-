@@ -31,9 +31,9 @@ from .config import (ONBOARDING_COLUMNS, ONBOARDING_HEADER_SCAN_ROWS, ONBOARDING
                      ONBOARDING_MAX_DETAIL, ONBOARDING_MAX_ENTRADAS, ONBOARDING_MAX_ENTRADAS_PER_CLIENT,
                      ONBOARDING_MAX_ROW_QUESTIONS, ONBOARDING_MAX_ROWS, ONBOARDING_MAX_SHEETS,
                      ONBOARDING_MAX_TEXT_CHARS, ONBOARDING_NEGOCIO_CLAVES, ONBOARDING_NOT_CATALOG_HEADERS,
-                     ONBOARDING_NOT_PRICE_WORDS, ONBOARDING_ORDER_PATTERNS, ONBOARDING_PRICE_ASK_BELOW_CLP,
+                     ONBOARDING_NO_PRICE_YET_WORDS, ONBOARDING_NOT_PRICE_WORDS, ONBOARDING_ORDER_PATTERNS, ONBOARDING_PRICE_ASK_BELOW_CLP,
                      ONBOARDING_PRICE_JUMP_FACTOR, ONBOARDING_PRICE_PLAIN_WORDS, ONBOARDING_PRICE_WORDS,
-                     ONBOARDING_SUMMARY_ROWS,
+                     ONBOARDING_SUMMARY_ROWS, ONBOARDING_TABLE_TITLE_WORDS,
                      ONBOARDING_TEXT_MIN_PRICES)
 from .onboarding import OnboardingError
 from .quotes import normalize_pricing
@@ -189,12 +189,13 @@ def iva_del_encabezado(value: Any) -> Optional[bool]:
 
 def _iva_de_nota(texto: Any) -> set:
     """Lo que una nota dice del IVA, frase por frase. «Peso neto 160 g» no habla de precios."""
-    dichos = set()
-    for frase in re.split(r"[.,;:()]", str(texto)):
+    def leer(frase: str) -> set:
         palabras = set(ob._header_norm(frase).split())
         if "iva" in palabras or (palabras & {"neto", "netos"} and palabras & {"precio", "precios", "valor", "valores"}):
-            dichos.add(iva_del_encabezado(frase))
-    return dichos - {None}
+            return {iva_del_encabezado(frase)} - {None}
+        return set()
+    # Por frase; si ninguna decide, la línea entera («IVA: no incluido», «Valores: netos»).
+    return set().union(*map(leer, re.split(r"[.,;:()]", str(texto)))) or leer(str(texto))
 
 
 def _iva_de_la_lista(encabezado: Any, notas: List[str]) -> Tuple[Optional[bool], bool]:
@@ -220,8 +221,8 @@ def _empieza_otra_tabla(cells: List[Any], index: Dict[str, int]) -> bool:
     if not en("nombre"):                       # tabla corrida a otras columnas
         return sum(map(bool, norm)) >= 2 and any(n in _TITULOS_DE_PRODUCTO for n in norm)
     return (_es_encabezado(cells) and en("nombre") in _TITULOS_DE_PRODUCTO) or bool(precio) and (
-        en("nombre") in _TITULOS_DE_PRODUCTO or precio[0] != "sin" and
-        set(precio) <= ONBOARDING_PRICE_PLAIN_WORDS | ONBOARDING_NOT_PRICE_WORDS)
+        en("nombre") in _TITULOS_DE_PRODUCTO or bool(set(precio) & ONBOARDING_TABLE_TITLE_WORDS)
+        and not set(precio) & ONBOARDING_NO_PRICE_YET_WORDS and not re.search(r"\d", en("precio")))
 
 
 def reconocer(table: ob.Table) -> Tuple[Optional[str], int]:
@@ -260,6 +261,10 @@ _TITULO_DE_DATO = re.compile(r"\b(flete|fletes|" + "|".join(
     re.escape(ob._header_norm(p)) for _, ps in ONBOARDING_NEGOCIO_CLAVES.values() for p in ps) + r")\b")
 
 
+# «Precios con despacho incluido:», «Productos con retiro:» encabezan una lista de productos.
+_TITULO_DE_LISTA = re.compile(r"\b(productos?|catalogo|lista|con|sin|mas|incluy\w+|incluid\w+)\b")
+
+
 def leer_texto(texto: str) -> Dict[str, List[Dict[str, Any]]]:
     """Preguntas con su respuesta, líneas «producto $precio» y lo demás como datos."""
     out: Dict[str, List[Dict[str, Any]]] = {"faq": [], "catalogo": [], "negocio": []}
@@ -286,7 +291,8 @@ def leer_texto(texto: str) -> Dict[str, List[Dict[str, Any]]]:
             continue
         if linea.endswith(":"):
             titulo = linea[:-1].strip()
-            seccion = titulo if _TITULO_DE_DATO.search(ob._header_norm(titulo)) else ""
+            norm = ob._header_norm(titulo)
+            seccion = titulo if _TITULO_DE_DATO.search(norm) and not _TITULO_DE_LISTA.search(norm) else ""
             continue
         precio = _CON_PRECIO.match(linea)
         if precio and seccion:
