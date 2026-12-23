@@ -213,14 +213,22 @@ class PreciosTest(unittest.TestCase):
 
     def test_segunda_tabla_en_la_misma_hoja_no_presta_su_precio(self):
         r = ver(csv_(CAT + "A,1000\nnombre,precio usd\nB,20000\n"))
+        self.assertEqual(ids(r), ["f0h0c1:otra_tabla:3"])
         self.assertEqual(precios_de(r), {"A": 1000})
         self.assertIn("otra tabla", r["no_entran"][0]["motivo"])
 
     def test_tabla_de_costos_mas_abajo_no_entra_como_precio(self):
         for titulo in ("Costo", "USD", "P. distribuidor"):
             r = ver(csv_(f"Producto,Precio\nMartillo,5000\n,\nProducto,{titulo}\nTaladro,3000\n"), iva=True)
-            self.assertEqual((precios_de(r), ids(r)), ({"Martillo": 5000}, []), titulo)
+            self.assertEqual((precios_de(r), ids(r)), ({"Martillo": 5000}, ["f0h0c1:otra_tabla:4"]), titulo)
             self.assertIn("Taladro", r["no_entran"][0]["texto"])
+        r = ver(csv_("Producto,Precio\nMartillo,5000\nHerramienta,Costo\nTaladro,3000\n"), iva=True)
+        self.assertEqual(precios_de(r), {"Martillo": 5000})
+
+    def test_un_producto_no_se_confunde_con_otra_tabla(self):
+        r = ver(csv_("Producto,Precio,Tipo\nA,5000,Producto\nInstalacion,a convenir,Producto\nB,900,Producto\n"
+                     "C,sin precio,Producto\n"), iva=True)
+        self.assertEqual((precios_de(r), ids(r)), ({"A": 5000, "B": 900}, ["f0h0c1:precio:3", "f0h0c1:precio:5"]))
 
     def test_nota_de_iva_fuera_del_encabezado(self):
         for texto, dice in (("No incluye IVA", False), ("Precios no incluyen IVA", False), ("IVA no incluido", False),
@@ -233,12 +241,20 @@ class PreciosTest(unittest.TestCase):
         r = ver(csv_("Precios netos,\nProducto,Precio con IVA\nA,5000\n"), iva=True)
         self.assertEqual(ids(r), ["iva:f0h0c1"])                   # se contradice sola: se pregunta igual
 
+    def test_notas_que_no_hablan_del_precio(self):
+        for nota, dice in (("El peso neto puede variar", set()), ("Atun peso neto 160g", set()),
+                           ("IVA incluido, no hacemos factura", {True}), ("IVA incluido. No cobramos despacho", {True}),
+                           ("No incluye despacho, IVA incluido", {True}), ("Precios netos", {False})):
+            self.assertEqual(ent._iva_de_nota(nota), dice, nota)
+        r = ver(csv_("Producto,Precio\nA,5000\nAtun peso neto 160g,\n"))
+        self.assertEqual(ids(r), ["f0h0c1:precio:3", "iva:f0h0c1"])
+
     def test_texto_con_titulo_no_pierde_el_primer_producto(self):
         r = ver(ent.fuente_texto("Lista de precios:\nMartillo $5.000\nSierra $7.000\nLija $900\n\n"
-                                 "Despacho:\nMaipú $3.000\nCerrillos $4.000"), iva=True)
+                                 "Costos de envío:\nMaipú $3.000\nCerrillos $4.000"), iva=True)
         self.assertEqual(precios_de(r), {"Martillo": 5000, "Sierra": 7000, "Lija": 900})
         self.assertEqual([(f["dato"], f["valor"]) for f in r["filas"]["negocio"]],
-                         [("Despacho", "Maipú $3.000 · Cerrillos $4.000")])
+                         [("Costos de envío", "Maipú $3.000"), ("Costos de envío", "Cerrillos $4.000")])
 
     def test_con_y_sin_sku_es_el_mismo_producto(self):
         r = ver(csv_("sku,nombre,precio con iva\nA1,Martillo,8990\n"), csv_(CAT + "martillo,8990\n"))

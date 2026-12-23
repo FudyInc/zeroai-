@@ -179,17 +179,28 @@ def iva_del_encabezado(value: Any) -> Optional[bool]:
     """True «Precio c/IVA», False «Precio neto»; None si el encabezado no lo dice."""
     norm = ob._header_norm(value)
     # La negación primero: «no incluye IVA» también contiene «incluye IVA».
-    if re.search(r"\bno (\w+ )?(incl\w*|con|llevan?|traen?|tienen?|considera\w*)( \w+)? iva\b|\biva (\w+ )?no\b", norm):
+    if re.search(r"\bno (\w+ )?(incl\w*|con|llevan?|traen?|tienen?|considera\w*)( el)? iva\b"
+                 r"|\biva (esta )?no (esta )?(inclu|consider|contempl)", norm):
         return False
     if re.search(r"\bnetos?\b|\b(sin|s|mas) (el )?iva\b", norm) or re.search(r"\+\s*iva", str(value or ""), re.IGNORECASE):
         return False
     return True if re.search(r"\b(con|c|incl?|incluyen?|incluido) (el )?iva\b|\biva inc", norm) else None
 
 
+def _iva_de_nota(texto: Any) -> set:
+    """Lo que una nota dice del IVA, frase por frase. «Peso neto 160 g» no habla de precios."""
+    dichos = set()
+    for frase in re.split(r"[.,;:()]", str(texto)):
+        palabras = set(ob._header_norm(frase).split())
+        if "iva" in palabras or (palabras & {"neto", "netos"} and palabras & {"precio", "precios", "valor", "valores"}):
+            dichos.add(iva_del_encabezado(frase))
+    return dichos - {None}
+
+
 def _iva_de_la_lista(encabezado: Any, notas: List[str]) -> Tuple[Optional[bool], bool]:
     """(lo que dice la lista, si se contradice). Cuenta el encabezado y las notas sueltas,
     como «Precios netos + IVA» sobre la tabla o al pie."""
-    dichos = {iva_del_encabezado(t) for t in [encabezado, *notas]} - {None}
+    dichos = ({iva_del_encabezado(encabezado)} | set().union(*map(_iva_de_nota, notas))) - {None}
     return (next(iter(dichos)) if len(dichos) == 1 else None), len(dichos) > 1
 
 
@@ -197,11 +208,20 @@ _TITULOS_DE_PRODUCTO = {ob._header_norm(x) for col in ("nombre", "sku")
                         for x in (col, *ob.ONBOARDING_COLUMN_ALIASES["catalogo"].get(col, ()))}
 
 
-def _empieza_otra_tabla(cells: List[Any]) -> bool:
-    """Una fila de títulos en medio de los productos: «Producto | Costo», «Producto | USD»."""
-    llenas = [c for c in cells if _limpio(c)]
-    return _es_encabezado(cells) or (len(llenas) >= 2 and not any(_es_numero(c) for c in llenas) and
-                                     any(ob._header_norm(c) in _TITULOS_DE_PRODUCTO for c in llenas))
+def _empieza_otra_tabla(cells: List[Any], index: Dict[str, int]) -> bool:
+    """Una fila de títulos en medio de los productos: «Producto | Costo», «Herramienta | Costo»."""
+    if any(_es_numero(c) for c in cells):
+        return False
+    norm = [ob._header_norm(c) for c in cells]
+    def en(col: str) -> str:
+        i = index.get(col, -1)
+        return norm[i] if 0 <= i < len(norm) else ""
+    precio = en("precio").split()
+    if not en("nombre"):                       # tabla corrida a otras columnas
+        return sum(map(bool, norm)) >= 2 and any(n in _TITULOS_DE_PRODUCTO for n in norm)
+    return (_es_encabezado(cells) and en("nombre") in _TITULOS_DE_PRODUCTO) or bool(precio) and (
+        en("nombre") in _TITULOS_DE_PRODUCTO or precio[0] != "sin" and
+        set(precio) <= ONBOARDING_PRICE_PLAIN_WORDS | ONBOARDING_NOT_PRICE_WORDS)
 
 
 def reconocer(table: ob.Table) -> Tuple[Optional[str], int]:
@@ -235,6 +255,11 @@ _PRECIO_CONDICIONADO = re.compile(r"(?i)[\s(]*\b(desde|hasta|entre|aprox\w*|\d+\
 _CON_PRECIO = re.compile(r"^(?P<nombre>[^$]*[^\W\d_][^$]*?)[\s.…:·|–-]*(?P<precio>\$\s*\d[\d.,]*)$")
 
 
+# «Costos de envío:», «Despacho a regiones:»: lo de abajo son datos del negocio.
+_TITULO_DE_DATO = re.compile(r"\b(flete|fletes|" + "|".join(
+    re.escape(ob._header_norm(p)) for _, ps in ONBOARDING_NEGOCIO_CLAVES.values() for p in ps) + r")\b")
+
+
 def leer_texto(texto: str) -> Dict[str, List[Dict[str, Any]]]:
     """Preguntas con su respuesta, líneas «producto $precio» y lo demás como datos."""
     out: Dict[str, List[Dict[str, Any]]] = {"faq": [], "catalogo": [], "negocio": []}
@@ -261,7 +286,7 @@ def leer_texto(texto: str) -> Dict[str, List[Dict[str, Any]]]:
             continue
         if linea.endswith(":"):
             titulo = linea[:-1].strip()
-            seccion = titulo if _clave_negocio(titulo) else ""
+            seccion = titulo if _TITULO_DE_DATO.search(ob._header_norm(titulo)) else ""
             continue
         precio = _CON_PRECIO.match(linea)
         if precio and seccion:
@@ -471,7 +496,7 @@ def _catalogo(a: _Analisis, hid: str, origen: str, index: Dict[str, int], cells:
             continue
         donde = f"{origen}, fila {fila}"
         # Otra tabla más abajo, con otras columnas: sus precios pueden ser otra cosa (USD, costo).
-        if _empieza_otra_tabla(raw):
+        if _empieza_otra_tabla(raw, index):
             otra_tabla = fila
         if otra_tabla:
             if fila != otra_tabla:
@@ -494,7 +519,7 @@ def _catalogo(a: _Analisis, hid: str, origen: str, index: Dict[str, int], cells:
         # En una lista escrita entera en mayúsculas no se distinguen: también se pregunta.
         if len(llenas) == 1 and not row["precio"] and (
                 not row["nombre"] or (llenas[0].isupper() and not todo_mayusculas)
-                or iva_del_encabezado(llenas[0]) is not None):          # «Precios + IVA» al pie: una nota
+                or _iva_de_nota(llenas[0])):          # «Precios + IVA» al pie: una nota
             titulos.append(llenas[0])
             continue
         if not row["nombre"]:
@@ -545,8 +570,10 @@ def _catalogo(a: _Analisis, hid: str, origen: str, index: Dict[str, int], cells:
         row["_lista"] = pid
         a.agregar("catalogo", row, f"{origen}, fila {row['fila']}")
     if otra_tabla:
-        info["avisos"].append(f"en la fila {otra_tabla} empieza otra tabla con otras columnas y no se usó; "
-                              "ponla en su propia hoja")
+        # Se confirma: dejar productos fuera sin que nadie lo note también es un error.
+        a.preguntar(f"{pid}:otra_tabla:{otra_tabla}", f"En la fila {otra_tabla} parece empezar otra tabla, con otras "
+                    "columnas. Lo que sigue no entra. Si son productos de esta lista, corrige la planilla y súbela otra vez.",
+                    [{"valor": OMITIR, "etiqueta": "De acuerdo, dejar fuera esa tabla"}], origen, "hojas")
 
 
 def _hoja_tabla(a: _Analisis, hid: str, origen: str, hoja: Dict[str, Any], info: Dict[str, Any]) -> None:
