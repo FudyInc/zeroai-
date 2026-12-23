@@ -10,8 +10,10 @@ Run: python3 -m unittest tests.test_backends_openai -v
 from __future__ import annotations
 
 import unittest
+import urllib.error
+from unittest.mock import patch
 
-from zero.backends import LocalBackend, OpenAIBackend
+from zero.backends import LocalBackend, MotorCaido, OpenAIBackend
 
 
 class EsElMismoTransporte(unittest.TestCase):
@@ -64,6 +66,20 @@ class NoCuestaPlataPorAccidente(unittest.TestCase):
         """En local se esperan minutos porque no cuesta nada. Acá cada segundo de espera
         es una petición pagada que sigue viva."""
         self.assertLess(OpenAIBackend(api_key="sk-x").timeout, LocalBackend().timeout)
+
+
+class ElFalloDelMotorLocalConservaSuDetalle(unittest.TestCase):
+    """El aviso de WhatsApp al dueño usa str(error): clasificar no debe quitarle el detalle."""
+
+    def test_local_y_groq_no_se_confunden_con_openai(self):
+        for url in ("http://localhost:11434/v1", "https://api.groq.com/openai/v1"):
+            with self.subTest(url=url), \
+                 patch("urllib.request.urlopen", side_effect=urllib.error.URLError("rechazada")), \
+                 self.assertRaises(MotorCaido) as ctx:
+                LocalBackend(base_url=url).complete("s", "u", "m")
+            self.assertEqual(ctx.exception.kind, "local")
+            self.assertIn(f"local backend unreachable at {url}", str(ctx.exception))
+            self.assertNotIn("http", ctx.exception.motivo)
 
 
 if __name__ == "__main__":

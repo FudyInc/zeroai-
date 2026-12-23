@@ -20,6 +20,8 @@ o actualizar los datos. El análisis no modifica anuncios ni presupuestos.
 MEDIABUYER debe entregar un plan y recomendaciones vinculadas a campañas activas.
 Antes, un fallo del proveedor podía aparecer como plan con el mensaje interno y una lista vacía.
 El arreglo local devuelve 503 si falta el motor o falla el análisis, sin recurrir a plantillas.
+El aviso dice el motivo real: sin saldo, cuota, límite temporal, clave ausente o rechazada, sin conexión,
+falla de OpenAI, motor local apagado o plan inválido (`MotorCaido` en `zero/backends.py`).
 La pantalla permite reintentar y también rechaza respuestas antiguas con recomendaciones vacías.
 
 Las pruebas locales usaron datos controlados. En producción, la página respondió 200 y la API

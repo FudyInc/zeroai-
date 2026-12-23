@@ -109,22 +109,44 @@ class AnthropicBackend:
 USER_AGENT = "zero/1.0"
 
 
-class OpenAILimit(RuntimeError):
-    """Clasificación segura de un 429. Nunca conserva el cuerpo del proveedor."""
+OPENAI_URL = "https://api.openai.com/v1"
 
-    messages = {
-        "credits": "Se agotaron los créditos de la API de OpenAI. Pide al administrador que recargue el saldo antes de volver a analizar.",
-        "quota": "OpenAI rechazó la solicitud por cuota. Revisa el saldo y los límites de gasto de la cuenta antes de volver a analizar.",
+
+class MotorCaido(RuntimeError):
+    """El motor de IA no respondió, con el motivo real en `kind`.
+
+    `motivo` es el texto para la pantalla: nunca lleva el cuerpo del proveedor, la
+    URL ni la clave. `str(error)` puede traer un detalle técnico para el registro."""
+
+    motivos = {
+        "credits": "Se agotaron los créditos de la API de OpenAI. Pide al administrador que recargue el saldo antes de reintentar.",
+        "quota": "OpenAI rechazó la solicitud por cuota. Revisa el saldo y los límites de gasto de la cuenta antes de reintentar.",
         "rate": "OpenAI alcanzó un límite temporal de solicitudes. Espera unos minutos antes de reintentar.",
-        "unknown": "OpenAI limitó la solicitud. Espera unos minutos y revisa la cuota de la API si persiste.",
+        "limit": "OpenAI limitó la solicitud. Espera unos minutos y revisa la cuota de la API si persiste.",
+        "no_key": "Falta la clave del motor de IA en el servidor. Pide al administrador que configure la clave de la API de OpenAI.",
+        "auth": "OpenAI rechazó la clave de la API. Pide al administrador que revise que esté vigente y tenga permisos.",
+        "connection": "No hubo conexión con OpenAI o tardó demasiado en responder. Revisa la conexión a internet del servidor y reintenta.",
+        "provider": "OpenAI tiene una falla en su servicio. Reintenta en unos minutos.",
+        "rejected": "OpenAI rechazó la solicitud. Pide al administrador que revise el modelo configurado.",
+        "local": "El motor de IA local no responde. Pide al administrador que revise que esté encendido.",
     }
 
-    def __init__(self, kind):
+    def __init__(self, kind, detalle=None):
         self.kind = kind
-        super().__init__(self.messages[kind])
+        self.motivo = self.motivos[kind]
+        super().__init__(detalle or self.motivo)
 
     @classmethod
-    def from_http(cls, exc):
+    def from_openai(cls, exc):
+        """Clasifica un fallo de red o HTTP de OpenAI."""
+        if not isinstance(exc, urllib.error.HTTPError):
+            return cls("connection")
+        if exc.code in (401, 403):
+            return cls("auth")
+        if exc.code >= 500:
+            return cls("provider")
+        if exc.code != 429:
+            return cls("rejected")
         try:
             body = json.loads(exc.read(16384))
             error = body.get("error") if isinstance(body, dict) else None
@@ -139,7 +161,7 @@ class OpenAILimit(RuntimeError):
             return cls("quota")
         if any(c in codes for c in ("rate_limit_exceeded", "rate_limit_error", "slow_down")):
             return cls("rate")
-        return cls("unknown")
+        return cls("limit")
 
 
 class LocalBackend:
@@ -225,12 +247,14 @@ class LocalBackend:
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.URLError as e:
-            if (isinstance(e, urllib.error.HTTPError) and e.code == 429
-                    and self.base_url == "https://api.openai.com/v1"):
-                with e:
-                    raise OpenAILimit.from_http(e) from None
-            raise RuntimeError(f"local backend unreachable at {self.base_url}: {e}") from e
+        except OSError as e:  # URLError, y también el timeout o corte al leer la respuesta
+            if self.base_url == OPENAI_URL:
+                try:
+                    raise MotorCaido.from_openai(e) from None
+                finally:
+                    if isinstance(e, urllib.error.HTTPError):
+                        e.close()
+            raise MotorCaido("local", f"local backend unreachable at {self.base_url}: {e}") from e
 
         try:
             content = payload["choices"][0]["message"]["content"] or ""
@@ -265,7 +289,7 @@ class OpenAIBackend(LocalBackend):
     def __init__(
         self,
         model: str = "gpt-4o-mini",
-        base_url: str = "https://api.openai.com/v1",
+        base_url: str = OPENAI_URL,
         api_key: str = "",
         timeout: float = 90.0,
         **kw,

@@ -53,7 +53,7 @@ from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLA
 from zero.channels import make_outbox
 from zero.icp import normalize_icp
 from zero.orchestrator import Zero
-from zero.backends import OpenAILimit
+from zero.backends import MotorCaido
 from zero.quotes import client_pricing, compute_quote, format_quote, normalize_pricing
 from zero import onboarding
 from zero.client_data import (client_data, default_quote_mode, effective_quote_mode,
@@ -1210,14 +1210,18 @@ def optimize_campaigns(client: str):
             lambda z: z.optimize_campaigns(client, active, good_cpl_clp=CHILE["good_cpl_clp"]),
             require_live=True,
         )
-    except OpenAILimit as exc:
-        raise HTTPException(503, str(exc)) from exc
+    except MotorCaido as exc:
+        raise HTTPException(503, exc.motivo) from exc
     except HTTPException as exc:
         if exc.status_code != 503:
             raise
-        raise HTTPException(503, "Revisa la configuración del motor de IA para campañas y vuelve a intentar.") from exc
+        # El único 503 que llega acá es el de `_sin_motor`: no hay ninguno configurado.
+        raise HTTPException(503, MotorCaido.motivos["no_key"]) from exc
+    except ValueError as exc:
+        raise HTTPException(503, "El motor de IA respondió, pero no entregó un plan válido. Reintenta en unos minutos.") from exc
     except Exception as exc:
-        raise HTTPException(503, "El motor de IA no entregó un plan válido. Reintenta en unos minutos.") from exc
+        logging.exception("Falló el análisis de campañas de %s", client)
+        raise HTTPException(503, "El análisis falló por un error interno. El detalle quedó en el registro del servidor.") from exc
     return {"recommendations": res["recommendations"], "plan": res["plan"], "mode": mode}
 
 

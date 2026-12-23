@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import consumo, planes
-from .backends import OpenAILimit
+from .backends import MotorCaido
 from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUESTO_ACUSE_CLIENTE, REVIEW_GROUP_NOTICE_ASK_CHARS,
                      REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS, REVIEW_GROUP_NOTICE_NO_NAME,
                      REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
@@ -2150,10 +2150,10 @@ class Zero:
             data={"campaigns": campaigns, "good_cpl_clp": good_cpl_clp, "icp": icp},
         ))
         if resp.status == "error":
-            kind = resp.result.get("openai_limit")
-            if kind in OpenAILimit.messages:
-                raise OpenAILimit(kind)
-            raise RuntimeError("MEDIABUYER no pudo analizar las campañas")
+            kind = resp.result.get("motor_caido")
+            if kind in MotorCaido.motivos:
+                raise MotorCaido(kind)
+            raise ValueError("MEDIABUYER no entregó un análisis utilizable")
         plan = resp.result.get("plan")
         recs = resp.result.get("recommendations")
         if not isinstance(plan, str) or not plan.strip() or not isinstance(recs, list) or not recs:

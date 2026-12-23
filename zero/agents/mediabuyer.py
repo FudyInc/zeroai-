@@ -17,7 +17,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..backends import OpenAILimit, extract_json
+from ..backends import MotorCaido, extract_json
 from ..config import MEDIABUYER_LOW_CTR_PCT, MEDIABUYER_MIN_IMPRESSIONS
 from ..contracts import AgentResponse, TaskPayload
 from .base import BaseAgent
@@ -90,8 +90,8 @@ class MediaBuyer(BaseAgent):
     # pedirle al modelo que adivine cuál toca.
 
     def _backend_error(self, task: TaskPayload, error: Exception) -> AgentResponse:
-        if isinstance(error, OpenAILimit):
-            return AgentResponse(task.task_id, self.name, "error", {"openai_limit": error.kind}, str(error))
+        if isinstance(error, MotorCaido):
+            return AgentResponse(task.task_id, self.name, "error", {"motor_caido": error.kind}, str(error))
         return super()._backend_error(task, error)
 
     def run(self, task: TaskPayload) -> AgentResponse:

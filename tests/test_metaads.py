@@ -788,7 +788,7 @@ class CampaignPlanTest(unittest.TestCase):
 
         env = {"ANTHROPIC_API_KEY": "whatsapp", "OPENAI_API_KEY": "test", "LOCAL_MODEL": "qwen3:14b"}
         for code, kind, message in (
-            ("credit_balance_exhausted", "insufficient_quota", "recargue"),
+            ("credit_balance_exhausted", "insufficient_quota", "recargue el saldo"),
             ("insufficient_quota", "insufficient_quota", "cuota"),
             ("rate_limit_exceeded", "tokens", "temporal"),
             (None, None, "si persiste"),
@@ -811,6 +811,70 @@ class CampaignPlanTest(unittest.TestCase):
             request.assert_called_once()
             self.assertEqual(request.call_args.args[0].full_url, error.url)
             self.assertEqual(json.loads(request.call_args.args[0].data)["model"], "gpt-4o-mini")
+
+    def _detail_with_env(self, env, **urlopen):
+        """Recorre la ruta real (motor elegido por entorno) con la red simulada."""
+        import api
+        from zero.memory import SessionMemory
+        with mock.patch.dict(os.environ, env, clear=True), \
+             mock.patch.object(api, "make_memory", return_value=SessionMemory()), \
+             mock.patch.object(api, "_client_meta_cfg", return_value={}), \
+             mock.patch.object(api, "_safe_campaigns", return_value=([self.active], "live", None)), \
+             mock.patch("zero.telemetry.registrar"), \
+             mock.patch("urllib.request.urlopen", **urlopen) as request, \
+             self.assertRaises(api.HTTPException) as exc:
+            api.optimize_campaigns("acme")
+        self.assertEqual(exc.exception.status_code, 503)
+        self.assertNotIn("http", exc.exception.detail)
+        return exc.exception.detail, request
+
+    def test_each_openai_failure_states_its_real_reason(self):
+        import io
+
+        def http(code):
+            return urllib.error.HTTPError("https://api.openai.com/v1/chat/completions", code, "x", {},
+                                          io.BytesIO(b'{"error": {"message": "privado"}}'))
+        for error, reason in (
+            (http(401), "rechazó la clave"), (http(403), "rechazó la clave"),
+            (http(404), "modelo configurado"), (http(500), "falla en su servicio"),
+            (urllib.error.URLError("sin red"), "No hubo conexión"),
+            (TimeoutError("lento"), "No hubo conexión"),
+            (ConnectionResetError("corte"), "No hubo conexión"),
+        ):
+            with self.subTest(error=repr(error)):
+                detail, request = self._detail_with_env({"OPENAI_API_KEY": "test"}, side_effect=error)
+                self.assertIn(reason, detail)
+                self.assertNotIn("privado", detail)
+                request.assert_called_once()
+
+    def test_read_timeout_after_headers_is_a_connection_failure(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.side_effect = TimeoutError("lento")
+        detail, _ = self._detail_with_env({"OPENAI_API_KEY": "test"}, return_value=response)
+        self.assertIn("No hubo conexión", detail)
+
+    def test_local_engine_down_does_not_blame_openai(self):
+        detail, _ = self._detail_with_env({"LOCAL_MODEL": "qwen3:14b"},
+                                          side_effect=urllib.error.URLError("rechazada"))
+        self.assertIn("motor de IA local", detail)
+        self.assertNotIn("OpenAI", detail)
+
+    def test_missing_key_is_stated_even_when_tests_allow_mock(self):
+        # Con ANTHROPIC_API_KEY sola también falta: esa clave es solo para WhatsApp.
+        for env in ({}, {"OPENAI_API_KEY": " "}, {"ZERO_PIPELINE_MOCK_OK": "1"}, {"ANTHROPIC_API_KEY": "whatsapp"}):
+            with self.subTest(env=env):
+                detail, request = self._detail_with_env(env)
+                self.assertIn("Falta la clave", detail)
+                request.assert_not_called()
+
+    def test_internal_error_is_logged_and_not_blamed_on_the_engine(self):
+        import api
+        from zero.orchestrator import Zero
+        with mock.patch.object(Zero, "optimize_campaigns", side_effect=KeyError("bug")), \
+             self.assertLogs(level="ERROR"), self.assertRaises(api.HTTPException) as exc:
+            self._analyze(self.valid)
+        self.assertEqual(exc.exception.status_code, 503)
+        self.assertIn("error interno", exc.exception.detail)
 
     def test_mock_is_never_a_campaign_plan(self):
         import api
