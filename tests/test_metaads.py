@@ -7,6 +7,7 @@ inesperada (no-JSON, no-dict, "data" que no es lista, items que no son dict)
 nunca reviente con AttributeError/TypeError, sino que degrade a [] o lance un
 RuntimeError con mensaje claro, igual que ya se hizo en zero/calls.py.
 """
+import http.client
 import json
 import os
 import unittest
@@ -849,15 +850,39 @@ class CampaignPlanTest(unittest.TestCase):
 
     def test_read_timeout_after_headers_is_a_connection_failure(self):
         response = mock.MagicMock()
-        response.__enter__.return_value.read.side_effect = TimeoutError("lento")
-        detail, _ = self._detail_with_env({"OPENAI_API_KEY": "test"}, return_value=response)
-        self.assertIn("No hubo conexión", detail)
+        for error in (TimeoutError("lento"), http.client.IncompleteRead(b"")):
+            with self.subTest(error=repr(error)):
+                response.__enter__.return_value.read.side_effect = error
+                detail, _ = self._detail_with_env({"OPENAI_API_KEY": "test"}, return_value=response)
+                self.assertIn("No hubo conexión", detail)
 
     def test_local_engine_down_does_not_blame_openai(self):
         detail, _ = self._detail_with_env({"LOCAL_MODEL": "qwen3:14b"},
                                           side_effect=urllib.error.URLError("rechazada"))
-        self.assertIn("motor de IA local", detail)
+        self.assertIn("no responde", detail)
         self.assertNotIn("OpenAI", detail)
+
+    def test_local_engine_that_answers_an_error_is_not_reported_as_off(self):
+        import io
+        error = urllib.error.HTTPError("http://localhost:11434/v1", 404, "x", {}, io.BytesIO(b"{}"))
+        detail, _ = self._detail_with_env({"LOCAL_MODEL": "sin-descargar"}, side_effect=error)
+        self.assertIn("devolvió un error", detail)
+        self.assertNotIn("encendido", detail)
+
+    def test_unclassified_engine_failure_does_not_claim_it_answered(self):
+        import api
+        with self.assertRaises(api.HTTPException) as exc:
+            self._analyze(RuntimeError("proveedor sin clasificar"))
+        self.assertIn("causa sin identificar", exc.exception.detail)
+
+    def test_reason_is_logged_with_the_http_code(self):
+        import io
+        error = urllib.error.HTTPError("https://api.openai.com/v1", 400, "x", {},
+                                       io.BytesIO(b'{"error": {"message": "privado"}}'))
+        with self.assertLogs(level="WARNING") as logs:
+            self._detail_with_env({"OPENAI_API_KEY": "test"}, side_effect=error)
+        self.assertIn("OpenAI HTTP 400", "".join(logs.output))
+        self.assertNotIn("privado", "".join(logs.output))
 
     def test_missing_key_is_stated_even_when_tests_allow_mock(self):
         # Con ANTHROPIC_API_KEY sola también falta: esa clave es solo para WhatsApp.

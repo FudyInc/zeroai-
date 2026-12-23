@@ -1211,6 +1211,7 @@ def optimize_campaigns(client: str):
             require_live=True,
         )
     except MotorCaido as exc:
+        logging.warning("Análisis de campañas de %s sin motor (%s): %s", client, exc.kind, exc)
         raise HTTPException(503, exc.motivo) from exc
     except HTTPException as exc:
         if exc.status_code != 503:
@@ -1845,7 +1846,10 @@ def _nonempty(r) -> bool:
 
 def _agent_op(fn, memory=None, crm=None, *, require_live=False):
     """Devuelve (resultado, modo). Solo la suite puede habilitar el respaldo
-    de prueba. Con require_live se excluye incluso en ese entorno."""
+    de prueba. Con require_live se excluye incluso en ese entorno.
+
+    `mode` tiene que llegar visible a la pantalla: es lo que impide presentar un
+    borrador de prueba como real (lo ata `frontend/src/lib/modo-visible.test.js`)."""
     mem = memory if memory is not None else make_memory(STATE_PATH)
     agents, mode = _agents_best()
     if require_live and mode != "live":

@@ -2152,7 +2152,7 @@ class Zero:
         if resp.status == "error":
             kind = resp.result.get("motor_caido")
             if kind in MotorCaido.motivos:
-                raise MotorCaido(kind)
+                raise MotorCaido(kind, resp.notes)
             raise ValueError("MEDIABUYER no entregó un análisis utilizable")
         plan = resp.result.get("plan")
         recs = resp.result.get("recommendations")

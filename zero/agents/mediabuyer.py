@@ -90,9 +90,9 @@ class MediaBuyer(BaseAgent):
     # pedirle al modelo que adivine cuál toca.
 
     def _backend_error(self, task: TaskPayload, error: Exception) -> AgentResponse:
-        if isinstance(error, MotorCaido):
-            return AgentResponse(task.task_id, self.name, "error", {"motor_caido": error.kind}, str(error))
-        return super()._backend_error(task, error)
+        resp = super()._backend_error(task, error)
+        resp.result = {"motor_caido": error.kind if isinstance(error, MotorCaido) else "unknown"}
+        return resp
 
     def run(self, task: TaskPayload) -> AgentResponse:
         if task.data.get("action") == "improve_ad" and not self.mock:

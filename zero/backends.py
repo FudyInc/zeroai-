@@ -10,6 +10,7 @@ Three paths share one contract:
 """
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import urllib.error
@@ -128,7 +129,9 @@ class MotorCaido(RuntimeError):
         "connection": "No hubo conexión con OpenAI o tardó demasiado en responder. Revisa la conexión a internet del servidor y reintenta.",
         "provider": "OpenAI tiene una falla en su servicio. Reintenta en unos minutos.",
         "rejected": "OpenAI rechazó la solicitud. Pide al administrador que revise el modelo configurado.",
-        "local": "El motor de IA local no responde. Pide al administrador que revise que esté encendido.",
+        "engine_down": "El motor de IA configurado no responde. Pide al administrador que revise que esté encendido y accesible.",
+        "engine_error": "El motor de IA configurado devolvió un error. Pide al administrador que revise el modelo y la dirección.",
+        "unknown": "El motor de IA falló por una causa sin identificar. El detalle quedó en el registro del servidor.",
     }
 
     def __init__(self, kind, detalle=None):
@@ -138,15 +141,17 @@ class MotorCaido(RuntimeError):
 
     @classmethod
     def from_openai(cls, exc):
-        """Clasifica un fallo de red o HTTP de OpenAI."""
+        """Clasifica un fallo de red o HTTP de OpenAI. El detalle lleva el código o el
+        tipo de error, nunca el cuerpo."""
         if not isinstance(exc, urllib.error.HTTPError):
-            return cls("connection")
+            return cls("connection", f"OpenAI sin conexión: {type(exc).__name__}")
+        detalle = f"OpenAI HTTP {exc.code}"
         if exc.code in (401, 403):
-            return cls("auth")
+            return cls("auth", detalle)
         if exc.code >= 500:
-            return cls("provider")
+            return cls("provider", detalle)
         if exc.code != 429:
-            return cls("rejected")
+            return cls("rejected", detalle)
         try:
             body = json.loads(exc.read(16384))
             error = body.get("error") if isinstance(body, dict) else None
@@ -155,13 +160,13 @@ class MotorCaido(RuntimeError):
         error = error if isinstance(error, dict) else {}
         codes = (error.get("code"), error.get("type"))
         if "credit_balance_exhausted" in codes:
-            return cls("credits")
+            return cls("credits", f"{detalle}: sin créditos")
         if any(c in codes for c in ("insufficient_quota", "organization_spend_limit_exceeded",
                                     "project_spend_limit_exceeded", "billing_hard_limit_reached")):
-            return cls("quota")
+            return cls("quota", f"{detalle}: cuota")
         if any(c in codes for c in ("rate_limit_exceeded", "rate_limit_error", "slow_down")):
-            return cls("rate")
-        return cls("limit")
+            return cls("rate", f"{detalle}: límite temporal")
+        return cls("limit", detalle)
 
 
 class LocalBackend:
@@ -247,14 +252,15 @@ class LocalBackend:
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
-        except OSError as e:  # URLError, y también el timeout o corte al leer la respuesta
+        except (OSError, http.client.HTTPException) as e:  # incluye timeout o corte al leer la respuesta
             if self.base_url == OPENAI_URL:
                 try:
                     raise MotorCaido.from_openai(e) from None
                 finally:
                     if isinstance(e, urllib.error.HTTPError):
                         e.close()
-            raise MotorCaido("local", f"local backend unreachable at {self.base_url}: {e}") from e
+            kind = "engine_error" if isinstance(e, urllib.error.HTTPError) else "engine_down"
+            raise MotorCaido(kind, f"local backend unreachable at {self.base_url}: {e}") from e
 
         try:
             content = payload["choices"][0]["message"]["content"] or ""

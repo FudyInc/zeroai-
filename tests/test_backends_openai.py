@@ -77,7 +77,7 @@ class ElFalloDelMotorLocalConservaSuDetalle(unittest.TestCase):
                  patch("urllib.request.urlopen", side_effect=urllib.error.URLError("rechazada")), \
                  self.assertRaises(MotorCaido) as ctx:
                 LocalBackend(base_url=url).complete("s", "u", "m")
-            self.assertEqual(ctx.exception.kind, "local")
+            self.assertEqual(ctx.exception.kind, "engine_down")
             self.assertIn(f"local backend unreachable at {url}", str(ctx.exception))
             self.assertNotIn("http", ctx.exception.motivo)
 
