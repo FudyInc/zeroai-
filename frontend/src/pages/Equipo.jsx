@@ -84,7 +84,7 @@ export default function Equipo() {
       </motion.div>
 
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="01 / Accesos" title="Miembros del equipo"
+        <WorkspaceSectionHeading eyebrow="Accesos" title="Miembros del equipo"
           description="Las horas activas (meta CCO: 20 h por semana) son una aproximación de uso del dashboard; no incluyen llamadas, WhatsApp desde el celular ni reuniones." />
 
       {gate}

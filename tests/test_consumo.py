@@ -11,7 +11,7 @@ from unittest import mock
 
 from zero import consumo, losetas_agent
 
-OPUS = "claude-opus-5-5"
+OPUS = "claude-opus-5-6"
 
 
 def _usage(i=0, w=0, r=0, o=0):
@@ -137,6 +137,14 @@ class LlamarClaudeTest(unittest.TestCase):
             self.assertEqual(losetas_agent._llamar_claude("s", "u"), {"a": 1})
         reg.assert_called_once_with("losetaschile", OPUS, msg.usage)
 
+
+    def test_esquema_incumplido_no_se_parsea(self):
+        # Opus 5.6 puede cortar con schema_enforcement_failed: no se intenta leer el JSON.
+        msg = SimpleNamespace(stop_reason="schema_enforcement_failed", usage=_usage(5, 6, 7, 8),
+                              content=[SimpleNamespace(type="text", text='{"a": ')])
+        with self._cliente(lambda **kw: msg), mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "k"}):
+            with self.assertRaisesRegex(RuntimeError, "schema_enforcement_failed"):
+                losetas_agent._llamar_claude("s", "u")
 
 class AvisoPreventivoTest(unittest.TestCase):
     def setUp(self):

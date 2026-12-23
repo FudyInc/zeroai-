@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Sincroniza presupuestos del grupo Vendidos Diego con su libro privado."""
+"""Sincroniza presupuestos del grupo Vendidos Diego con su libro privado.
+
+Destinos: el Excel (`--book`), Google Sheets (`--sheet` o POOLEDGE_SHEET_ID) o ambos en
+paralelo. Cada uno lleva su propio registro; si la hoja falla, el Excel sigue igual."""
 import argparse
 from contextlib import closing
 from datetime import date, datetime, timezone
@@ -19,6 +22,7 @@ import urllib.request
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from zero._env import load_env
 from zero.pooledge_excel import PieceCountMismatch, parse_sale, update_book
+from zero.pooledge_hoja import sheet_id, update_sheet
 
 STATE = Path.home() / '.local/state/pooledge-excel'
 ORDER = re.compile(r'\bPE-\d{6}-\d+\b')
@@ -141,7 +145,7 @@ def unpack(body):
     return sale
 
 
-def synchronize(conn, book, apply):
+def synchronize(conn, book, apply, update=None):
     applied = {pe: unpack(body) for pe, body in conn.execute('SELECT id,body FROM orders')}
     legacy = dict(conn.execute('SELECT pe,cutoff FROM legacy'))
     versions = dict(conn.execute('SELECT pe,fingerprint FROM applied_versions'))
@@ -190,7 +194,7 @@ def synchronize(conn, book, apply):
         selected[pe] = fingerprint
         selected_stamp[pe] = stamp
         received_at[pe] = datetime.fromtimestamp(stamp, timezone.utc).isoformat()
-    result = update_book(book, list(desired.values()), apply=apply, previous=applied)
+    result = (update or update_book)(book, list(desired.values()), apply=apply, previous=applied)
     conflicts = result.get('issues', {})
     issues.update(conflicts)
     if apply and result['state'] != 'excel_open':
@@ -248,50 +252,112 @@ def save_report(path, issues, orders):
     os.replace(out.name, path)
 
 
+def collect(conn, cached, captured, source):
+    with conn:
+        setup(conn, int(time.time()))
+        for message in cached:
+            record(conn, message)
+        for message in captured:
+            if not source or message.get('chat_id') != source['group']:
+                raise ValueError('Grupo de captura inesperado')
+            record(conn, message)
+
+
+def open_queue(conn, queue, apply):
+    """Con --apply la conexión ya es la cola real; sin él se trabaja sobre una copia en memoria."""
+    if apply:
+        queue.chmod(0o600)
+    elif queue.exists():
+        with closing(sqlite3.connect(queue.resolve().as_uri() + '?mode=ro', uri=True)) as source:
+            source.backup(conn)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--env', required=True)
-    parser.add_argument('--book', type=Path, required=True)
+    parser.add_argument('--book', type=Path)
+    parser.add_argument('--sheet', help='ID o enlace de Google Sheets (por defecto POOLEDGE_SHEET_ID)')
     parser.add_argument('--apply', action='store_true')
     args = parser.parse_args()
     load_env(args.env)
-    queue = args.book.parent / '.pooledge-pendientes.sqlite3'
+    target = args.sheet or os.environ.get('POOLEDGE_SHEET_ID', '').strip()
+    if not args.book and not target:
+        parser.error('falta un destino: --book o --sheet')
     inbox = Path(os.environ.get('POOLEDGE_EXCEL_INBOX', STATE / 'inbox'))
     report = Path(os.environ.get('POOLEDGE_EXCEL_REVIEW_FILE', STATE / 'revision.json'))
-    with closing(sqlite3.connect(queue if args.apply else ':memory:')) as conn:
+    sheet_queue = Path(os.environ.get('POOLEDGE_SHEET_QUEUE', STATE / 'hoja.sqlite3'))
+    source_file = Path(os.environ.get('POOLEDGE_EXCEL_SOURCE', STATE / 'source.json'))
+    # Un solo proceso a la vez: los dos destinos comparten la bandeja de capturas.
+    lock_file = str(args.book) + '.sync.lock' if args.book else str(sheet_queue) + '.lock'
+    if not args.apply:
+        return import_sales(args, target, inbox, report, sheet_queue, source_file)
+    Path(lock_file).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(lock_file, 'a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return import_sales(args, target, inbox, report, sheet_queue, source_file)
+
+
+def import_sales(args, target, inbox, report, sheet_queue, source_file):
+    source = json.loads(source_file.read_text()) if source_file.exists() else None
+    try:
+        cached, poll_error = read_group(source), None
+    except (OSError, ValueError, KeyError) as exc:
+        cached, poll_error = [], type(exc).__name__
+    files = sorted(inbox.glob('*.json'))
+    captured = [json.loads(path.read_text()) for path in files]
+    result, issues, sheet_error = {}, {}, None
+
+    def run(queue, destination, update=None):
         if args.apply:
-            lock = open(str(args.book) + '.sync.lock', 'a')
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            queue.chmod(0o600)
-        elif queue.exists():
-            with closing(sqlite3.connect(queue.resolve().as_uri() + '?mode=ro', uri=True)) as source:
-                source.backup(conn)
-        source_file = Path(os.environ.get('POOLEDGE_EXCEL_SOURCE', STATE / 'source.json'))
-        source = json.loads(source_file.read_text()) if source_file.exists() else None
+            queue.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with closing(sqlite3.connect(queue if args.apply else ':memory:')) as conn:
+            open_queue(conn, queue, args.apply)
+            collect(conn, cached, captured, source)
+            yield
+            yield synchronize(conn, destination, args.apply, update)
+
+    # Primero todos guardan lo recibido; recién entonces se vacía la bandeja.
+    book_run = run(args.book.parent / '.pooledge-pendientes.sqlite3', args.book) if args.book else None
+    if book_run:
+        next(book_run)
+    sheet_run = None
+    if target:
         try:
-            cached = read_group(source)
-            poll_error = None
-        except (OSError, ValueError, KeyError) as exc:
-            cached, poll_error = [], type(exc).__name__
-        files = sorted(inbox.glob('*.json'))
-        with conn:
-            setup(conn, int(time.time()))
-            for message in cached:
-                record(conn, message)
-            for path in files:
-                message = json.loads(path.read_text())
-                if not source or message.get('chat_id') != source['group']:
-                    raise ValueError('Grupo de captura inesperado')
-                record(conn, message)
-        if args.apply:
-            for path in files:
-                path.unlink(missing_ok=True)
-        result, issues = synchronize(conn, args.book, args.apply)
+            sheet_run = run(sheet_queue, sheet_id(target), update_sheet)
+            next(sheet_run)
+        except Exception as exc:
+            if not args.book:
+                raise
+            sheet_run, sheet_error = None, type(exc).__name__
+    if args.apply and not sheet_error:
+        for path in files:
+            path.unlink(missing_ok=True)
+    if book_run:
+        result, issues = next(book_run)
+        book_run.close()
         if args.apply:
             save_report(report, issues, result['orders'])
-    print(json.dumps({k: v for k, v in dict(result, cached=len(cached), captured=len(files),
-                     poll_error=poll_error, needs_review=len(issues)).items() if k not in ('issues', 'orders')}))
-    return int(bool(poll_error))
+    sheet = None
+    if sheet_run:
+        try:
+            sheet, sheet_issues = next(sheet_run)
+            if not args.book:
+                result, issues = sheet, sheet_issues
+                if args.apply:
+                    save_report(report, issues, result['orders'])
+        except Exception as exc:
+            if not args.book:
+                raise
+            sheet_error = type(exc).__name__
+        finally:
+            sheet_run.close()
+    summary = dict(result, cached=len(cached), captured=len(files),
+                   poll_error=poll_error, needs_review=len(issues))
+    if args.book and target:
+        summary['sheet'] = {k: v for k, v in (sheet or {}).items() if k not in ('issues', 'orders')}
+        summary['sheet_error'] = sheet_error
+    print(json.dumps({k: v for k, v in summary.items() if k not in ('issues', 'orders')}))
+    return int(bool(poll_error or sheet_error))   # la unit falla y avisa; el Excel ya quedó al día
 
 
 if __name__ == '__main__':

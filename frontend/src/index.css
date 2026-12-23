@@ -159,6 +159,53 @@
   --color-fg-muted: var(--text-muted);
 }
 
+/* ─── WHATSAPP — tokens de la bandeja estilo WhatsApp Web (2026-12-19) ─────────
+   Solo valen dentro de [data-whatsapp] (WhatsAppShell y su vista de desarrollo):
+   es la única zona del dashboard que imita otra interfaz, a pedido de Diego, para
+   que el dueño reconozca la bandeja al tiro. Fuera de ahí sigue el acento champagne. */
+[data-whatsapp] {
+  --wa-panel: #ffffff;           /* lista de chats, ficha */
+  --wa-bar: #f0f2f5;             /* encabezados y barra del composer */
+  --wa-wallpaper: #efeae2;       /* fondo de la conversación */
+  --wa-bubble-in: #ffffff;
+  --wa-bubble-out: #d9fdd3;      /* saliente: agente o dueño */
+  --wa-bubble-text: #111b21;
+  --wa-meta: #54656f;            /* texto secundario: 5.4:1 sobre --wa-bar, 5.9:1 sobre blanco */
+  --wa-meta-out: #4a5a63;        /* hora y nombre dentro del saliente: 5.9:1 sobre el verde */
+  --wa-day: #ffffff;             /* pastilla «Hoy» / «Ayer» */
+  --wa-hover: #f5f6f6;
+  --wa-active: #f0f2f5;
+  --wa-divider: #e9edef;
+  --wa-avatar: #dfe5e7;
+  --wa-avatar-fg: #54656f;
+  --wa-field: #ffffff;
+  --wa-green: #25d366;           /* no leídos */
+  --wa-green-fg: #0b141a;        /* 11:1 sobre el verde */
+  --wa-green-text: #00735e;      /* hora con no leídos y filtro activo: 5.6:1 sobre blanco */
+  --wa-send: #00a884;
+  --wa-tick-read: #53bdeb;
+  --wa-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+}
+.dark [data-whatsapp] {
+  --wa-panel: #111b21;
+  --wa-bar: #202c33;
+  --wa-wallpaper: #0b141a;
+  --wa-bubble-in: #202c33;
+  --wa-bubble-out: #005c4b;
+  --wa-bubble-text: #e9edef;
+  --wa-meta: #a7b3ba;            /* 7:1 sobre --wa-bar oscuro */
+  --wa-meta-out: #d1dbe0;        /* 5.9:1 sobre el verde oscuro */
+  --wa-day: #182229;
+  --wa-hover: #202c33;
+  --wa-active: #2a3942;
+  --wa-divider: #222d34;
+  --wa-avatar: #6a7175;
+  --wa-avatar-fg: #cfd4d6;
+  --wa-field: #2a3942;
+  --wa-green-text: #25d366;
+  --wa-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.30);
+}
+
 /* Radios y movimiento: no dependen del tema. `rounded-panel` / `rounded-control`
    y `animate-*` salen solos de estos nombres. 150-220 ms, easing suave; el bloque
    prefers-reduced-motion del final los apaga. */

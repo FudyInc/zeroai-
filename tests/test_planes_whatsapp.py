@@ -282,9 +282,9 @@ class MotorOpusTest(unittest.TestCase):
                 mock.patch("anthropic.Anthropic", Falso):
             agents, modo = api._agents_whatsapp()
         self.assertEqual(modo, "anthropic")
-        self.assertEqual(agents["CONCIERGE"].backend.primary.model, "claude-opus-5-5")
-        self.assertEqual(config.WHATSAPP_ENGINE["anthropic"]["model"], "claude-opus-5-5")
-        self.assertIn("claude-opus-5-5", config.LLM_PRECIOS_USD_POR_MTOK)
+        self.assertEqual(agents["CONCIERGE"].backend.primary.model, "claude-opus-5-6")
+        self.assertEqual(config.WHATSAPP_ENGINE["anthropic"]["model"], "claude-opus-5-6")
+        self.assertIn("claude-opus-5-6", config.LLM_PRECIOS_USD_POR_MTOK)
 
     def test_el_consumo_se_anota_a_nombre_del_cliente_del_mensaje(self):
         from zero.backends import AnthropicBackend

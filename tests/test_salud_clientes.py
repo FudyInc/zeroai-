@@ -184,6 +184,7 @@ class SaludClientes(unittest.TestCase):
                 mock.patch.object(salud, "_anthropic_principal", return_value=True), \
                 mock.patch.object(salud, "_corrio_en_mock", return_value=[]), \
                 mock.patch.object(salud, "_dia_autonomo", return_value=[]), \
+                mock.patch.object(salud, "_prueba_diaria", return_value=[]), \
                 mock.patch.object(salud.salud_infra, "revisar_reinicios", return_value=[]), \
                 mock.patch.object(salud.salud_infra, "revisar_timers", return_value=[]), \
                 mock.patch.object(salud.salud_infra, "revisar_canal_de_aviso", return_value=[]), \

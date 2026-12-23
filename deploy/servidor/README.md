@@ -1,4 +1,7 @@
-# ZERO en un servidor (Oracle Cloud Always Free, Ubuntu 24.04 ARM64)
+# ZERO en un servidor (Ubuntu 24.04)
+
+Sirve un VPS común (**amd64**) de 8 GB o uno ARM (Oracle Always Free). En los dos corre
+Google Chrome, igual que en el PC.
 
 Plan: `zero-prompts/prompts/pendientes/2026-12-02-plan-migracion-servidor.md`.
 Todo lo de esta carpeta es **para el servidor**; las units de `deploy/` (raíz) siguen
@@ -11,6 +14,7 @@ Lo que queda instalado:
 | Usuario de sistema `zero` | home `/srv/zero` |
 | Repo | `/srv/zero/zeroai` (rama `ZERO_REPO_BRANCH`) |
 | Python | venv `/srv/zero/venv` (fastapi, uvicorn, cryptography, anthropic) |
+| Navegador del puente | Google Chrome, del repositorio oficial de Google |
 | Node 20 + puente WhatsApp | `whatsapp-web-bridge/node_modules` (sin descargar el Chrome de puppeteer) |
 | Dashboard compilado | `/var/www/zero`, servido por Caddy |
 | Caddy | HTTPS automático; `/api/*` -> `127.0.0.1:8800`; el puente `:8810` **nunca** se expone |
@@ -18,12 +22,16 @@ Lo que queda instalado:
 
 ## Pasos para Diego, en orden
 
-### 1. Crear la VM en Oracle
-Instancia Ampere A1 (`VM.Standard.A1.Flex`), imagen **Ubuntu 24.04 (aarch64)**, 4 OCPU / 24 GB,
+### 1. Crear el servidor
+**VPS común (recomendado):** Ubuntu 24.04, 8 GB de RAM, 100 GB de disco, IP pública y tu clave SSH.
+
+**Oracle (alternativa gratis):** Instancia Ampere A1 (`VM.Standard.A1.Flex`), imagen **Ubuntu 24.04 (aarch64)**, 4 OCPU / 24 GB,
 IP pública, tu clave SSH. Si dice "Out of capacity", reintenta más tarde o cambia de
 región/dominio de disponibilidad.
 
-### 2. Abrir 80 y 443 (dos lugares)
+### 2. Abrir 80 y 443
+En un VPS común basta con permitirlos en el firewall del proveedor, si tiene. En Oracle son dos lugares:
+
 **a) Oracle:** Networking > VCN > Security Lists > la de la subred > Add Ingress Rules:
 origen `0.0.0.0/0`, TCP, puerto destino `80`; otra igual con `443`. El 22 ya viene.
 
@@ -66,12 +74,14 @@ En el `.env` del servidor ajusta (el del PC trae rutas de Windows/WSL):
 
 | Variable | Valor en el servidor |
 |---|---|
-| `WHATSAPP_WEB_CHROME` | `/usr/bin/chromium` |
+| `WHATSAPP_WEB_CHROME` | `/usr/bin/google-chrome-stable` |
 | `WHATSAPP_WEBHOOK_URL` | `https://<dominio>/api/webhooks/whatsapp` (lo usa `revisar-salud`) |
 | `RESPALDO_DESTINO` | `/srv/zero/respaldos` |
 | `RESPALDO_CLAVE_ARCHIVO` | `/srv/zero/.config/zero-respaldo/clave` (mismo contenido que la del PC) |
 | `RESPALDO_RCLONE_REMOTO` | p.ej. `onedrive:ZeroAI-respaldos` (vacío = no sube) |
-| `POOLEDGE_EXCEL_BOOK` | ruta del libro en el servidor, p.ej. `/srv/zero/pooledge/PEDIDOS.xlsx` (vacío = el timer no se activa) |
+| `POOLEDGE_SHEET_ID` | ID de la planilla de PoolEdge en Google Sheets (vacío = el timer no se activa) |
+| `GOOGLE_SHEETS_KEY_PATH` | ruta de la llave de la cuenta de servicio en el servidor (copiarla por scp, permisos 600) |
+| `SUPABASE_URL`, `SUPABASE_KEY` | **vacías durante el ensayo**: con ellas el servidor escribe sobre los datos reales. Se ponen en el corte |
 | `STATE_PATH` y similares | relativos o bajo `/srv/zero/zeroai`; nada con `/mnt/c` ni `/home/diego` |
 
 Sin `users.json` (o `SUPABASE_JWT_SECRET`) el login queda **desactivado** y la API abierta
@@ -90,7 +100,7 @@ sudo chmod 600 /srv/zero/.config/zero-respaldo/clave && sudo chown zero: /srv/ze
 sudo bash install.sh
 ```
 Arranca `zero-backend` y los timers `zero-salud`, `zero-instagram`, `zero-sheets-sync`,
-`zero-respaldo` y, si `POOLEDGE_EXCEL_BOOK` existe, `pooledge-excel-sync`.
+`zero-respaldo` y, si `POOLEDGE_SHEET_ID` está definido, `pooledge-excel-sync`.
 
 ### 7. rclone (manual: las credenciales no van en el repo)
 ```bash
@@ -114,19 +124,17 @@ Puente de WhatsApp (con un número de prueba): `journalctl -u zero-backend -f`, 
 
 ## Decisiones
 
-- **Chromium (ARM64):** el `chromium-browser` de Ubuntu 24.04 es un snap; con AppArmor y
-  un usuario de sistema (HOME `/srv/zero`) no arranca bien bajo el backend. Se instala el
-  `.deb` nativo del PPA `ppa:xtradeb/apps` (cambiable con `CHROMIUM_PPA`) y el puente lo
-  usa con `WHATSAPP_WEB_CHROME=/usr/bin/chromium`. Es un PPA de terceros: si desaparece,
-  alternativa = Chromium de Debian con pinning. Hay que **probarlo en la Fase 1** con
-  un número de prueba antes del corte.
+- **Navegador:** Google Chrome del repositorio oficial, porque con el Chromium de puppeteer
+  fallaba el video de colores (2026-12-19). Hay paquete para amd64 y arm64 (comprobado el
+  2026-12-22). El `chromium-browser` de Ubuntu 24.04 es un snap y no arranca bien con un
+  usuario de sistema. Probar texto, imagen y video con un número de prueba antes del corte.
 - **Units que NO se instalan:**
   `zero-tunnel` (lo reemplaza Caddy; ngrok no se usa) ·
-  `zero-supabase-keepalive` (el sistema opera sin Supabase desde el 25-11) ·
+  `zero-supabase-keepalive` (el backend ya usa Supabase todo el día y lo mantiene activo) ·
   `zero-sync-workspaces`, `zero-estado`, `zero-dia` (proceso de desarrollo: operan sobre
   los worktrees `zero-*` y `scripts/dia.sh` tiene `/home/diego/zeroai` fijo; no existen
-  en el servidor) · `zero-golden` (prueba el modelo local; con Claude como motor
-  `revisar-salud` ya no la exige y gastaría tokens) · `zero-dashboard` (el dashboard va
+  en el servidor) · `zero-golden` (por ahora solo en el PC; la unit de salud del
+  servidor lleva `ZERO_SALUD_PRUEBA_DIARIA=0`) · `zero-dashboard` (el dashboard va
   compilado tras Caddy).
 - **`revisar-salud`:** en el PC exige `zero-tunnel` y un dashboard de usuario. La unit del
   servidor fija `ZERO_SALUD_SERVICIOS=zero-backend,caddy` y `ZERO_SALUD_DASHBOARD_USUARIO=0`
@@ -139,13 +147,14 @@ Puente de WhatsApp (con un número de prueba): `journalctl -u zero-backend -f`, 
 
 ## Fase 2: corte (checklist)
 
-Ventana: **por definir** (fuera del horario hábil de PoolEdge). Planilla de ventas
-(OneDrive vía rclone o Google Sheets): **por decidir**; `POOLEDGE_EXCEL_BOOK` lo deja
-configurable.
+Ventana: **por definir** (fuera del horario hábil de PoolEdge). Planilla de ventas:
+**Google Sheets** (Diego, 2026-12-22), ya comparada con el Excel antes del corte.
 
-- [ ] Fase 1 completa: suite y `revisar-salud` en verde en el servidor, Chromium + puente probados con un número de prueba.
+- [ ] Fase 1 completa: suite y `revisar-salud` en verde en el servidor, Chrome + puente probados con un número de prueba.
 - [ ] Avisar la ventana; confirmar con Diego y leer el chat real antes de cualquier envío.
 - [ ] PC: detener backend, puente y timers (para que no escriban): `zero-backend`, `zero-tunnel`, timers `zero-*` y `pooledge-excel-sync`.
+- [ ] Poner `SUPABASE_URL` y `SUPABASE_KEY` en el `.env` del servidor (recién con el PC detenido).
+- [ ] Copiar `~/.local/state/pooledge-excel/` (`hoja.sqlite3`, `source.json`) a `/srv/zero/.local/state/pooledge-excel/`.
 - [ ] PC: respaldo manual (`python3 scripts/respaldo_diario.py`).
 - [ ] Copiar al servidor (como `zero`): `state.json`, `crm*.json`, `users.json`, `whatsapp-web-events.sqlite3`, `.runtime/`, `whatsapp-web-bridge/.session*` (la sesión; si falla hay que re-escanear el QR con el teléfono de PoolEdge).
 - [ ] Servidor: `sudo systemctl restart zero-backend`; revisar `/api/health` y `/chats` del puente.

@@ -2392,7 +2392,10 @@ class Zero:
                     "company": rec.get("company"), **out}
 
         live_messages = None
-        def hold_for_whatsapp_review(reason: str, owner_message: Optional[Dict[str, Any]] = None):
+        def hold_for_whatsapp_review(reason: str, owner_message: Optional[Dict[str, Any]] = None,
+                                     sin_atender: bool = False):
+            # `sin_atender`: falló la verificación y nadie más verá este mensaje. En los otros
+            # casos el equipo ya tomó el chat o un mensaje posterior del cliente sigue el turno.
             self.memory.add_turn(client_id, key, "lead", text)
             if owner_message:
                 owner_text = str(owner_message.get("body") or "").strip()
@@ -2407,7 +2410,8 @@ class Zero:
                 self.memory.add_knowledge_gap(
                     client_id, text, reason, chat_id=whatsapp_chat_id or key,
                     contacto=rec.get("name") or rec.get("phone") or "", lead_key=key,
-                    tipo="pregunta")
+                    tipo="pregunta", sin_atender=sin_atender,
+                    turno_agente=self._last_agent_text(client_id, key))
             self.memory.log("whatsapp_review_required", client=client_id,
                             lead=key, reason=reason[:200])
             self.memory.save()
@@ -2440,7 +2444,7 @@ class Zero:
                 live_messages = read_live_messages()
             except (RuntimeError, ValueError, KeyError, TypeError) as exc:
                 return hold_for_whatsapp_review(
-                    f"No se pudo verificar el chat antes de responder: {exc}")
+                    f"No se pudo verificar el chat antes de responder: {exc}", sin_atender=True)
             latest = live_messages[-1]
             known_agent = _agent_sent_texts(self.memory.get_conversation(client_id, key))
             unrecorded_owner = next((item for item in live_messages
@@ -2479,7 +2483,7 @@ class Zero:
                         latest_messages = read_live_messages()
                     except (RuntimeError, ValueError, KeyError, TypeError) as exc:
                         return hold_for_whatsapp_review(
-                            f"No se pudo verificar el chat antes del acuse: {exc}")
+                            f"No se pudo verificar el chat antes del acuse: {exc}", sin_atender=True)
                     latest = latest_messages[-1]
                     if latest.get("fromMe"):
                         return hold_for_whatsapp_review(
@@ -2543,7 +2547,7 @@ class Zero:
                     latest_messages = read_live_messages()
                 except (RuntimeError, ValueError, KeyError, TypeError) as exc:
                     return hold_for_whatsapp_review(
-                        f"No se pudo verificar el chat antes de responder: {exc}")
+                        f"No se pudo verificar el chat antes de responder: {exc}", sin_atender=True)
                 latest = latest_messages[-1]
                 if latest.get("fromMe"):
                     return hold_for_whatsapp_review(
@@ -2672,7 +2676,7 @@ class Zero:
                     latest_messages = read_live_messages()
                 except (RuntimeError, ValueError, KeyError, TypeError) as exc:
                     return hold_for_whatsapp_review(
-                        f"No se pudo verificar el chat antes del envío: {exc}")
+                        f"No se pudo verificar el chat antes del envío: {exc}", sin_atender=True)
                 latest = latest_messages[-1]
                 if latest.get("fromMe"):
                     latest_text = " ".join(str(latest.get("body") or "").split())
@@ -2765,16 +2769,24 @@ class Zero:
                     transport = (transport_destination(quote.get("delivery_detail"))
                                  if quote and client_id == "losetaschile" else None)
                     review_draft_extra: Dict[str, Any] = {}
+                    ask_date = False
                     if quote and client_id == "losetaschile":
-                        from .losetas_daily_date import apply_to_draft, today_answer
+                        from .losetas_daily_date import apply_to_draft, needs_question, today_answer
                         internal_budget = apply_to_draft(
                             internal_budget, review_draft_extra,
                             today_answer(self.memory, review_today().isoformat()))
+                        # Primer presupuesto del día: lleva la pregunta de fecha (Diego, 2026-12-21).
+                        ask_date = needs_question(self.memory)
+                    from .losetas_daily_date import factory_copy
+                    factory_text = (factory_question(factory_copy(internal_budget), transport)
+                                    if transport else "")
+                    if transport and ask_date:
+                        from .losetas_daily_date import with_transport_question
+                        factory_text = with_transport_question(factory_text)
                     group_result = send_group_text(
                         client_id, to_phone_id,
                         LOSETASCHILE_FACTORY_GROUP_ID if transport else group_id,
-                        factory_question(internal_budget, transport) if transport else
-                        internal_budget)
+                        factory_text if transport else internal_budget)
                     signatures[key] = signature
                     # Build a quote from the paver order so the review flow can
                     # auto-process "ok" replies into a final customer budget.
@@ -2801,6 +2813,13 @@ class Zero:
                                 "id": group_result["id"], "ack": group_result.get("ack")}
                     if transport:
                         self.memory.log("transport_question", client=client_id, lead=key)
+                    if ask_date:
+                        from .losetas_daily_date import ask_with_budget, mark_asked
+                        if transport:
+                            mark_asked(self.memory, group_result["id"], transport=True)
+                        else:
+                            ask_with_budget(self.memory, to_phone_id, internal_budget, group_result["id"])
+                        self.memory.save()
                 except (RuntimeError, ValueError) as exc:
                     # A send with an uncertain outcome must be reviewed in the
                     # group before any manual retry. Never send the budget to the lead.
@@ -3029,7 +3048,9 @@ class Zero:
             self.memory.add_knowledge_gap(
                 client_id, text, reason, chat_id=whatsapp_chat_id or key,
                 contacto=rec.get("name") or rec.get("phone") or "", lead_key=key,
-                tipo="pedido" if res.get("review_reason") else "pregunta")
+                tipo="pedido" if res.get("review_reason") else "pregunta",
+                # El agente no respondió: el cliente espera a una persona y tiene que verse.
+                sin_atender=True)
             self.memory.save()
             if self.crm:
                 self.crm.log(client_id, key, "awaiting_human", reason)

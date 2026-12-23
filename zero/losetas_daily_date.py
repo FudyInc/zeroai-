@@ -1,10 +1,14 @@
 """Fecha del día para los presupuestos de PoolEdge (Diego, 2026-12-19).
 
-«Todas las mañanas, tipo 11 de la mañana, hacer una pregunta automática al grupo de
-para cuándo estamos dando fechas.» La respuesta vale para todos los presupuestos de
-ese día: el borrador de revisión ya trae la fecha y Diego solo confirma el despacho.
+La fábrica da la fecha de entrega en el grupo «Losetas Diego» y esa respuesta vale para
+todos los presupuestos del día: el borrador de revisión ya trae la fecha y Diego solo
+confirma el despacho.
 
-- La pregunta sale una vez por día, desde la hora de config, al grupo «Losetas Diego».
+- Sin pregunta suelta a una hora fija (Diego, 2026-12-21: «aprovecha para disimularlo en
+  el primer presupuesto que tengas»). El primer presupuesto del día va a «Losetas Diego»
+  con «¿Para cuándo estamos dando fecha para este?». Si va por empresa de transporte, la
+  pregunta de fecha se suma a la del flete en el mismo mensaje.
+- La respuesta también completa la fecha del borrador que llevó la pregunta.
 - Cuenta como respuesta un texto que cita la pregunta. Un audio no se puede leer: la
   fecha sigue pendiente en el borrador, como siempre.
 - Nada de esto llega a un cliente.
@@ -29,40 +33,64 @@ def _state(memory: Any) -> dict[str, Any]:
     return memory.clients.setdefault(CLIENT_ID, {}).setdefault("daily_date", {})
 
 
-def due(state: dict[str, Any], now: datetime) -> bool:
-    """¿Toca preguntar? Una vez por día, entre la hora de config y el cierre."""
-    return (now.weekday() in config.LOSETASCHILE_DAILY_DATE_WEEKDAYS
-            and config.LOSETASCHILE_DAILY_DATE_HOUR <= now.hour < config.LOSETASCHILE_DAILY_DATE_LAST_HOUR
-            and state.get("day") != now.date().isoformat())
+def needs_question(memory: Any, now: Optional[datetime] = None) -> bool:
+    """¿Este presupuesto es el primero del día? Entonces lleva la pregunta de fecha."""
+    state = memory.clients.get(CLIENT_ID, {}).get("daily_date") or {}
+    return state.get("day") != (now or _now()).date().isoformat()
 
 
-def ask_if_due(memory: Any, now: Optional[datetime] = None) -> Optional[str]:
-    """Publica la pregunta del día si corresponde. Devuelve el id del mensaje enviado."""
-    from . import whatsapp_web
+_FACTORY_DROP = ("Número:", "Fecha de entrega: pendiente", "Costo de envío: pendiente")
+_REVIEW_BLOCK = ("*¿Fecha de retiro?*", "*¿Costo y fecha de despacho?*")
+
+
+def factory_copy(internal_budget: str) -> str:
+    """El presupuesto como lo ve la fábrica: sin el número del cliente ni las
+    instrucciones para Diego (eso es del grupo de revisión)."""
+    lines = []
+    for line in internal_budget.splitlines():
+        if line.strip() in _REVIEW_BLOCK:
+            break
+        if not line.startswith(_FACTORY_DROP):
+            lines.append(line)
+    text = "\n".join(lines).strip()
+    return text.replace("*PRESUPUESTO POOLEDGE · REVISIÓN INTERNA*", "*PRESUPUESTO POOLEDGE*", 1)
+
+
+def with_question(text: str) -> str:
+    """El presupuesto con la pregunta de fecha al final, como lo haría Diego."""
+    return f"{text.rstrip()}\n\n{config.LOSETASCHILE_DAILY_DATE_QUESTION}"
+
+
+def with_transport_question(factory_text: str) -> str:
+    """La pregunta del flete y la de fecha en un solo mensaje."""
+    return f"{factory_text.rstrip()} {config.LOSETASCHILE_DAILY_DATE_QUESTION_TRANSPORT}"
+
+
+def mark_asked(memory: Any, question_id: str, draft_id: str = "",
+               now: Optional[datetime] = None, transport: bool = False) -> None:
+    """Deja anotado que hoy ya se preguntó (y en qué mensaje), para no repetirlo."""
     now = now or _now()
-    if CLIENT_ID not in memory.clients:
-        return None
     state = _state(memory)
-    if not due(state, now):
-        return None
-    account = str(memory.get_client_agent_profile(CLIENT_ID).get("whatsapp_number") or "")
-    # Se marca antes de enviar: un envío incierto nunca se repite solo ese día.
     state.clear()
-    state.update(day=now.date().isoformat(), asked_at=now.isoformat(), status="asking")
-    memory.save()
+    state.update(day=now.date().isoformat(), asked_at=now.isoformat(), status="waiting",
+                 question_id=question_id or "", draft_id=draft_id or "", transport=transport)
+    memory.log("daily_date_question", client=CLIENT_ID)
+
+
+def ask_with_budget(memory: Any, account: str, internal_budget: str, draft_id: str) -> Optional[str]:
+    """Primer presupuesto del día (sin empresa de transporte): se publica también en
+    «Losetas Diego» con la pregunta de fecha. Si el envío falla, el próximo presupuesto
+    vuelve a intentarlo. Nunca levanta: el borrador ya está en revisión."""
+    from . import whatsapp_web
     try:
         result = whatsapp_web.send_group_text(CLIENT_ID, account, config.LOSETASCHILE_FACTORY_GROUP_ID,
-                                              config.LOSETASCHILE_DAILY_DATE_QUESTION)
+                                              with_question(factory_copy(internal_budget)))
     except (RuntimeError, ValueError) as exc:
-        state["status"] = "error"
-        logging.warning("Pregunta de fecha del día no enviada: %s", exc)
+        logging.warning("Pregunta de fecha con presupuesto no enviada: %s", exc)
         memory.log("daily_date_question_failed", client=CLIENT_ID, error=str(exc)[:200])
-        memory.save()
         return None
-    state.update(status="waiting", question_id=result.get("id") or "")
-    memory.log("daily_date_question", client=CLIENT_ID)
-    memory.save()
-    return state["question_id"]
+    mark_asked(memory, result.get("id") or "", draft_id)
+    return result.get("id") or ""
 
 
 def handle_reply(memory: Any, message: dict[str, Any]) -> bool:
@@ -77,8 +105,18 @@ def handle_reply(memory: Any, message: dict[str, Any]) -> bool:
         return False
     problems: list[str] = []
     days = _dates(answer, _now().date(), problems)
+    if state.get("transport") and not days:
+        return False  # respondió solo el flete («Aprx 200 mil»): la fecha sigue pendiente
     state.update(status="answered", answer=answer, dates=[d.isoformat() for d in days],
                  answered_at=_now().isoformat())
+    # Los borradores de hoy que esperaban la fecha (el que preguntó y los que llegaron antes
+    # de la respuesta) quedan con ella, como los siguientes del día: basta el «ok» de Diego.
+    if days:
+        drafts = memory.clients.get(CLIENT_ID, {}).get("review_drafts") or {}
+        for draft in drafts.values():
+            if (draft.get("status") == "pending" and draft.get("issued") == state["day"]
+                    and not (draft.get("partial") or {}).get("delivery")):
+                draft["partial"] = dict(draft.get("partial") or {}, delivery=state["dates"])
     memory.log("daily_date_answered", client=CLIENT_ID, dates=len(days))
     memory.save()
     return True
@@ -101,5 +139,11 @@ def apply_to_draft(text: str, draft: dict[str, Any], answer: Optional[dict[str, 
     text = text.replace(config.LOSETASCHILE_DAILY_DATE_PENDING_LINE, line, 1)
     if answer["dates"]:
         draft["partial"] = dict(draft.get("partial") or {}, delivery=list(answer["dates"]))
+        # La pregunta del borrador ya no pide la fecha.
+        pickup_ask = "*¿Fecha de retiro?*\nResponde citando este mensaje, por ejemplo: «Fecha: 3/12».\n"
+        if pickup_ask in text:
+            return text.replace(pickup_ask, config.LOSETASCHILE_DAILY_DATE_HINT_PICKUP + "\n", 1)
+        text = (text.replace("*¿Costo y fecha de despacho?*", "*¿Costo de despacho?*", 1)
+                    .replace("«Despacho $20.000» y «Fecha: 3/12»", "«Despacho $20.000»", 1))
         text += "\n" + config.LOSETASCHILE_DAILY_DATE_HINT
     return text

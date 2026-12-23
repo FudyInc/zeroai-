@@ -435,15 +435,18 @@ LOSETASCHILE_TRANSPORT_PLACES = (
     "Ñuble", "Biobío", "Bío Bío", "Araucanía", "Los Ríos", "Los Lagos", "Aysén",
     "Magallanes", "Atacama", "Tarapacá",
 )
-# Fecha del día (Diego, 2026-12-19): «todas las mañanas, tipo 11, hacer una pregunta
-# automática al grupo de para cuándo estamos dando fechas». La respuesta (texto citando
-# la pregunta) vale para todos los presupuestos de ese día. Ver zero/losetas_daily_date.py.
-LOSETASCHILE_DAILY_DATE_QUESTION = "¿Para cuándo estamos dando fechas?"
-LOSETASCHILE_DAILY_DATE_HOUR = 11
-LOSETASCHILE_DAILY_DATE_LAST_HOUR = 19        # si el sistema estuvo apagado, pregunta hasta esta hora
-LOSETASCHILE_DAILY_DATE_WEEKDAYS = frozenset(range(7))   # «todas las mañanas»; 0 = lunes
+# Fecha del día (Diego, 2026-12-19; forma cambiada el 2026-12-21). No hay pregunta suelta
+# a una hora fija: «aprovecha para disimularlo en el primer presupuesto que tengas; lo
+# mandas y le preguntas fecha para este, así no se molestan por la misma pregunta todos
+# los días». El primer presupuesto del día va a «Losetas Diego» con esta pregunta; la
+# respuesta (texto citando ese mensaje) vale para todos los presupuestos de ese día.
+LOSETASCHILE_DAILY_DATE_QUESTION = "¿Para cuándo estamos dando fecha para este?"
+# Con empresa de transporte va en la misma línea que la pregunta del flete.
+LOSETASCHILE_DAILY_DATE_QUESTION_TRANSPORT = "¿Y para cuándo estamos dando fecha?"
 LOSETASCHILE_DAILY_DATE_PENDING_LINE = "Fecha de entrega: pendiente de confirmación del equipo."
 LOSETASCHILE_DAILY_DATE_LINE = "Fecha de entrega (Losetas Diego, hoy): «{respuesta}»"
+LOSETASCHILE_DAILY_DATE_HINT_PICKUP = ("La fecha ya está tomada de Losetas Diego: responde «ok» para enviarlo. "
+                                       "Para cambiarla, escribe «Fecha: …».")
 LOSETASCHILE_DAILY_DATE_HINT = ("La fecha ya está tomada de Losetas Diego: basta responder el despacho. "
                                 "Para cambiarla, escribe «Fecha: …».")
 LOSETASCHILE_DISPATCH = {"km_por_litro": 7, "diesel_clp_litro": 1510, "peajes_clp": 10000,
@@ -550,6 +553,50 @@ GAP_PALABRAS_DE_CORTESIA = frozenset({
     "genial", "excelente", "de", "nada", "igualmente", "porfa", "por", "favor", "ya",
 })
 GAP_MIN_LETRAS_PALABRA = 3
+
+# Segunda capa (2026-12-22). Todo se compara con el texto normalizado de `_gap_key` (sin
+# tildes ni signos, sin la «s» final) y tiene que calzar COMPLETO: una sola palabra fuera
+# de estas listas y el mensaje se registra. Ante la duda, se registra.
+GAP_SALUDOS = frozenset({"hola", "ola", "holi", "hey", "buena", "bueno", "buen", "dia", "tarde",
+                         "noche", "saludo", "gracia", "mucha", "porfa", "por", "favor"})
+# «Quiero más información», sin decir de qué.
+GAP_INTENCION_GENERICA = (
+    r"(?:(?:(?:quiero|queria|quisiera|necesito|deseo|busco|(?:me )?gustaria)"
+    r"(?: (?:conseguir|obtener|recibir|tener|saber|pedir|solicitar))?|me interesa|me da|me das|"
+    r"(?:me )?(?:puede|podria|pueden|podrian)(?: por favor)? (?:dar|darme|enviar|enviarme|mandar)) )?"
+    r"(?:mas )?(?:informacion|info|detalle)(?: (?:sobre|de|acerca de) (?:esto|eso))?")
+# Señal de que los números son una medida y no una fecha, un teléfono o una cantidad.
+GAP_MEDIDA = (r"\d\s*(?:metros?|mts?|cm|m)?\s*(?:x|×|\*|por)\s*\d"
+              r"|\d\s*(?:metros?|mts?|m2|m²|cm|m)\b")
+# Las frases de la segunda capa son cortas; un mensaje largo siempre se registra.
+GAP_MAX_CARACTERES_FILTRABLES = 120
+# Una medida escrita con palabras: «mi piscina mide 8x4,50», «Hola, 10 x 4 metros».
+GAP_PALABRAS_DE_MEDIDA = frozenset({
+    "x", "por", "de", "la", "las", "el", "es", "son", "mi", "una", "un", "para", "y", "piscina",
+    "mide", "medida", "largo", "ancho", "metro", "mt", "mts", "m", "m2", "cm", "centimetro",
+    "app", "aprox", "aproximado", "aproximadamente",
+})
+# Lo que rodea a una respuesta: «Respondí que era rectangular».
+GAP_PALABRAS_DE_RESPUESTA = frozenset({
+    "respondi", "dije", "que", "era", "es", "son", "seria", "la", "las", "el", "lo", "los", "una",
+    "un", "de", "del", "mi", "para", "en", "con", "y",
+})
+# Con cualquiera de estas la segunda capa no filtra nunca: pregunta sin signo, negación,
+# reclamo o alguien que pide hablar con una persona.
+GAP_SIEMPRE_SE_REGISTRA = frozenset({
+    "cuanto", "cuanta", "cuando", "donde", "cual", "cuale", "como", "quien", "porque", "precio",
+    "valor", "costo", "cuesta", "no", "nunca", "nadie", "tampoco", "sin", "ya", "todavia", "aun",
+    "sigo", "esperando", "reclamo", "queja", "problema", "error", "mal", "mala", "malo", "roto",
+    "rota", "garantia", "devolucion", "devolver", "cancelar", "anular", "cambiar", "cambio",
+    "persona", "humano", "alguien", "asesor", "asesora", "ejecutivo", "ejecutiva", "vendedor",
+    "vendedora", "encargado", "encargada", "dueno", "duena", "jefe", "jefa", "gerente",
+    "supervisor", "supervisora", "superior", "hablar", "conversar", "contactar", "llamar",
+    "llamada", "llamen", "llame", "llamame", "llamenme", "atienda", "atiendan", "atencion",
+    "quebrado", "quebrada", "trizado", "trizada", "danado", "danada", "dano", "defecto",
+    "incompleto", "incompleta", "falta", "faltan", "falto", "faltaron", "atraso", "atrasado",
+    "atrasada", "pendiente", "sigue", "reembolso", "cobro", "urgente", "llego", "llegaron",
+    "2x1",   # más probable una promoción que una medida
+})
 
 # Tarifa provisional confirmada por Diego el 2026-10-08. La distancia debe ser
 # por ruta y estar verificada antes de incluir un importe de flete.
@@ -804,7 +851,8 @@ LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA = "¿Cuáles son las medidas de su piscina?
 
 LOSETASCHILE_AGENT = {
     "modo": "conduce",
-    "model": "claude-opus-5-5",
+    # Opus 5.6 (Diego, 2026-12-22): mismo precio por token que 5.5 y más conciso.
+    "model": "claude-opus-5-6",
     "effort": "low",
     "max_tokens": 4000,
     "timeout_s": 60.0,
@@ -853,6 +901,14 @@ PLAN_WHATSAPP_CLIENTES = {
     DEFAULT_INBOUND_CLIENT_ID: {"plan": "a_medida", "cupo_conversaciones": None,
                                 "cupo_respuestas": None, "tope_diario_usd": 2.0},
 }
+# Fotos en el chat del panel: se leen de WhatsApp al pedirlas, nunca se guardan. Los topes
+# protegen al navegador del puente, que es el mismo que responde a los clientes.
+WHATSAPP_CHAT_PHOTO = {
+    "max_bytes": 8 * 1024 * 1024,
+    "timeout_s": 20,          # lo que se espera a WhatsApp por cada foto
+    "concurrent": 2,          # descargas a la vez en todo el panel
+    "queue_wait_s": 30,       # espera por un turno; después se pide reintentar
+}
 WHATSAPP_VENTANA_CONVERSACION_H = 24   # una conversación = ventana de 24 h por contacto
 WHATSAPP_CUPO_UMBRAL_AVISO = 0.8       # al 80% del cupo se avisa al dueño, una vez por mes y umbral
 WHATSAPP_AVISO_CUPO_THROTTLE_MIN = 12 * 60   # cupo agotado / tope diario: reaviso como máximo cada 12 h
@@ -867,6 +923,10 @@ LOSETASCHILE_CIERRES_SIN_RESPUESTA = (
 # Consumo del LLM de pago (zero/consumo.py): USD por millón de tokens, precios oficiales
 # de Anthropic. Un modelo que no está aquí se registra igual, sin costo (no se inventa).
 LLM_PRECIOS_USD_POR_MTOK = {
+    # Opus 5.6 (desde 2026-12-22): precios oficiales de platform.claude.com, iguales a 5.5.
+    # Sin esta fila el consumo se registraría sin costo y los cupos/tope no contarían.
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0,
+                        "cache_write_1h": 8.0},
     "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0,
                         "cache_write_1h": 8.0},
     # Sonnet 5.5, hasta el 2026-12-19 el motor del agente general de WhatsApp. Derivado de lo medido el
@@ -1048,9 +1108,10 @@ WHATSAPP_ENGINE = {
     "local_backup": False,
     "anthropic": {
         "enabled": True,
-        # Opus 5.5 como mínimo en todos los planes (Diego, 2026-12-19): Sonnet no es
+        # Opus como mínimo en todos los planes (Diego, 2026-12-19): Sonnet no es
         # lo bastante fiable para negocios. El margen lo cuidan PLANES_WHATSAPP.
-        "model": "claude-opus-5-5",
+        # Opus 5.6 desde el 2026-12-22 (Diego): mismo precio por token que 5.5.
+        "model": "claude-opus-5-6",
         "key_env": "ANTHROPIC_API_KEY",
         # Explícito a propósito: el SDK obedece ANTHROPIC_BASE_URL del entorno, y en
         # esta máquina esa variable puede apuntar a un proxy que no es la cuenta de ZERO.
@@ -1087,6 +1148,14 @@ WHATSAPP_ENGINE = {
         "max_tokens": 2048,
     },
 }
+
+# Motor de la prueba diaria de reglas (scripts/probar-agente.py): "cloud" = la nube gratis,
+# que es el respaldo real de WhatsApp; "local" = Ollama, apagado desde el 2026-11-08.
+# No prueba a Claude, que es quien contesta: cada corrida saldría del saldo de los clientes.
+GOLDEN_MOTOR = "cloud"
+# Pausa entre casos: la cuenta gratis admite 8 000 tokens por minuto. Con 30 s, el quinto caso
+# chocó con el límite (HTTP 429, 2026-12-22); corre de madrugada, así que puede ir lenta.
+GOLDEN_PAUSA_S = 60
 
 # --- Avisos al dueño (zero/alerts.py) -----------------------------------------
 # Caer al motor pagado es exactamente el evento que no debe pasar inadvertido:

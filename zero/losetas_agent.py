@@ -438,6 +438,23 @@ def _entrega(accion: Dict[str, Any]) -> Optional[str]:
 _CORTE_CACHE = "\n\nSALUDO DE AHORA:"
 
 
+# «SALUDO DE AHORA» es una etiqueta interna del prompt; el modelo a veces la copia tal cual
+# (Opus 5.5, 4 de 10 en la prueba del 2026-12-22). Se come también el saludo si viene detrás.
+_ETIQUETA_SALUDO = re.compile(
+    r"[«\"“*]*\bSALUDO\s+DE\s+AHORA\b[»\"”*]*[ \t]*:?[ \t]*"
+    r"(?:[«\"“]?\s*hola,?\s+buen(?:os\s+d[ií]as|as\s+tardes|as\s+noches)[»\"”]?)?", re.IGNORECASE)
+
+
+def _sin_etiqueta_saludo(salida: Dict[str, Any], saludo: str) -> Dict[str, Any]:
+    """Cambia la etiqueta interna por el saludo real, antes de revisar y enviar."""
+    mensaje = str(salida.get("mensaje") or "")
+    if not _ETIQUETA_SALUDO.search(mensaje):
+        return salida
+    logging.warning("agente PoolEdge: etiqueta interna de saludo en la respuesta; corregida")
+    primero = _ETIQUETA_SALUDO.sub(lambda _: saludo, mensaje, count=1)
+    return {**salida, "mensaje": _ETIQUETA_SALUDO.sub("", primero).strip()}
+
+
 def _bloques_usuario(user: str) -> List[Dict[str, Any]]:
     """El mismo texto, en dos bloques: el historial con marca de caché y el resto sin ella.
 
@@ -485,7 +502,9 @@ def _llamar_claude(system: str, user: str) -> Dict[str, Any]:
                          "console.anthropic.com. Mientras tanto los mensajes quedan en Atención.",
                          kind="sin_saldo_claude")
         raise
-    if getattr(msg, "stop_reason", None) in ("refusal", "max_tokens"):
+    # Opus 5.6: con salida estructurada puede terminar en `schema_enforcement_failed`
+    # (JSON que no cumple el esquema). Se trata igual que un corte: el chat va a Atención.
+    if getattr(msg, "stop_reason", None) in ("refusal", "max_tokens", "schema_enforcement_failed"):
         raise RuntimeError(f"Claude no terminó la respuesta ({msg.stop_reason})")
     usage = getattr(msg, "usage", None)
     if usage is not None:
@@ -548,7 +567,7 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
             f"{_CORTE_CACHE} «{saludo}»\n"
             f"NUEVO MENSAJE DEL CLIENTE ({hoy}):\n{message}")
     try:
-        salida = llamar(system, user)
+        salida = _sin_etiqueta_saludo(llamar(system, user), saludo)
         problemas = revisar_respuesta(str(salida.get("mensaje") or ""), knowledge=knowledge,
                                       pricing=pricing, nombres=nombres)
         larga = demasiado_larga(str(salida.get("mensaje") or ""))
@@ -557,8 +576,9 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
             # aunque siga largo. Los demás problemas sí bloquean.
             motivos = problemas + (["es demasiado larga. Responde solo lo pedido, sin relleno. "
                                     "Separa las ideas con una línea en blanco"] if larga else [])
-            salida = llamar(system, user + "\n\nTU RESPUESTA ANTERIOR NO SE PUEDE ENVIAR: " +
-                            "; ".join(motivos) + ". Corrígela.")
+            salida = _sin_etiqueta_saludo(
+                llamar(system, user + "\n\nTU RESPUESTA ANTERIOR NO SE PUEDE ENVIAR: " +
+                       "; ".join(motivos) + ". Corrígela."), saludo)
             problemas = revisar_respuesta(str(salida.get("mensaje") or ""), knowledge=knowledge,
                                           pricing=pricing, nombres=nombres)
     except Exception as exc:  # el cliente no recibe nada; el equipo lo ve en Atención

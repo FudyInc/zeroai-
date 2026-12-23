@@ -11,6 +11,21 @@ import unittest
 from tests import test_border_review_state as review
 from zero.losetas_polls import unknown_option_named
 from zero.orchestrator import _greets, _recent_agent_turn, _without_salutation
+from unittest import mock
+
+
+# La pregunta de fecha del primer presupuesto del día (zero/losetas_daily_date.py) manda
+# un mensaje aparte a «Losetas Diego»; aquí se cuentan solo los envíos al grupo de revisión.
+_SIN_PREGUNTA_DE_FECHA = mock.patch("zero.losetas_daily_date.needs_question", return_value=False)
+
+
+def setUpModule():
+    _SIN_PREGUNTA_DE_FECHA.start()
+
+
+def tearDownModule():
+    _SIN_PREGUNTA_DE_FECHA.stop()
+
 
 MENU = "¿Qué modelo de borde le interesó más?"
 REHEARSAL = ["Hola buenas tardes, quiero cotizar bordes para mi piscina",

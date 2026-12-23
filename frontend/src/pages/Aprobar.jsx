@@ -143,7 +143,7 @@ export default function Aprobar() {
           aside={{ label: 'Borradores pendientes', value: items.length.toLocaleString('es-CL'), detail: 'Esperando tu revisión' }} />
       </motion.div>
       <section className="workspace-section max-w-2xl">
-        <WorkspaceSectionHeading eyebrow="01 / Bandeja" title="Borradores para revisar"
+        <WorkspaceSectionHeading eyebrow="Bandeja" title="Borradores para revisar"
           description="Abre cada mensaje, ajusta el texto si hace falta y decide qué enviar." />
       {items.length === 0 ? (
         <motion.div variants={fade}>

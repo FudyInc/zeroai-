@@ -1,21 +1,30 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, File, Hand, Image, MessageCircle, Mic, RotateCcw, Video } from 'lucide-react'
+import { AlertCircle, ArrowDown, Check, CheckCheck, Clock3, File, Hand, Image, MessageCircle, Mic, RotateCcw, Video } from 'lucide-react'
 import { chatLabel, chatStatus, statusLabels } from './presentation'
+import { Avatar } from './ChatList'
+import ChatPhoto from './ChatPhoto'
+import { photoLabel } from './chat-photo'
+import { chatPhone, dayLabel, receipt, startsGroup } from './web-style'
 
-const dayFormat = new Intl.DateTimeFormat('es-CL', { dateStyle: 'long' })
-const timeFormat = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit' })
-const receipts = { '-1': 'Error de envío', 0: 'Pendiente', 1: 'Enviado', 2: 'Entregado', 3: 'Leído', 4: 'Reproducido' }
+const timeFormat = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })
 const mediaTypes = {
-  image: [Image, 'Imagen'], video: [Video, 'Video'], ptt: [Mic, 'Mensaje de voz'],
+  image: [Image, 'Foto'], video: [Video, 'Video'], ptt: [Mic, 'Mensaje de voz'],
   audio: [Mic, 'Audio'], document: [File, 'Documento'], sticker: [Image, 'Sticker'],
 }
-const senderLabels = { client: 'Cliente', agent: 'Agente', team: 'Equipo', outgoing: 'Saliente' }
-const bubbleColors = {
-  client: 'rounded-tl-sm bg-[var(--glass-bg-strong)]',
-  agent: 'rounded-tr-sm bg-[color-mix(in_srgb,var(--accent)_17%,var(--glass-bg-strong))]',
-  team: 'rounded-tr-sm bg-[color-mix(in_srgb,var(--text)_9%,var(--glass-bg-strong))]',
-  outgoing: 'rounded-tr-sm bg-[var(--glass-bg)]',
+// Quién envió un saliente solo se sabe si el dato llega (senderById). El puente
+// hoy no lo manda: sin dato no se etiqueta, en vez de adivinar.
+const senderLabels = { agent: 'Agente', team: 'Tú' }
+const receiptIcons = { error: AlertCircle, pending: Clock3, sent: Check, delivered: CheckCheck, read: CheckCheck }
+
+// Estado del agente en el encabezado, con su color.
+const STATUS_STYLE = {
+  agent: 'bg-[color-mix(in_srgb,var(--wa-green)_18%,transparent)] text-(--wa-green-text)',
+  paused: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-900',
+  attention: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-700',
+  manual: 'bg-(--wa-active) text-(--text-muted)',
+  unknown: 'bg-(--wa-active) text-(--text-muted)',
 }
+const STATUS_TEXT = { ...statusLabels, paused: 'Derivado al equipo · agente en pausa' }
 
 function messageDate(seconds) {
   if (!seconds) return null
@@ -23,35 +32,56 @@ function messageDate(seconds) {
   return Number.isNaN(date.valueOf()) ? null : date
 }
 
-function MessageBubble({ message, sender, date }) {
+// Colita de la burbuja (forma de WhatsApp Web), del mismo color que la burbuja.
+function Tail({ outgoing }) {
+  return <svg aria-hidden="true" viewBox="0 0 8 13" width="8" height="13"
+    className={'absolute top-0 ' + (outgoing ? '-right-2 text-(--wa-bubble-out)' : '-left-2 -scale-x-100 text-(--wa-bubble-in)')}>
+    <path fill="currentColor" d="M5.188 1H0v11.193l6.467-8.625C7.526 2.156 6.958 1 5.188 1z" />
+  </svg>
+}
+
+function MessageBubble({ message, sender, date, first, loadPhoto }) {
   const outgoing = Boolean(message.fromMe)
-  const role = outgoing ? (sender === 'agent' || sender === 'team' ? sender : 'outgoing') : 'client'
   const type = message.type
   const isAttachment = type && type !== 'chat'
-  const [Icon, label] = mediaTypes[type] || [File, type === 'archivo' ? 'Archivo' : type]
+  const [Icon, label] = mediaTypes[type] || [File, type === 'archivo' ? 'Archivo' : type === 'revoked' ? 'Se eliminó este mensaje' : type]
   const showBody = message.body && (!isAttachment || message.body !== `[${type}]`)
-  const receipt = outgoing ? receipts[message.ack] : null
-  const author = !outgoing && message.author ? chatLabel({ id: message.author }) : senderLabels[role]
+  const status = outgoing ? receipt(message.ack) : null
+  const StatusIcon = status && receiptIcons[status.kind]
+  // Nombre arriba solo al inicio de un grupo: autor en chats grupales, o quién
+  // envió el saliente si el dato existe.
+  const name = !first ? null : outgoing ? senderLabels[sender] : message.author ? chatLabel({ id: message.author }) : null
 
   return (
-    <div className={'flex ' + (outgoing ? 'justify-end' : 'justify-start')}>
-      <div className={'max-w-[84%] rounded-2xl border border-[var(--glass-border)] px-3.5 py-2.5 ' + bubbleColors[role]}>
-        <p className="mb-1 text-[11px] font-bold text-[var(--text-muted)]">{author}</p>
-        {isAttachment && <div className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--glass-border)] px-3 py-2 text-sm">
-          <Icon size={17} aria-hidden="true" /> {label}
-        </div>}
-        {showBody && <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{message.body}</p>}
-        {!isAttachment && !showBody && <p className="text-sm text-[var(--text-muted)]">Sin texto disponible</p>}
-        {(date || receipt) && <div className="mt-1.5 flex justify-end gap-1.5 text-[11px] tabular-nums text-[var(--text-muted)]">
+    <div className={'flex ' + (outgoing ? 'justify-end' : 'justify-start') + (first ? ' mt-2' : '')}>
+      <div className={'relative max-w-[65%] rounded-lg px-2.5 pt-1.5 pb-2 text-(--wa-bubble-text) shadow-(--wa-shadow) ' +
+        (outgoing ? 'bg-(--wa-bubble-out) ' : 'bg-(--wa-bubble-in) ') +
+        (first ? (outgoing ? 'rounded-tr-none' : 'rounded-tl-none') : '')}>
+        {first && <Tail outgoing={outgoing} />}
+        {name && <p className={'mb-0.5 text-[12.5px] font-medium ' + (outgoing ? 'text-(--wa-meta-out)' : 'text-(--wa-meta)')}>{name}</p>}
+        {type === 'image' && loadPhoto
+          ? <ChatPhoto messageId={message.id} load={loadPhoto} label={photoLabel(outgoing, date && timeFormat.format(date))} />
+          : isAttachment && <div className="mb-1 inline-flex items-center gap-2 text-sm text-(--wa-meta)">
+              <Icon size={17} aria-hidden="true" /> {label}
+            </div>}
+        {(showBody || !isAttachment) && <p className="whitespace-pre-wrap text-[14.2px] leading-[19px] [overflow-wrap:anywhere]">
+          {showBody ? message.body : <span className="text-(--wa-meta) italic">Sin texto disponible</span>}
+          {/* Hueco para que la hora no pise la última línea, como en WhatsApp. */}
+          {(date || status) && <span aria-hidden="true" className={'inline-block ' + (outgoing ? 'w-[68px]' : 'w-[46px]')} />}
+        </p>}
+        {isAttachment && !showBody && (date || status) && <span aria-hidden="true" className="block h-3" />}
+        {(date || status) && <span className={'absolute right-2 bottom-1 flex items-center gap-1 text-[11px] leading-none tabular-nums ' + (outgoing ? 'text-(--wa-meta-out)' : 'text-(--wa-meta)')}>
           {date && <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time>}
-          {receipt && <span>{receipt}</span>}
-        </div>}
+          {status && <span title={status.label} className={status.kind === 'read' ? 'text-(--wa-tick-read)' : status.kind === 'error' ? 'text-rose-600' : ''}>
+            <StatusIcon size={15} aria-hidden="true" /><span className="sr-only">{status.label}</span>
+          </span>}
+        </span>}
       </div>
     </div>
   )
 }
 
-function History({ messages, senderById, emptyReason }) {
+function History({ messages, senderById, emptyReason, loadPhoto }) {
   const scroller = useRef(null)
   const content = useRef(null)
   const following = useRef(true)
@@ -82,66 +112,71 @@ function History({ messages, senderById, emptyReason }) {
 
   let lastDay = ''
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative min-h-0 flex-1 bg-(--wa-wallpaper)">
       <div ref={scroller} tabIndex={0} role="region" aria-label="Historial de mensajes"
-        className="focus-ring focus-visible:outline-offset-[-2px] h-full overflow-auto overscroll-contain px-4 xl:px-6"
+        className="focus-ring focus-visible:outline-offset-[-2px] h-full overflow-auto overscroll-contain px-[6%]"
         onScroll={(event) => {
           const viewport = event.currentTarget
           following.current = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < 44
           setAway(!following.current)
         }}>
-        <div ref={content} role="log" aria-label="Mensajes" aria-relevant="additions" className="flex min-h-full flex-col gap-3 py-5">
-          {messages.length === 0 && <p role="status" className="m-auto text-center text-sm text-[var(--text-muted)]">{emptyReason || 'Este chat todavía no tiene mensajes.'}</p>}
-          {messages.map((message) => {
+        <div ref={content} role="log" aria-label="Mensajes" aria-relevant="additions" className="flex min-h-full flex-col gap-0.5 py-4">
+          {messages.length === 0 && <p role="status" className="m-auto rounded-lg bg-(--wa-day) px-4 py-2 text-center text-sm text-(--wa-meta) shadow-(--wa-shadow)">{emptyReason || 'Este chat todavía no tiene mensajes.'}</p>}
+          {messages.map((message, index) => {
             const date = messageDate(message.timestamp)
-            const day = date ? dayFormat.format(date) : ''
+            const day = date ? dayLabel(date) : ''
             const startsDay = day && day !== lastDay
-            lastDay = day
+            if (day) lastDay = day   // un mensaje sin fecha no reinicia el separador
             return <Fragment key={message.id}>
-              {startsDay && <div className="my-1 flex items-center gap-3 text-xs font-medium text-[var(--text-muted)]">
-                <span className="h-px flex-1 bg-[var(--glass-border)]" />
-                <span>{day}</span>
-                <span className="h-px flex-1 bg-[var(--glass-border)]" />
+              {startsDay && <div className="my-2 flex justify-center">
+                <span className="rounded-lg bg-(--wa-day) px-3 py-1.5 text-xs text-(--wa-meta) shadow-(--wa-shadow)">{day}</span>
               </div>}
-              <MessageBubble message={message} sender={senderById?.[message.id]} date={date} />
+              <MessageBubble message={message} sender={senderById?.[message.id]} date={date} loadPhoto={loadPhoto}
+                first={startsDay || startsGroup(message, messages[index - 1])} />
             </Fragment>
           })}
         </div>
       </div>
-      {away && <button type="button" onClick={followLast}
-        className="focus-ring glass-strong absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold">
-        <ArrowDown size={14} aria-hidden="true" /> Ir al último
+      {away && <button type="button" onClick={followLast} aria-label="Ir al último mensaje"
+        className="focus-ring absolute right-5 bottom-4 grid size-10 place-items-center rounded-full bg-(--wa-day) text-(--wa-meta) shadow-(--glass-shadow)">
+        <ArrowDown size={18} aria-hidden="true" />
       </button>}
     </div>
   )
 }
 
 export default function ConversationPane({ chat, messages = [], handoff = chat?.handoff, responseMode, attention,
-  senderById, onTake, onRelease, actionDisabledReason, emptyReason, children }) {
+  senderById, loadPhoto, onTake, onRelease, actionDisabledReason, emptyReason, children }) {
   if (!chat) return (
-    <section aria-label="Conversación" className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6 text-center text-[var(--text)]">
-      <MessageCircle aria-hidden="true" size={26} strokeWidth={1.5} />
-      <h2 className="text-lg font-bold">Elige una conversación</h2>
-      <p className="text-sm text-[var(--text-muted)]">{emptyReason || 'Selecciona un chat de la bandeja para ver sus mensajes.'}</p>
+    <section aria-label="Conversación" className="flex h-full min-h-0 flex-col items-center justify-center gap-3 border-b-[6px] border-(--wa-send) bg-(--wa-bar) p-6 text-center text-[var(--text)]">
+      <MessageCircle aria-hidden="true" size={40} strokeWidth={1.3} className="text-(--wa-meta)" />
+      <h2 className="text-2xl font-light">Elige una conversación</h2>
+      <p className="max-w-sm text-sm text-(--wa-meta)">{emptyReason || 'Selecciona un chat de la lista para ver sus mensajes y responder.'}</p>
     </section>
   )
   const action = handoff ? onRelease : onTake
   const ActionIcon = handoff ? RotateCcw : Hand
   const status = chatStatus({ ...chat, handoff }, responseMode, attention)
+  const name = chatLabel(chat)
+  const phone = chatPhone(chat.id)
   return (
     <section aria-label="Conversación" className="flex h-full min-h-0 min-w-0 flex-col text-[var(--text)]">
-      <header className="glass mx-4 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-panel)] px-4 py-3 xl:mx-6">
+      <header className="flex min-h-[60px] shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-(--wa-bar) px-4 py-2">
+        <Avatar label={name} group={chat.isGroup || String(chat.id).endsWith('@g.us')} size={40} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-bold tracking-tight">{chatLabel(chat)}</h2>
-          <p className="text-xs text-[var(--text-muted)]">{statusLabels[status]}</p>
+          <h2 className="truncate text-base leading-tight">{name}</h2>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-(--wa-meta)">
+            {phone && phone !== name && <span className="tabular-nums">{phone}</span>}
+            <span className={'inline-flex rounded-full px-2 py-px text-[11.5px] font-medium ' + STATUS_STYLE[status]}>{STATUS_TEXT[status]}</span>
+          </p>
         </div>
         {action && <button type="button" onClick={() => action(chat.id)} disabled={Boolean(actionDisabledReason)}
-          className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--glass-border)] bg-[var(--glass-bg-strong)] px-3 py-2 text-xs font-bold disabled:text-[var(--text-muted)]">
-          <ActionIcon size={14} aria-hidden="true" /> {handoff ? 'Soltar chat' : 'Tomar chat'}
+          className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-full border border-(--wa-divider) bg-(--wa-panel) px-3.5 py-1.5 text-[13px] font-medium hover:bg-(--wa-hover) disabled:text-(--wa-meta)">
+          <ActionIcon size={14} aria-hidden="true" /> {!handoff ? 'Tomar chat' : responseMode === 'manual' ? 'Cerrar derivación' : 'Devolver al agente'}
         </button>}
-        {actionDisabledReason && <p className="w-full text-xs text-[var(--text-muted)]">{actionDisabledReason}</p>}
+        {actionDisabledReason && <p className="w-full text-xs text-(--wa-meta)">{actionDisabledReason}</p>}
       </header>
-      <History key={chat.id} messages={messages} senderById={senderById} emptyReason={emptyReason} />
+      <History key={chat.id} messages={messages} senderById={senderById} loadPhoto={loadPhoto} emptyReason={emptyReason} />
       {children}
     </section>
   )

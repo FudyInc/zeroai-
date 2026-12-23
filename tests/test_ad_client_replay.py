@@ -26,6 +26,20 @@ from zero.whatsapp_web import parse_message
 
 from tests.test_border_review_state import PRICING
 
+
+# La pregunta de fecha del primer presupuesto del día (zero/losetas_daily_date.py) manda
+# un mensaje aparte a «Losetas Diego»; aquí se cuentan solo los envíos al grupo de revisión.
+_SIN_PREGUNTA_DE_FECHA = mock.patch("zero.losetas_daily_date.needs_question", return_value=False)
+
+
+def setUpModule():
+    _SIN_PREGUNTA_DE_FECHA.start()
+
+
+def tearDownModule():
+    _SIN_PREGUNTA_DE_FECHA.stop()
+
+
 PHONE = "56900000077"
 BOT = "56911111111"
 GROUP = "123456789@g.us"

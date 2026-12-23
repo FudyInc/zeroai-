@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { ChevronRight, Search, Users } from 'lucide-react'
 import { api } from '../lib/api'
 import { leadIdentity } from '../lib/leadIdentity'
-import { STAGES, scoreColor } from '../lib/util'
+import { STAGES, errorText, scoreColor } from '../lib/util'
 import { Card, Skeleton, Button, Input, StageSelect } from '../components/ui'
 import { Segmented } from '../components/Segmented'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
@@ -33,7 +33,7 @@ function LeadScore({ value }) {
 
 export default function Leads() {
   const clientLabel = useClientLabel()
-  const { client, openLead, runId, setRunId } = useApp()
+  const { client, openLead, openRun, runId, setRunId } = useApp()
   const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [group, setGroup] = useState('todos')
@@ -112,9 +112,9 @@ export default function Leads() {
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
       <motion.div variants={fade}>
         <WorkspaceHero eyebrow="CRM" title={`Leads de ${clientLabel(client)}`}
-          description="Busca contactos, revisa su calificación y actualiza cada etapa del proceso comercial."
+          description="Posibles clientes del negocio, con su puntaje y la etapa en que va cada uno."
           icon={Users}
-          aside={!isLoading && !error ? { label: 'Leads registrados', value: total.toLocaleString('es-CL'), detail: 'Total según el filtro de etapa seleccionado' } : undefined} />
+          aside={!isLoading && !error ? { label: 'Leads registrados', value: total.toLocaleString('es-CL'), detail: group === 'todos' ? 'En todas las etapas' : 'Solo ' + GROUPS.find((g) => g.value === group)?.label.toLowerCase() } : undefined} />
       </motion.div>
 
       {runId && (
@@ -152,7 +152,7 @@ export default function Leads() {
                 <tr>
                   <th scope="col" className="px-3 py-3 sm:px-4">Nombre y empresa</th>
                   <th scope="col" className="hidden px-4 py-3 lg:table-cell">Contacto</th>
-                  <th scope="col" className="hidden w-20 px-3 py-3 sm:table-cell">Score</th>
+                  <th scope="col" className="hidden w-24 px-3 py-3 sm:table-cell">Puntaje</th>
                   <th scope="col" className="w-36 px-2 py-3 sm:w-40 sm:px-4">Etapa</th>
                 </tr>
               </thead>
@@ -182,7 +182,7 @@ export default function Leads() {
                       <td className="hidden px-3 py-3 font-semibold tabular-nums sm:table-cell"><LeadScore value={r.score} /></td>
                       <td className="px-2 py-3 sm:px-4" onClick={(e) => e.stopPropagation()}>
                         <StageSelect className="min-h-9 max-w-full pl-2 pr-6" value={r.stage} onChange={(e) => move(r.key, e.target.value)} aria-label={`Etapa de ${identity.title}`} />
-                        <div className="mt-1 px-1 text-xs tabular-nums text-zinc-600 sm:hidden">Score <LeadScore value={r.score} /></div>
+                        <div className="mt-1 px-1 text-xs tabular-nums text-zinc-600 sm:hidden">Puntaje <LeadScore value={r.score} /></div>
                       </td>
                     </motion.tr>
                   )
@@ -190,14 +190,23 @@ export default function Leads() {
                 {!isLoading && error && (
                   <tr><td colSpan={4} className="px-4 py-10 text-center">
                     <p role="alert" className="text-rose-600 font-medium">No se pudieron cargar los leads.</p>
+                    <p className="mt-1 text-zinc-600">{errorText(error)}</p>
                     <Button variant="soft" className="mt-3" onClick={() => refetch()}>Reintentar</Button>
                   </td></tr>
                 )}
                 {!isLoading && !error && rows.length === 0 && (
                   <tr><td colSpan={4} className="px-4 py-10 text-center text-zinc-600">
-                    {filtrados.length ? 'Los contactos que coinciden aparecen en la búsqueda en curso.'
-                      : needle ? 'Sin coincidencias entre los contactos cargados.'
-                      : group === 'todos' ? 'Este negocio todavía no tiene leads.' : 'Sin leads en este grupo.'}
+                    {filtrados.length ? 'Los contactos que coinciden aparecen arriba, en la búsqueda en curso.'
+                      : needle ? <>
+                        <p>Ningún contacto cargado coincide con «{q.trim()}».{hasNextPage && ' Puede estar entre los que faltan por cargar.'}</p>
+                        <Button variant="soft" className="mt-3" onClick={() => setQ('')}>Borrar búsqueda</Button>
+                      </> : group !== 'todos' ? <>
+                        <p>No hay leads en este grupo.</p>
+                        <Button variant="soft" className="mt-3" onClick={() => setGroup('todos')}>Ver todos</Button>
+                      </> : <>
+                        <p>Este negocio todavía no tiene leads. Busca los primeros para empezar.</p>
+                        {openRun && <Button variant="soft" className="mt-3" onClick={openRun}>Buscar leads</Button>}
+                      </>}
                   </td></tr>
                 )}
               </motion.tbody>
