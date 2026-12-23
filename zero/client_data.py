@@ -31,12 +31,33 @@ def default_quote_mode(client_id: str) -> str:
 
 def effective_quote_mode(client_id: str, profile: Dict[str, Any]) -> str:
     """El modo que el agente aplica de verdad: el del perfil, o el default del cliente.
-    Las empresas de revisión obligatoria degradan «precios» a «manual»."""
+    Las empresas de revisión obligatoria degradan «precios» a «manual», y el cargo puede
+    degradar el modo (config.CARGOS_AGENTE[cargo]["quote_mode_degradado"]: Atención no
+    adjunta presupuestos calculados)."""
     mode = (profile or {}).get("quote_mode") or config.QUOTE_MODE_POR_CLIENTE.get(
         client_id or "", config.QUOTE_MODE_DEFAULT)
+    mode = config.CARGOS_AGENTE[effective_cargo(client_id, profile)]["quote_mode_degradado"].get(
+        mode, mode)
     if mode == "precios" and (client_id or "") in QUOTE_REVIEW_REQUIRED_CLIENT_IDS:
         return "manual"
     return mode
+
+
+def effective_cargo(client_id: str, profile: Dict[str, Any]) -> str:
+    """El cargo que el agente aplica de verdad (config.CARGOS_AGENTE).
+
+    Los clientes de CARGO_POR_CLIENTE lo tienen fijo (PoolEdge, siempre «ventas»); el resto,
+    el del perfil si es un cargo conocido, o CARGO_DEFAULT."""
+    cid = client_id or ""
+    if cid in config.CARGO_POR_CLIENTE:
+        return config.CARGO_POR_CLIENTE[cid]
+    cargo = (profile or {}).get("cargo")
+    return cargo if cargo in config.CARGOS_AGENTE else config.CARGO_DEFAULT
+
+
+def default_cargo(client_id: str) -> str:
+    """Cargo de un cliente sin `cargo` guardado en su perfil."""
+    return effective_cargo(client_id, {})
 
 
 def _default(nombre: str, client_id: str = "") -> Any:

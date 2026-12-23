@@ -52,7 +52,11 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUE
     WHATSAPP_FALLBACK_GREETINGS,
     WHATSAPP_FALLBACK_GREETINGS_NAMED,
     WHATSAPP_HUMAN_REQUEST_ACK_GENERICO, WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE,
-    WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE,
+    WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE, CARGOS_AGENTE,
+    PRUEBA_CALIDAD_EMPUJE_COTIZAR,
+    WHATSAPP_FICHA_MAX_CHARS, WHATSAPP_FICHA_TURNOS_BUSQUEDA,
+    WHATSAPP_FICHA_EXTRA_CHARS, WHATSAPP_FICHA_RESPALDO_CHARS,
+    WHATSAPP_FICHA_RECORTE_CLIENTES, WHATSAPP_FICHA_RECORTE_CHARS,
     DERIVACION_PROBLEMA_SIN_DESTINO, DERIVACION_PROBLEMA_SIN_NUMERO, DERIVACION_PROBLEMA_ENVIO_FALLO,
     WHATSAPP_REVIEW_NOTICES,
     LOSETASCHILE_REVIEW_NOTICE_PATTERN, LOSETASCHILE_FALLBACK_GREETINGS,
@@ -94,7 +98,7 @@ from .losetas_polls import (DELIVERY_POLL_QUESTION as LOSETAS_DELIVERY_POLL_QUES
                             paver_review_reply, paver_review_sentence, paver_review_status,
                             border_review_sentence, review_thanks, unknown_option_named,
                             WHATSAPP_WEB_POLL_KEYS)
-from .client_data import client_data, effective_quote_mode, regla_de
+from .client_data import client_data, effective_cargo, effective_quote_mode, regla_de
 from .memory import SessionMemory
 from .quotes import (_fold, compute_quote, extract_request, format_quote,
                      normalize_pricing)
@@ -110,7 +114,7 @@ from .pool_border import (has_pool_size, POOL_PHOTO_MARKER, POOL_PHOTO_REQUEST, 
                           paver_price_reply,
                           pool_border_models_reply, pool_measurement_message)
 from .vendors import credentials_for
-from .whatsapp_context import select_history, select_knowledge
+from .whatsapp_context import relevant_knowledge, select_history, select_knowledge, stable_knowledge
 from .whatsapp_format import format_whatsapp_reply, pick_variant, separate_agent_question
 from .whatsapp_greeting import align_opening_greeting, whatsapp_greeting
 
@@ -647,6 +651,14 @@ def _skip_repeated_agent_budget(memory, client_id: str, key: str,
                 "review_reason": "El cliente volvió a escribir; su presupuesto ya está en el grupo"}
     res["intent"] = "general"
     return res
+
+
+def _instrucciones_cargo(cargo: str) -> str:
+    """Foco y qué deriva el cargo (config.CARGOS_AGENTE); los textos de precios se agregan
+    donde se decide el modo de cotización y la identidad va en el prompt base (CONCIERGE).
+    «ventas» (el default, y siempre PoolEdge) devuelve "": las instrucciones de siempre."""
+    preset = CARGOS_AGENTE[cargo]
+    return "".join(" " + texto for texto in (preset["instrucciones"], preset["deriva"]) if texto)
 
 
 class Zero:
@@ -1806,24 +1818,46 @@ class Zero:
         # El contexto de Ollama en WhatsApp es pequeño. Un prompt de 11 KB más
         # toda la ficha del CRM hacía que Ollama recortara el mensaje entrante.
         lead_context = lead or {}
+        ficha_en_sistema, ficha_respaldo, ficha_extra = False, None, ""
         if local_whatsapp:
             lead_context = {key: lead_context[key] for key in ("name", "role", "company")
                             if lead_context.get(key)}
-            # Short follow-ups often name no product or policy. Use the latest
-            # exchange only to find matching sections of the same knowledge sheet.
-            followup = (bool(re.search(r"\b(?:eso|esto|ese|esa|aquello)\b", message, re.I)) or
-                        bool(re.match(r"^\s*[¿¡]?\s*y\b", message, re.I)) or
-                        bool(re.fullmatch(r"\s*[¿]?\s*cu[aá]nto\s+(?:sale|cuesta)\s*[?]?\s*",
-                                          message, re.I)))
-            retrieval_query = message
-            if open_menu:
-                # «¿Tiene otros modelos?» is about the menu's product, not the whole sheet.
-                retrieval_query += " " + " ".join(
-                    [LOSETAS_CHOICE_PROMPTS[open_menu][0], *LOSETAS_CHOICE_PROMPTS[open_menu][1]])
-            if followup:
-                retrieval_query += " " + " ".join(
-                    str(turn.get("text") or "")[:180] for turn in (history or [])[-2:])
-            knowledge = select_knowledge(knowledge, retrieval_query, max_chars=1600)
+            if client_id not in WHATSAPP_FICHA_RECORTE_CLIENTES:
+                # La ficha va al prompt de sistema, cacheada (ver config.WHATSAPP_FICHA_*):
+                # completa hasta el tope; más larga, las secciones en orden hasta el tope,
+                # siempre las mismas para que la caché sirva. Lo de fuera del tope que viene
+                # al caso, y la ficha recortada del respaldo, se eligen con el mensaje y los
+                # últimos turnos (un seguimiento casi nunca nombra el producto: «ya, y
+                # cuánto serían 2 cajas?»).
+                busqueda = " ".join([message] + [
+                    str(turn.get("text") or "")[:180]
+                    for turn in (history or [])[-WHATSAPP_FICHA_TURNOS_BUSQUEDA:]])
+                ficha_respaldo = select_knowledge(knowledge, busqueda,
+                                                  max_chars=WHATSAPP_FICHA_RESPALDO_CHARS)
+                if len(knowledge) > WHATSAPP_FICHA_MAX_CHARS:
+                    knowledge, resto = stable_knowledge(knowledge, WHATSAPP_FICHA_MAX_CHARS)
+                    if resto:
+                        ficha_extra = relevant_knowledge(resto, busqueda,
+                                                         max_chars=WHATSAPP_FICHA_EXTRA_CHARS)
+                ficha_en_sistema = bool(knowledge.strip())   # sin ficha, nada que mover
+            else:
+                # PoolEdge: el recorte de siempre, sin cambios.
+                # Short follow-ups often name no product or policy. Use the latest
+                # exchange only to find matching sections of the same knowledge sheet.
+                followup = (bool(re.search(r"\b(?:eso|esto|ese|esa|aquello)\b", message, re.I)) or
+                            bool(re.match(r"^\s*[¿¡]?\s*y\b", message, re.I)) or
+                            bool(re.fullmatch(r"\s*[¿]?\s*cu[aá]nto\s+(?:sale|cuesta)\s*[?]?\s*",
+                                              message, re.I)))
+                retrieval_query = message
+                if open_menu:
+                    # «¿Tiene otros modelos?» is about the menu's product, not the whole sheet.
+                    retrieval_query += " " + " ".join(
+                        [LOSETAS_CHOICE_PROMPTS[open_menu][0], *LOSETAS_CHOICE_PROMPTS[open_menu][1]])
+                if followup:
+                    retrieval_query += " " + " ".join(
+                        str(turn.get("text") or "")[:180] for turn in (history or [])[-2:])
+                knowledge = select_knowledge(knowledge, retrieval_query,
+                                             max_chars=WHATSAPP_FICHA_RECORTE_CHARS)
             history = select_history(history or [], message, max_turns=6)
         else:
             knowledge = knowledge[:4000]
@@ -2004,7 +2038,9 @@ class Zero:
         quote = (compute_quote(pricing, extract_request(message, pricing))
                  if pricing["items"] and quote_mode == "automatic"
                  and not client_data(self.memory, client_id).rules()["quote_review_required"] else None)
+        cargo = effective_cargo(client_id, profile)
         instructions = "Responde el mensaje entrante del lead, en su idioma, breve y útil."
+        instructions += _instrucciones_cargo(cargo)
         if profile.get("instructions"):
             instructions += (" Instrucciones de atención para este negocio: " +
                              profile["instructions"][:1200])
@@ -2044,19 +2080,9 @@ class Zero:
             nota_iva = ("" if not datos.regla_declarada("precios_con_iva") else
                         " (precio final, IVA incluido)" if datos.regla("precios_con_iva") is not False
                         else " (precio neto: se le suma IVA)")
-            instructions += (" Puedes decir el precio unitario de cualquier producto del catálogo de "
-                             "la ficha, tal como figura" + nota_iva + ", y los costos fijos que la "
-                             "ficha declara (por ejemplo, el despacho), tal como figuran."
-                             " Nunca inventes un precio: si el producto no está en el catálogo, no "
-                             "des ningún monto y ofrece consultarlo con una persona. No calcules "
-                             "totales, subtotales ni presupuestos de varias unidades; si piden "
-                             "varias unidades o un presupuesto, pide los datos imprescindibles y "
-                             "ofrece cotizar con una persona.")
+            instructions += " " + CARGOS_AGENTE[cargo]["precios"].format(nota_iva=nota_iva)
         elif quote_mode == "manual":
-            instructions += (" Los presupuestos de este negocio requieren revisión humana. "
-                             "No entregues montos ni totales. Solo si el contacto pregunta por "
-                             "precio o presupuesto, pide los datos imprescindibles y ofrece "
-                             "cotizar con una persona.")
+            instructions += " " + CARGOS_AGENTE[cargo]["manual"]
         instructions += (" Si el mensaje es solo un saludo, saluda y pregunta en qué puedes "
                          "ayudar; no presupongas que quiere cotizar ni pidas medidas.")
         task = TaskPayload(
@@ -2067,6 +2093,14 @@ class Zero:
                   "quote": quote or {}, "greeting": greeting},
             constraints=Constraints(channels=[channel]),
         )
+        if CARGOS_AGENTE[cargo]["identidad"]:
+            # CONCIERGE la pone en el prompt base en vez de «vendedor» (agents/concierge.py).
+            task.data["identidad_cargo"] = CARGOS_AGENTE[cargo]["identidad"]
+        if ficha_en_sistema:
+            # CONCIERGE la mueve al prompt de sistema (agents/concierge.py::_mensajes).
+            task.data.update({"ficha_en_sistema": True, "knowledge_respaldo": ficha_respaldo})
+            if ficha_extra:
+                task.data["knowledge_extra"] = ficha_extra
         # En modo «precios» el modelo puede citar montos que están tal cual en los datos del
         # negocio (precio unitario del catálogo, despacho de la ficha): no son inventados. Sin
         # esto `check_reply` rechazaba cualquier cifra y la respuesta terminaba vacía (ensayo
@@ -2079,11 +2113,16 @@ class Zero:
             precios = [float(i["unit_price"]) for i in datos_cliente.catalog()
                        if i.get("unit_price") is not None]
             montos_permitidos = {int(p) for p in precios} | {int(round(p)) for p in precios}
-            montos_permitidos |= montos_en(knowledge or "")
+            # Con ficha sobre el tope, los montos de lo extra también están en los datos.
+            montos_permitidos |= montos_en((knowledge or "") + "\n\n" + ficha_extra)
+        # Atención no empuja a cotizar: el mismo patrón que mide la prueba de calidad.
+        prohibidos = ([PRUEBA_CALIDAD_EMPUJE_COTIZAR]
+                      if CARGOS_AGENTE[cargo]["prueba_calidad"]["sin_empuje"] else [])
         with consumo.a_nombre_de(client_id):
             resp = self.dispatch("CONCIERGE", task)
         result = dict(resp.result or {})
-        failures = (check_reply(result, montos_permitidos=montos_permitidos)
+        failures = (check_reply(result, montos_permitidos=montos_permitidos,
+                                    prohibidos=prohibidos)
                     if local_whatsapp and channel == "whatsapp" else
                     ["respuesta vacía"] if not isinstance(result.get("reply"), str) or
                     not result["reply"].strip() else [])
@@ -2098,7 +2137,8 @@ class Zero:
             with consumo.a_nombre_de(client_id):
                 resp = self.dispatch("CONCIERGE", retry)
             result = dict(resp.result or {})
-            failures = (check_reply(result, montos_permitidos=montos_permitidos)
+            failures = (check_reply(result, montos_permitidos=montos_permitidos,
+                                    prohibidos=prohibidos)
                         if local_whatsapp and channel == "whatsapp" else
                         ["respuesta vacía"] if not isinstance(result.get("reply"), str) or
                         not result["reply"].strip() else [])
@@ -3054,7 +3094,10 @@ class Zero:
                                                  ttl_hours=derivacion["pausa_horas"])
                 self.memory.log("whatsapp_handoff", client=client_id, lead=key, reason=reason)
                 self.memory.save()
-            notice = pick_variant(WHATSAPP_DERIVACION_NOTICES if pausa else WHATSAPP_REVIEW_NOTICES,
+            avisos_cargo = CARGOS_AGENTE[effective_cargo(
+                client_id, self.memory.get_client_agent_profile(client_id))]["avisos_derivacion"]
+            notice = pick_variant((avisos_cargo or WHATSAPP_DERIVACION_NOTICES) if pausa
+                                  else WHATSAPP_REVIEW_NOTICES,
                                   key, self._last_agent_text(client_id, key))
             notice_delivery = self._deliver(
                 client_id, key, rec.get("phone") or rec.get("email"),

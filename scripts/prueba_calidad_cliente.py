@@ -80,7 +80,7 @@ def leer_memoria_real(estado: Optional[str]) -> Any:
 def correr_prueba(cliente: str, estado: Optional[str], env: str) -> Dict[str, Any]:
     """Corre las preguntas contra el agente real del cliente. Gasta saldo: no la llames desde tests."""
     from zero._env import load_env
-    from zero.client_data import client_data, effective_quote_mode
+    from zero.client_data import client_data, effective_cargo, effective_quote_mode
     from zero.config import ENSAYO_MAX_LLAMADAS, ENSAYO_TOPE_USD
 
     ensayo = _cargar_ensayo()
@@ -97,7 +97,8 @@ def correr_prueba(cliente: str, estado: Optional[str], env: str) -> Dict[str, An
             copiar_cliente(real, memoria, cliente)
             datos = client_data(memoria, cliente)
             modo = effective_quote_mode(cliente, memoria.get_client_agent_profile(cliente))
-            casos = pc.generar_preguntas(datos)
+            cargo = effective_cargo(cliente, memoria.get_client_agent_profile(cliente))
+            casos = pc.generar_preguntas(datos, cargo)
             catalogo, ficha = pc.catalogo_filas(datos), datos.knowledge()
 
             estado_run = {"llamadas": 0, "avisos": avisos}

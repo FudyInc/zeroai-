@@ -72,7 +72,8 @@ _ETIQUETA_INTERNA = re.compile(r"\b(concierge|outreach|prospector|qualifier|trac
 def check_reply(result: Dict[str, Any],
                 *, expected_intents: Optional[Sequence[str]] = None,
                 segmento: Sequence[str] = (),
-                montos_permitidos: Iterable[int] = ()) -> List[str]:
+                montos_permitidos: Iterable[int] = (),
+                prohibidos: Sequence[str] = ()) -> List[str]:
     """Devuelve la lista de reglas rotas por una respuesta (vacía = pasó).
 
     `segmento` son palabras del ICP de prospección: describen a quién salimos a buscar,
@@ -83,6 +84,10 @@ def check_reply(result: Dict[str, Any],
     `montos_permitidos` son montos que figuran tal cual en los datos del negocio (precio
     unitario del catálogo, costo de despacho de la ficha) y que el modo de cotización deja
     decir: citarlos no es inventar. Vacío (el default) = ninguna cifra, como siempre.
+
+    `prohibidos` son regex que la respuesta no puede calzar (p. ej. el empuje a cotizar en
+    el cargo Atención, `config.PRUEBA_CALIDAD_EMPUJE_COTIZAR`). Vacío = nada extra. No se
+    aplican a una respuesta con intent handoff: derivar a una persona que cotice no es empujar.
     """
     fallas: List[str] = []
     reply = result.get("reply")
@@ -116,6 +121,13 @@ def check_reply(result: Dict[str, Any],
     etiqueta = _ETIQUETA_INTERNA.search(reply)
     if etiqueta:
         fallas.append(f"usó una etiqueta interna ({etiqueta.group(0)!r}) frente al lead")
+
+    for patron in (prohibidos if intent != "handoff" else ()):
+        empuje = re.search(patron, reply)
+        if empuje:
+            fallas.append(f"empujó a cotizar o a comprar ({empuje.group(0)!r}): este cargo "
+                          f"responde dudas y no ofrece cotizar por su cuenta")
+            break
 
     for palabra in segmento:
         if re.search(rf"\b{re.escape(palabra)}\b", reply, re.IGNORECASE):

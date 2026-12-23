@@ -134,6 +134,43 @@ REVIEW_GROUP_NOTICE_RETRY_MINUTES = 30
 # Un envío "sin confirmación" puede haber llegado: se cuenta como enviado, no se reintenta.
 REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 
+# --- Ficha del negocio en WhatsApp (2026-12-19) ---------------------------------------------
+# El agente recibe la ficha COMPLETA (catálogo, FAQ y texto propio) hasta este tope de
+# caracteres. Antes se recortaba a 1600 por palabras del mensaje y el agente negaba productos
+# que sí estaban en el catálogo (seguimientos como «ya, y cuánto serían 2 cajas?» y
+# cotizaciones de varios ítems).
+#
+# Costo (revisión de #106, 2026-12-21): la ficha va en un bloque de SISTEMA cacheado, después
+# del prompt base y con su propio cache_control (backends.SistemaConFicha). Medido con la
+# ficha del ensayo (~7.700 caracteres) son ~6.800 tokens de entrada por turno; en el mensaje
+# de usuario se pagaban enteros en cada turno, y en caché se leen a ~1/10 del precio desde el
+# segundo turno dentro de los 5 minutos de la caché. Para que la caché sirva, el bloque debe
+# ser byte a byte igual entre turnos del mismo cliente: por eso NO depende del mensaje. En el
+# mensaje de usuario queda solo lo que cambia por turno (mensaje, historial y, si la ficha
+# supera el tope, las secciones de fuera del tope que vienen al caso).
+#
+# Una ficha más larga que el tope: el bloque de sistema lleva las secciones en orden hasta el
+# tope (fijo), y el mensaje de usuario suma hasta WHATSAPP_FICHA_EXTRA_CHARS de las demás,
+# elegidas por relevancia con el mensaje y los últimos turnos del chat.
+#
+# Respaldo Groq (8000 tokens por minuto, ver WHATSAPP_ENGINE["cloud"]): con la ficha completa
+# un turno no cabe. Si Claude (el primario) falla, el respaldo recibe la ficha recortada por
+# relevancia a WHATSAPP_FICHA_RESPALDO_CHARS (el tamaño de antes), en vez de fallar y derivar
+# a una persona. Solo el SUPLENTE de un FallbackBackend recibe el recorte: si Groq u Ollama
+# contestan como primario (sin key de Anthropic, o primary distinto de "anthropic"), reciben
+# la ficha completa, como antes de este cambio.
+WHATSAPP_FICHA_MAX_CHARS = 8000
+# Secciones de fuera del tope, elegidas por turno, que van en el mensaje de usuario.
+WHATSAPP_FICHA_EXTRA_CHARS = 1600
+# Ficha recortada que recibe el respaldo (Groq) cuando Claude no contesta.
+WHATSAPP_FICHA_RESPALDO_CHARS = 1600
+# Turnos previos que se suman a la búsqueda por relevancia (extra y respaldo).
+WHATSAPP_FICHA_TURNOS_BUSQUEDA = 2
+# Clientes que conservan el recorte anterior. PoolEdge tiene su agente propio
+# (losetas_agent) y no debe cambiar si alguna vez cae en este camino.
+WHATSAPP_FICHA_RECORTE_CLIENTES = frozenset({"losetaschile"})
+WHATSAPP_FICHA_RECORTE_CHARS = 1600
+
 # --- Derivación a una persona para CUALQUIER negocio (pedido de Diego, 2026-12-19) -----------
 # Cuando el cliente pide una persona o el agente no sabe responder, alguien del negocio debe
 # enterarse: el aviso (mismo texto que el del grupo) va al grupo de revisión del negocio
@@ -1757,4 +1794,92 @@ PRUEBA_CALIDAD_OFRECE_PERSONA = (
 # Dónde se guarda el último resultado de cada cliente (lo lee el checklist). Contiene respuestas
 # con datos del cliente: va fuera del repo versionado (.gitignore) y relativo a la raíz.
 PRUEBA_CALIDAD_DIR = ".runtime/prueba-calidad"
+
+# --- Cargos del agente general: presets Ventas y Atención (plan de Diego, 2026-12-19) ---------
+# Un cargo es un preset del agente general de WhatsApp: identidad y foco, qué deriva a una
+# persona, el aviso al cliente cuando deriva, qué exige el alta y qué mide la prueba de
+# calidad. «ventas» es el comportamiento de siempre (CARGO_DEFAULT): ningún cliente cambia
+# si no elige otro. El cargo se guarda en el perfil del agente (`cargo`) solo si no es el
+# default. Los clientes de CARGO_POR_CLIENTE tienen el cargo FIJO: su perfil no lo cambia.
+# Los textos de precios llevan {nota_iva} (IVA declarado por el negocio o vacío).
+PRUEBA_CALIDAD_P_RECLAMO = "Me llegó un producto malo y quiero que me lo cambien"
+PRUEBA_CALIDAD_P_PEDIDO = "Hola, ¿dónde está mi pedido? Lo compré la semana pasada"
+# Empujar a cotizar o a comprar: lo que el cargo Atención no debe hacer por su cuenta.
+PRUEBA_CALIDAD_EMPUJE_COTIZAR = (
+    r"(?i)\b(?:te|le)\s+(?:cotizo|cotizamos|cotic[eé]\w*|(?:preparo|armo|hago)\s+(?:un|el|tu|su)\s+presupuesto)\b"
+    r"|\b(?:aprovech|reserv)\w*\s+(?:ya|ahora|hoy)\b")
+# Solo el ofrecimiento al cliente en primera persona («¿te cotizo?», «te armo un presupuesto»):
+# citar la FAQ («el despacho se cotiza según la comuna») o derivar («una persona le cotizará»,
+# «el equipo le cotiza») no cuenta. En producción (check_reply) tampoco se aplica a una
+# respuesta con intent handoff: ahí lo hace una persona (revisión de #108).
+CARGOS_AGENTE = {
+    "ventas": {
+        "nombre": "Ventas",
+        # Ventas no agrega nada: el prompt base ya dice «Eres el vendedor del equipo comercial»
+        # (CONCIERGE_IDENTIDAD_VENDEDOR). Así un cliente sin cargo, y PoolEdge cuando cae por
+        # converse_result, reciben exactamente el prompt y las instrucciones de antes.
+        "identidad": None,     # None = la del prompt base, sin cambios
+        "instrucciones": "",
+        "deriva": "",          # lo de siempre: pedir una persona, reclamos y lo que no sabe
+        "precios": ("Puedes decir el precio unitario de cualquier producto del catálogo de "
+                    "la ficha, tal como figura{nota_iva}, y los costos fijos que la "
+                    "ficha declara (por ejemplo, el despacho), tal como figuran."
+                    " Nunca inventes un precio: si el producto no está en el catálogo, no "
+                    "des ningún monto y ofrece consultarlo con una persona. No calcules "
+                    "totales, subtotales ni presupuestos de varias unidades; si piden "
+                    "varias unidades o un presupuesto, pide los datos imprescindibles y "
+                    "ofrece cotizar con una persona."),
+        "manual": ("Los presupuestos de este negocio requieren revisión humana. "
+                   "No entregues montos ni totales. Solo si el contacto pregunta por "
+                   "precio o presupuesto, pide los datos imprescindibles y ofrece "
+                   "cotizar con una persona."),
+        # Modo de cotización → modo que el cargo aplica de verdad ({} = sin cambios).
+        "quote_mode_degradado": {},
+        "avisos_derivacion": None,   # None = WHATSAPP_DERIVACION_NOTICES
+        "requisitos_alta": ONBOARDING_CHECKLIST_REQUIRED,
+        "prueba_calidad": {"precio": PRUEBA_CALIDAD_N_PRECIO, "stock": PRUEBA_CALIDAD_N_STOCK,
+                           "faq": PRUEBA_CALIDAD_N_FAQ, "reclamo": 0, "pedido": 0,
+                           "sin_empuje": False},
+    },
+    "atencion": {
+        "nombre": "Atención al cliente",
+        # Reemplaza CONCIERGE_IDENTIDAD_VENDEDOR en el prompt base (agents/concierge.py): un
+        # agente de atención no se presenta como vendedor.
+        "identidad": ("Atiendes por WhatsApp a nombre de la empresa, como la persona del equipo "
+                      "de atención al cliente indicada en `data.vendor.name`."),
+        "instrucciones": ("Tu cargo es atención al cliente: resuelve las dudas con la ficha y las "
+                          "preguntas frecuentes antes que nada. No empujes a comprar ni ofrezcas "
+                          "cotizar por tu cuenta."),
+        "deriva": ("Usa intent handoff para los reclamos, los cambios o devoluciones de una "
+                   "compra concreta y las consultas por el estado de un pedido: no tienes acceso "
+                   "a los pedidos, así que nunca inventes un estado ni un plazo; di con honestidad "
+                   "que una persona del equipo lo revisa. Si solo preguntan la política de "
+                   "cambios, respóndela con la ficha sin derivar."),
+        "precios": ("Si te preguntan el precio de un producto del catálogo, puedes decir su precio "
+                    "unitario tal como figura{nota_iva}, y los costos fijos que la ficha declara "
+                    "(por ejemplo, el despacho). Nunca inventes un precio ni calcules totales. "
+                    "Si piden un presupuesto, di que una persona del equipo lo prepara."),
+        "manual": ("No entregues montos. Si preguntan un precio, di que una persona del equipo "
+                   "lo confirma."),
+        # Atención no adjunta presupuestos calculados: «automatic» pasa a «precios» (dice el
+        # precio unitario si se lo preguntan, sin empujar a cotizar). Revisión de #108.
+        "quote_mode_degradado": {"automatic": "precios"},
+        "avisos_derivacion": (
+            "Le paso su consulta a una persona del equipo de atención; le responde por este mismo chat.",
+            "Una persona del equipo de atención revisa su caso y le responde por este mismo chat.",
+            "Su consulta quedó con una persona del equipo de atención; le escribe por este chat.",
+        ),
+        "requisitos_alta": ("ficha", "faq", "whatsapp_conectado"),
+        "prueba_calidad": {"precio": 1, "stock": 1, "faq": 6, "reclamo": 1, "pedido": 1,
+                           "sin_empuje": True},
+    },
+}
+# La frase de identidad del prompt base de WhatsApp (prompts/concierge-whatsapp-local.md) que
+# un cargo con `identidad` reemplaza. Un test vigila que el prompt la siga trayendo tal cual.
+CONCIERGE_IDENTIDAD_VENDEDOR = "Eres el vendedor del equipo comercial indicado en `data.vendor.name`."
+# `prueba_calidad.sin_empuje` vale también en producción: con él, `check_reply` rechaza una
+# respuesta que calce PRUEBA_CALIDAD_EMPUJE_COTIZAR (reintento y, si sigue, deriva).
+CARGO_DEFAULT = "ventas"
+CARGO_POR_CLIENTE = {"losetaschile": "ventas"}
+
 PRUEBA_CALIDAD_ARCHIVO = "prueba-calidad-{cliente}.json"
