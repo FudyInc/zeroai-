@@ -38,3 +38,7 @@ export function openAttentionCount(data) {
   if (Array.isArray(data.items)) return data.items.filter((i) => i.estado === 'abierta').length
   return typeof data.open === 'number' ? data.open : null
 }
+
+// Sin modo guardado, el servidor responde en automático (zero/orchestrator.py). Aquí se
+// muestra y se guarda igual: el POST, si no recibe modo, lo dejaría en manual.
+export const effectiveResponseMode = (profile) => profile?.response_mode || 'automatic'

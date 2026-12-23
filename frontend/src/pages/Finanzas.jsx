@@ -7,6 +7,7 @@ import { api } from '../lib/api'
 import { Card, Skeleton, Badge, pageState, Eyebrow, SectionTitle } from '../components/ui'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { rise, fade, surface, stagger } from '../lib/motion'
+import { hasCosts, marginTrend } from '../lib/finanzas'
 
 const clp = (n) => '$' + Math.round(n || 0).toLocaleString('es-CL')
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -59,15 +60,16 @@ export default function Finanzas() {
   }
   const atCurrentMonth = data.month >= currentMonth()
 
+  const costed = hasCosts(data)
   const cards = [
     { label: 'Ingresos (MRR)', value: data.mrr_clp, icon: DollarSign, tone: 'slate' },
-    { label: 'Costos', value: data.costs_clp, icon: TrendingDown, tone: 'slate' },
-    { label: 'Margen', value: data.margin_clp, icon: PiggyBank, tone: 'gold' },
-    { label: 'Margen %', value: data.margin_pct, icon: Percent, tone: 'slate', pct: true },
+    { label: 'Costos', value: costed ? data.costs_clp : null, missing: !costed && 'Sin cargar', icon: TrendingDown, tone: 'slate' },
+    { label: 'Margen', value: costed ? data.margin_clp : null, missing: !costed && 'Falta el costo', icon: PiggyBank, tone: 'gold' },
+    { label: 'Margen %', value: costed ? data.margin_pct : null, missing: !costed && 'Falta el costo', icon: Percent, tone: 'slate', pct: true },
   ]
 
-  const trend = [...(data.history || []), { month: data.month, mrr_clp: data.mrr_clp, costs_clp: data.costs_clp, margin_clp: data.margin_clp }]
-    .map((h) => ({ name: monthLabel(h.month), margin: h.margin_clp, mrr: h.mrr_clp, costs: h.costs_clp }))
+  const { points, omitted } = marginTrend(data)
+  const trend = points.map((h) => ({ name: monthLabel(h.month), margin: h.margin_clp }))
 
   return (
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
@@ -89,7 +91,7 @@ export default function Finanzas() {
               <ChevronRight size={15} />
             </button>
           </div>
-          {data.source === 'sin_datos' && <Badge color="#8C929B"><span title="Falta cargar finance.json en el backend">Sin costos registrados</span></Badge>}
+          {!costed && <Badge color="#8C929B">Faltan los costos del mes</Badge>}
         </WorkspaceSectionHeading>
 
         <motion.div className="grid grid-cols-2 lg:grid-cols-4 gap-4" variants={stagger()} initial="hidden" animate="show">
@@ -100,7 +102,7 @@ export default function Finanzas() {
                 <Card interactive className="p-5 flex items-start justify-between">
                   <div className="min-w-0">
                     <Eyebrow>{c.label}</Eyebrow>
-                    <div className="text-[28px] leading-none font-display font-extrabold tracking-tight text-brand mt-2.5 tabular-nums">{c.value == null ? '—' : c.pct ? c.value.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : clp(c.value)}</div>
+                    <div className={'font-display tracking-tight mt-2.5 tabular-nums ' + (c.missing ? 'text-base leading-7 font-bold text-zinc-500' : 'text-[28px] leading-none font-extrabold text-brand')}>{c.missing ? c.missing : c.value == null ? '—' : c.pct ? c.value.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : clp(c.value)}</div>
                   </div>
                   <div className={'w-10 h-10 rounded-xl grid place-items-center border shrink-0 ' + chip}>
                     <c.icon size={18} />
@@ -122,12 +124,12 @@ export default function Finanzas() {
           <motion.div className="lg:col-span-2" variants={surface}>
             <Card className="p-5 h-full">
               <SectionTitle className="flex items-center gap-2 mb-1"><TrendingUp size={16} className="text-gold-deep" /> Margen mensual</SectionTitle>
-              <div className="text-xs text-zinc-400 mb-3">Ingresos menos costos, mes a mes.</div>
+              <div className="text-xs text-zinc-400 mb-3">Ingresos menos costos, mes a mes.{omitted > 0 && ` ${omitted === 1 ? 'Se omite 1 mes' : `Se omiten ${omitted} meses`} sin ingresos o costos cargados.`}</div>
               {/* Con un solo mes el área es un punto suelto sin eje: parece un gráfico roto.
                   Se dice qué falta en vez de dibujarlo. */}
               {trend.length < 2 ? (
                 <div className="h-52 grid place-items-center text-sm text-zinc-400 text-center">
-                  La tendencia aparece desde el segundo mes con datos.
+                  La tendencia aparece desde el segundo mes con ingresos y costos cargados.
                 </div>
               ) : (
               <div className="h-52">

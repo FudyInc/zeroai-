@@ -113,7 +113,11 @@
 }
 
 /* Módulo Atención: lo que el agente no pudo resolver */
-.wa-attn { display: grid; gap: 14px; }
+.wa-attn { display: grid; gap: 28px; }
+.wa-attn-group { display: grid; gap: 12px; scroll-margin-top: 96px; }
+.wa-attn-group h3 { display: flex; align-items: center; gap: 8px; color: var(--wa-text); font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.wa-attn-group h3 span { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--wa-soft); border: 1px solid var(--wa-line); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+.wa-attn-group header p { margin-top: 2px; color: var(--wa-muted); font-size: 12px; }
 .wa-attn-list { display: grid; gap: 12px; }
 .wa-attn-case { padding: 18px 20px; }
 .wa-attn-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--wa-muted); }

@@ -9,6 +9,7 @@ import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceH
 import { rise, fade } from '../lib/motion'
 import { useApp } from '../App'
 import { useClientLabel } from '../lib/clientLabels'
+import { errorText } from '../lib/util'
 
 export default function Llamadas() {
   const clientLabel = useClientLabel()
@@ -52,21 +53,24 @@ export default function Llamadas() {
     )
   }
 
-  // Vapi no configurado (o error de conexión) → estado claro, no un crash.
+  // Solo se pide la clave cuando el servidor dice que falta; cualquier otro fallo se
+  // cuenta como lo que es: no se pudo consultar.
   if (agentsQ.isError) {
+    const sinClave = agentsQ.error?.message?.includes('no está configurado')
     return (
       <div className="workspace-page">
         {header}
         <section className="workspace-section">
           {sectionHeader}
           <Card className="p-6 w-full max-w-2xl">
-            <div className="font-semibold mb-1">Llamadas con IA</div>
-            <div className="text-sm text-zinc-500 mb-2">
-              Este canal usa <b>Vapi</b>. Conecta la clave de <b>{clientLabel(client)}</b> en Configuración para activarlo.
-            </div>
-            <div className="text-xs text-zinc-400 mb-3 break-words">({agentsQ.error?.message || 'no disponible'})</div>
+            <div className="font-semibold mb-1">{sinClave ? 'Llamadas con IA' : 'No se pudieron consultar los agentes de voz'}</div>
+            {sinClave ? (
+              <div className="text-sm text-zinc-500 mb-3">
+                Este canal usa <b>Vapi</b>. Conecta la clave de <b>{clientLabel(client)}</b> en Configuración para activarlo.
+              </div>
+            ) : <div className="text-sm text-zinc-500 mb-3 break-words">{errorText(agentsQ.error)}</div>}
             <div className="flex gap-3">
-              <Link to="/config" className="text-gold-deep text-sm font-medium">Ir a Configuración →</Link>
+              {sinClave && <Link to="/config" className="text-gold-deep text-sm font-medium">Ir a Configuración →</Link>}
               <button onClick={() => { agentsQ.refetch(); numbersQ.refetch() }} className="text-zinc-500 text-sm hover:text-zinc-700">Reintentar</button>
             </div>
           </Card>
@@ -81,9 +85,11 @@ export default function Llamadas() {
   // llamada al backend que ya sabemos que va a fallar (assistant_id/phone_id
   // undefined) — mejor no dejar iniciar la acción si falta configurar algo en Vapi.
   const missingSetup = !agents.length || !numbers.length
+  const setupHint = numbersQ.isError ? 'No se pudieron consultar los números de origen. Reintenta antes de llamar.'
+    : 'Configura al menos un agente y un número de origen en Vapi primero.'
 
   const call = async () => {
-    if (missingSetup) { setMsg({ ok: false, t: 'Configura al menos un agente y un número de origen en Vapi primero.' }); return }
+    if (missingSetup) { setMsg({ ok: false, t: setupHint }); return }
     const d = digits.replace(/\D/g, '')
     if (d.length !== 9) { setMsg({ ok: false, t: 'Escribe los 9 dígitos (el 9 + 8 más).' }); return }
     setBusy(true); setMsg(null)
@@ -111,7 +117,12 @@ export default function Llamadas() {
 
           <div>
             <label className="block text-xs text-zinc-500 mb-1">Número de origen</label>
-            {numbers.length ? (
+            {numbersQ.isError ? (
+              <div role="alert" className="text-sm text-rose-600 break-words">
+                No se pudieron consultar los números: {errorText(numbersQ.error)}{' '}
+                <button className="underline" onClick={() => numbersQ.refetch()}>Reintentar</button>
+              </div>
+            ) : numbers.length ? (
               <Select className="w-full" value={num} onChange={(e) => setNum(e.target.value)}>
                 {numbers.map((n) => <option key={n.id} value={n.id}>{n.number}</option>)}
               </Select>
@@ -124,7 +135,7 @@ export default function Llamadas() {
               <span className="inline-flex items-center gap-1.5 border border-zinc-200 rounded-xl px-3 py-2 text-sm bg-zinc-50 whitespace-nowrap">🇨🇱 +56</span>
               <Input className="min-w-[120px] flex-1" inputMode="numeric" maxLength={11} placeholder="9 1234 5678" value={digits} onChange={(e) => setDigits(e.target.value)} />
               <Button variant="accent" onClick={call} disabled={busy || missingSetup}
-                      title={missingSetup ? 'Configura un agente y un número de origen en Vapi primero' : undefined}>
+                      title={missingSetup ? setupHint : undefined}>
                 <Phone size={15} />{busy ? 'Llamando…' : 'Llamar'}
               </Button>
             </div>

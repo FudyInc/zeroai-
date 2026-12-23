@@ -8,6 +8,7 @@ import { api } from '../lib/api'
 import { Card, Button, Input, Select, Skeleton, Badge, SectionTitle } from '../components/ui'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import AgentTester from '../components/AgentTester'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { useApp } from '../App'
 import { rise, fade, surface } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
@@ -59,6 +60,7 @@ export default function Config() {
   // una credencial (que apaga lo pendiente) no cambia la pestaña bajo los pies.
   useEffect(() => { if (tab && !params.get('tab')) irA(tab) }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
   const [canalAbierto, setCanalAbierto] = useState(null)
+  const [activando, setActivando] = useState(false)
 
   return (
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
@@ -132,7 +134,7 @@ export default function Config() {
                     ? 'Los mensajes se ENVÍAN de verdad por los canales conectados.'
                     : 'Los mensajes se registran pero no llegan a los leads. Actívalo solo para enviar de verdad.'} />
                 <Button className="mt-4" variant={cfg?.outbox_live ? 'soft' : 'accent'}
-                  onClick={() => save({ outbox_live: !cfg?.outbox_live }, [])}>
+                  onClick={() => (cfg?.outbox_live ? save({ outbox_live: false }, []) : setActivando(true))}>
                   {cfg?.outbox_live ? 'Pausar envío' : 'Activar envío real'}
                 </Button>
               </Card>
@@ -146,6 +148,14 @@ export default function Config() {
         </Tabs>
       )}
       </section>
+      {activando && (
+        <ConfirmDialog title="¿Activar el envío real?" confirmLabel="Activar envío real"
+          onConfirm={() => save({ outbox_live: true }, [])} onClose={() => setActivando(false)}>
+          <p>Afecta a <b>todos los negocios</b>, no solo al que tienes elegido.</p>
+          <p>Desde ese momento, lo que se apruebe y lo que responda el agente podrá llegarles a personas reales
+            por los canales conectados. Un mensaje enviado no se puede deshacer.</p>
+        </ConfirmDialog>
+      )}
     </motion.div>
   )
 }

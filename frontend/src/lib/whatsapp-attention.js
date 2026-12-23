@@ -32,6 +32,14 @@ export const attentionCaseKey = (item) => `${item.clave}:${item.ultima || ''}`
 
 export const openAttentionCases = (items) => (items || []).filter((item) => item && item.estado === 'abierta')
 
+// Los dos grupos de Atención, iguales en «Atención» y en «Hoy». Solo una pregunta puede
+// esperar; todo lo demás —pedidos, mensajes que nadie atendió, casos sin `tipo` o de una
+// clase nueva— cuenta como cliente esperando, para que ninguno quede escondido.
+export function attentionGroups(items) {
+  const open = openAttentionCases(items)
+  return { waiting: open.filter((item) => item.tipo !== 'pregunta'), questions: open.filter((item) => item.tipo === 'pregunta') }
+}
+
 export function unseenAttentionCases(items, seen) {
   return openAttentionCases(items).filter((item) => !seen.has(attentionCaseKey(item)))
 }

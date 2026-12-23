@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { attentionCaseKey, openAttentionCases, timeAgo, unseenAttentionCases, attentionOf, handoffKey, humanChats, inboxNavigationKey, unseenHumanRequests } from './whatsapp-attention.js'
+import { attentionGroups, attentionCaseKey, openAttentionCases, timeAgo, unseenAttentionCases, attentionOf, handoffKey, humanChats, inboxNavigationKey, unseenHumanRequests } from './whatsapp-attention.js'
 
 test('una alerta repetida y un cambio de cuenta vuelven a aplicar el destino de la bandeja', () => {
   const first = inboxNavigationKey('losetaschile', '56911111111', 'route-a', 'chat:lead')
@@ -59,4 +59,12 @@ test('timeAgo resume la antigüedad en español y tolera fechas inválidas', () 
   assert.equal(timeAgo('2026-10-14T12:00:00Z', now), 'hace 3 d')
   assert.equal(timeAgo('', now), '')
   assert.equal(timeAgo('basura', now), '')
+})
+
+test('atención se divide en dos grupos sin esconder ningún caso', () => {
+  const items = ['pregunta', 'pedido', 'evento', undefined, 'otra'].map((tipo, i) => ({ clave: String(i), tipo, estado: 'abierta' }))
+  const { waiting, questions } = attentionGroups([...items, { clave: 'x', tipo: 'pedido', estado: 'atendida' }, null])
+  assert.deepEqual(waiting.map((i) => i.clave), ['1', '2', '3', '4'])
+  assert.deepEqual(questions.map((i) => i.clave), ['0'])
+  assert.deepEqual(attentionGroups(undefined), { waiting: [], questions: [] })
 })

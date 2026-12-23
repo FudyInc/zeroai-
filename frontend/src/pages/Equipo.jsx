@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { ShieldCheck, AlertTriangle, Circle } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { Card, Skeleton, Select, pageState } from '../components/ui'
-import { ROLE_LABELS } from '../lib/roles'
+import { SECTIONS } from '../components/Sidebar'
+import ConfirmDialog from '../components/ConfirmDialog'
+import { canSeePage, ROLE_LABELS } from '../lib/roles'
 import { rise, fade, surface, stagger } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { useClientLabel } from '../lib/clientLabels'
@@ -26,7 +29,10 @@ const timeAgo = (iso) => {
   return `hace ${Math.round(h / 24)} d`
 }
 
+const paginas = (role) => SECTIONS.flatMap((s) => s.items).filter((i) => canSeePage(i.to, role, true)).map((i) => i.label).join(', ')
+
 export default function Equipo() {
+  const [cambio, setCambio] = useState(null)   // acceso por confirmar: { user, role } o { user, client, quitar }
   const clientLabel = useClientLabel()
   const qc = useQueryClient()
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['team'], queryFn: api.team })
@@ -52,15 +58,16 @@ export default function Equipo() {
     },
   })
 
-  // La lista se arma desde el caché más reciente (no desde el render que pintó
-  // el checkbox) y se escribe de inmediato: dos clics seguidos suman, no se pisan.
-  const toggleClient = (id, client) => {
+  // La lista se arma al confirmar, desde el caché más reciente y no desde el render que
+  // pintó el checkbox: así un cambio no pisa al anterior.
+  const setAccess = (id, client, quitar) => {
     const actual = qc.getQueryData(['team'])?.users?.find((x) => x.id === id)?.clients || []
-    const clients = actual.includes(client) ? actual.filter((x) => x !== client) : [...actual, client]
+    const sin = actual.filter((x) => x !== client)
+    const clients = quitar ? sin : [...sin, client]
     qc.setQueryData(['team'], (old) => old && ({
       ...old, users: old.users.map((x) => (x.id === id ? { ...x, clients } : x)),
     }))
-    setClients.mutate({ id, clients })
+    return setClients.mutateAsync({ id, clients }).catch(() => {})   // el error ya lo avisa onError
   }
   const { data: allClients = [] } = useQuery({ queryKey: ['clients'], queryFn: api.clients })
 
@@ -157,7 +164,7 @@ export default function Equipo() {
               </div>
               <Select
                 value={u.role || ''}
-                onChange={(e) => setRole.mutate({ id: u.id, role: e.target.value || null })}
+                onChange={(e) => setCambio({ user: u, role: e.target.value || null })}
                 disabled={setRole.isPending}
                 className="w-full sm:w-32 shrink-0"
               >
@@ -180,7 +187,7 @@ export default function Equipo() {
                       return (
                         <label key={c} className="flex items-center gap-1.5 text-sm text-zinc-700 cursor-pointer">
                           <input type="checkbox" className="accent-gold" checked={assigned}
-                            onChange={() => toggleClient(u.id, c)} />
+                            onChange={() => setCambio({ user: u, client: c, quitar: assigned })} />
                           {clientLabel(c)}
                         </label>
                       )
@@ -194,6 +201,35 @@ export default function Equipo() {
         ))}
       </motion.div>
       </section>
+      {cambio && <ConfirmarAcceso cambio={cambio} clientLabel={clientLabel} onClose={() => setCambio(null)}
+        onConfirm={() => (cambio.client ? setAccess(cambio.user.id, cambio.client, cambio.quitar)
+          : setRole.mutateAsync({ id: cambio.user.id, role: cambio.role }).catch(() => {}))} />}
     </motion.div>
+  )
+}
+
+function ConfirmarAcceso({ cambio: { user, role, client, quitar }, clientLabel, onConfirm, onClose }) {
+  const quien = user.full_name || user.email || 'esta cuenta'
+  const espera = <p>Si tiene una sesión abierta, el cambio puede tardar hasta 1 hora en aplicarse.</p>
+  if (client) {
+    return (
+      <ConfirmDialog title={quitar ? `¿Quitarle ${clientLabel(client)} a ${quien}?` : `¿Darle acceso a ${clientLabel(client)} a ${quien}?`}
+        confirmLabel={quitar ? 'Quitar acceso' : 'Dar acceso'} destructive={quitar} onConfirm={onConfirm} onClose={onClose}>
+        <p><b>{quien}</b> {quitar ? 'dejará de ver' : 'podrá ver y trabajar'} los leads y conversaciones de <b>{clientLabel(client)}</b>.</p>
+        {quitar && user.clients.length === 1 && <p>Es su único negocio asignado: no verá ninguno.</p>}
+        {espera}
+      </ConfirmDialog>
+    )
+  }
+  const antes = user.role ? ROLE_LABELS[user.role] || user.role : 'Sin acceso'
+  return (
+    <ConfirmDialog title={role ? `¿Cambiar el acceso de ${quien}?` : `¿Quitarle el acceso a ${quien}?`}
+      confirmLabel={role ? 'Cambiar acceso' : 'Quitar acceso'} destructive={!role} onConfirm={onConfirm} onClose={onClose}>
+      <p><b>{quien}</b> pasa de <b>{antes}</b> a <b>{role ? ROLE_LABELS[role] : 'Sin acceso'}</b>.</p>
+      <p>{!role ? 'No podrá usar el dashboard. Su cuenta no se borra.'
+        : role === 'admin' ? 'Podrá ver y cambiar todo: negocios, finanzas, credenciales y los accesos del equipo.'
+        : `Verá: ${paginas(role)}.${role === 'operador' ? ' Solo de los negocios que le asignes.' : ''}`}</p>
+      {espera}
+    </ConfirmDialog>
   )
 }

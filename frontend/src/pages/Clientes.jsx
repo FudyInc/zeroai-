@@ -8,6 +8,7 @@ import { api } from '../lib/api'
 import { useDismiss } from '../hooks/useDismiss'
 import { Card, Skeleton, Select, Input, Button, Badge, CountUp, pageState, SectionTitle } from '../components/ui'
 import { useApp } from '../App'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { canSeePage } from '../lib/roles'
 import { rise, fade, surface, stagger, overlay, dialog } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
@@ -26,6 +27,7 @@ export default function Clientes() {
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['accounts'], queryFn: api.accounts })
   const [creating, setCreating] = useState(false)
   const [consulta, setConsulta] = useState('')
+  const [cambio, setCambio] = useState(null)   // { client, desde, hasta }: plan por confirmar
   const veOnboarding = canSeePage('/clientes/:id/onboarding', role, !!role)
 
   const changePlan = async (client, tier) => {
@@ -59,6 +61,7 @@ export default function Clientes() {
   if (gate) return gate
   const { accounts, mrr_clp, plans } = data
   const visibles = filtrarClientes(accounts, consulta, clientLabel)
+  const plan = (tier) => `${plans[tier]?.segment || tier} (${plans[tier]?.price_clp ? clp(plans[tier].price_clp) + ' al mes' : 'precio a medida'})`
   const abrir = (client, ruta) => { setClient(client); nav(ruta) }
 
   return (
@@ -97,12 +100,21 @@ export default function Clientes() {
           {visibles.map((a) => (
             <motion.div key={a.client} variants={surface}>
               <ClienteCard cuenta={a} plans={plans} nombre={clientLabel(a.client)} veOnboarding={veOnboarding}
-                onPlan={(tier) => changePlan(a.client, tier)} onAbrir={(ruta) => abrir(a.client, ruta)} />
+                onPlan={(tier) => setCambio({ client: a.client, desde: a.tier, hasta: tier })} onAbrir={(ruta) => abrir(a.client, ruta)} />
             </motion.div>
           ))}
         </motion.div>
       )}
       </section>
+
+      {cambio && (
+        <ConfirmDialog title={`¿Cambiar el plan de ${clientLabel(cambio.client)}?`} confirmLabel="Cambiar plan"
+          onConfirm={() => changePlan(cambio.client, cambio.hasta)} onClose={() => setCambio(null)}>
+          <p>Pasa de <b>{plan(cambio.desde)}</b> a <b>{plan(cambio.hasta)}</b>.</p>
+          <p>Cambia el ingreso mensual que muestra el panel y los leads incluidos. No le avisa al cliente ni le cobra,
+            y no toca el plan de su agente de WhatsApp.</p>
+        </ConfirmDialog>
+      )}
 
       {creating && <NewClientModal plans={plans} existingClients={accounts.map((a) => a.client)} onClose={() => setCreating(false)} onCreated={afterCreate} />}
     </motion.div>
