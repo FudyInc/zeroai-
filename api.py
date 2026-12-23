@@ -50,6 +50,7 @@ from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLA
 from zero.channels import make_outbox
 from zero.icp import normalize_icp
 from zero.orchestrator import Zero
+from zero.backends import OpenAILimit
 from zero.quotes import client_pricing, compute_quote, format_quote, normalize_pricing
 from zero import onboarding
 from zero.client_data import (client_data, default_quote_mode, effective_quote_mode,
@@ -1201,8 +1202,20 @@ def optimize_campaigns(client: str):
     active = [campaign for campaign in items if campaign["status"] == "active"]
     if not active:
         raise HTTPException(status_code=409, detail="Ya no hay campañas activas para analizar.")
-    res, mode = _agent_op(lambda z: z.optimize_campaigns(client, active, good_cpl_clp=CHILE["good_cpl_clp"]))
-    return {"recommendations": res.get("recommendations", []), "plan": res.get("plan", ""), "mode": mode}
+    try:
+        res, mode = _agent_op(
+            lambda z: z.optimize_campaigns(client, active, good_cpl_clp=CHILE["good_cpl_clp"]),
+            require_live=True,
+        )
+    except OpenAILimit as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            raise
+        raise HTTPException(503, "Revisa la configuración del motor de IA para campañas y vuelve a intentar.") from exc
+    except Exception as exc:
+        raise HTTPException(503, "El motor de IA no entregó un plan válido. Reintenta en unos minutos.") from exc
+    return {"recommendations": res["recommendations"], "plan": res["plan"], "mode": mode}
 
 
 class Marketing(BaseModel):
@@ -1823,49 +1836,20 @@ def _nonempty(r) -> bool:
     return r is not None
 
 
-def _agent_op(fn, memory=None, crm=None):
-    """Corre una operación de agente con el mejor cerebro; si el modelo 'live' falla
-    en runtime (key inválida, modelo no disponible, Ollama inalcanzable) O devuelve
-    vacío, reintenta en mock. fn(zero) -> result. Devuelve (result, mode).
-
-    ## Por qué esto degrada a mock y `_exigir_motor_real` no
-
-    Decía "para que el agente SIEMPRE responda", y eso contradecía de frente lo que
-    `986daca` adoptó en el resto del sistema: *una cifra falsa bien maquetada se lee
-    como real; es peor que una pantalla vacía que dice por qué está vacía.* La
-    contradicción era real y quedaba por omisión. La decisión, escrita:
-
-    **La regla no es "nunca degradar a mock". Es "nunca presentar como real algo que
-    no lo es".**
-
-    Lo que `_exigir_motor_real` corta son afirmaciones sobre el mundo que entran al
-    sistema de registro: costos que no se gastaron, CPL que nadie midió, leads con
-    nombre y empresa que no existen y quedan guardados en el CRM indistinguibles de
-    los reales. Un mock ahí miente y la mentira persiste.
-
-    Lo que pasa por acá no afirma nada sobre el mundo. Son borradores y juicios: un
-    pitch, una respuesta de CONCIERGE, tasas de conversión. El caso que parece la
-    excepción —el forecast, que son números— confirma la regla al mirarlo: `inputs`
-    son métricas reales del CRM, la aritmética es `project_funnel()` (determinista), y
-    el mock de ANALYST **no inventa tasas**: devuelve las de `FORECAST_RATES` en
-    config.py y lo dice ("Tasas base sin ajuste"). El forecast en mock es la
-    proyección base, que es una respuesta honesta y no una inventada.
-
-    La condición que hace válida esta asimetría es una sola: **`mode` tiene que llegar
-    visible hasta la pantalla.** Los cuatro consumidores lo declaran hoy — Campanas,
-    Vender, AgentTester y Forecast (este último desde `36a775b`, y era el que faltaba).
-    El día que uno deje de hacerlo, esto vuelve a ser el defecto que dice no ser; hay
-    un test estructural en `frontend/src/lib/modo-visible.test.js` que lo ata.
-    """
+def _agent_op(fn, memory=None, crm=None, *, require_live=False):
+    """Devuelve (resultado, modo). Solo la suite puede habilitar el respaldo
+    de prueba. Con require_live se excluye incluso en ese entorno."""
     mem = memory if memory is not None else make_memory(STATE_PATH)
     agents, mode = _agents_best()
+    if require_live and mode != "live":
+        raise _sin_motor("El análisis de campañas")
     try:
         res = fn(Zero(agents, memory=mem, crm=crm))
         if mode != "mock" and not _nonempty(res):
             raise RuntimeError("el modelo live devolvió vacío")
         return res, mode
     except Exception:
-        if mode == "mock" or not _mock_permitido():
+        if require_live or mode == "mock" or not _mock_permitido():
             # Antes acá se reintentaba en mock "para que el agente SIEMPRE responda".
             # Se quitó el 2026-09-08: un borrador de plantilla presentado tras un fallo
             # del motor real es una falla disimulada, y disimularla es lo que hizo que

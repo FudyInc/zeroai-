@@ -109,6 +109,39 @@ class AnthropicBackend:
 USER_AGENT = "zero/1.0"
 
 
+class OpenAILimit(RuntimeError):
+    """Clasificación segura de un 429. Nunca conserva el cuerpo del proveedor."""
+
+    messages = {
+        "credits": "Se agotaron los créditos de la API de OpenAI. Pide al administrador que recargue el saldo antes de volver a analizar.",
+        "quota": "OpenAI rechazó la solicitud por cuota. Revisa el saldo y los límites de gasto de la cuenta antes de volver a analizar.",
+        "rate": "OpenAI alcanzó un límite temporal de solicitudes. Espera unos minutos antes de reintentar.",
+        "unknown": "OpenAI limitó la solicitud. Espera unos minutos y revisa la cuota de la API si persiste.",
+    }
+
+    def __init__(self, kind):
+        self.kind = kind
+        super().__init__(self.messages[kind])
+
+    @classmethod
+    def from_http(cls, exc):
+        try:
+            body = json.loads(exc.read(16384))
+            error = body.get("error") if isinstance(body, dict) else None
+        except (OSError, ValueError):
+            error = None
+        error = error if isinstance(error, dict) else {}
+        codes = (error.get("code"), error.get("type"))
+        if "credit_balance_exhausted" in codes:
+            return cls("credits")
+        if any(c in codes for c in ("insufficient_quota", "organization_spend_limit_exceeded",
+                                    "project_spend_limit_exceeded", "billing_hard_limit_reached")):
+            return cls("quota")
+        if any(c in codes for c in ("rate_limit_exceeded", "rate_limit_error", "slow_down")):
+            return cls("rate")
+        return cls("unknown")
+
+
 class LocalBackend:
     """Local model via an OpenAI-compatible /chat/completions endpoint.
 
@@ -193,6 +226,10 @@ class LocalBackend:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
         except urllib.error.URLError as e:
+            if (isinstance(e, urllib.error.HTTPError) and e.code == 429
+                    and self.base_url == "https://api.openai.com/v1"):
+                with e:
+                    raise OpenAILimit.from_http(e) from None
             raise RuntimeError(f"local backend unreachable at {self.base_url}: {e}") from e
 
         try:

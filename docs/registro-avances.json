@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-19-analizar-campanas-activas",
+      "date": "2026-12-19",
+      "type": "change",
+      "title": "Analizar campañas activas con reintento",
+      "origin": "Diego, Dashboard",
+      "summary": "El análisis exige un plan del motor real con recomendaciones de campañas activas. Si falla, la pantalla explica el problema y permite reintentar. Solo lectura en Meta.",
+      "status": "Verificado en código local",
+      "scope": "Campañas, API y MEDIABUYER",
+      "evidence": "Un timeout de prueba devolvía notas internas como plan live. Ahora devuelve 503. CampaignPlanTest y Chromium local cubrieron éxito, ausencia de activas, errores y reintento con datos de prueba. En producción el GET sin sesión respondió 401.",
+      "pending": "Confirmar el caso con una sesión autorizada y el motor real. Integración y despliegue pendientes de autorización."
+    },
+    {
       "id": "2026-12-19-ritmo-whatsapp",
       "date": "2026-12-19",
       "type": "change",

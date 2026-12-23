@@ -729,17 +729,94 @@ class CampaignsBudgetTest(unittest.TestCase):
 
 
 class CampaignPlanTest(unittest.TestCase):
-    def test_only_active_campaigns_reach_agent(self):
+    active = {"id": "11", "name": "Consultas", "status": "active"}
+    recommendation = {"campaign_id": "11", "name": "Consultas", "action": "keep",
+                      "reason": "Faltan consultas para evaluar el costo."}
+    valid = {"plan": "Comparar dos llamados a la acción.", "recommendations": [recommendation]}
+
+    def _analyze(self, response, mode="live", mock_ok=""):
+        import tempfile
         import api
-        active = {"status": "active"}
-        items = [active, {"status": "completed"}, {"status": "scheduled"}]
-        agent = mock.Mock()
-        agent.optimize_campaigns.return_value = {"plan": "Revisar"}
-        with mock.patch.object(api, "_client_meta_cfg", return_value={}), \
+        from zero.agents import build_agents
+        from zero.memory import SessionMemory
+
+        self.backend = mock.Mock()
+        if isinstance(response, Exception):
+            self.backend.complete.side_effect = response
+        else:
+            self.backend.complete.return_value = json.dumps(response)
+        agents = build_agents(backend=self.backend, mock=mode == "mock")
+        items = [self.active, {"status": "completed"}, {"status": "scheduled"}]
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(api, "make_memory", return_value=SessionMemory(os.path.join(tmp, "s.json"))), \
+             mock.patch.object(api, "_client_meta_cfg", return_value={}), \
              mock.patch.object(api, "_safe_campaigns", return_value=(items, "live", None)), \
-             mock.patch.object(api, "_agent_op", side_effect=lambda op: (op(agent), "live")):
-            self.assertEqual(api.optimize_campaigns("acme")["plan"], "Revisar")
-        agent.optimize_campaigns.assert_called_once_with("acme", [active], good_cpl_clp=metaads.CHILE["good_cpl_clp"])
+             mock.patch.object(api, "_agents_best", return_value=(agents, mode)), \
+             mock.patch.dict(os.environ, {"ZERO_PIPELINE_MOCK_OK": mock_ok}), \
+             mock.patch("zero.telemetry.registrar"):
+            return api.optimize_campaigns("acme")
+
+    def test_only_active_campaigns_reach_agent(self):
+        self.assertEqual(self._analyze(self.valid), {**self.valid, "mode": "live"})
+        task = json.loads(self.backend.complete.call_args.args[1])
+        self.assertEqual(task["data"]["campaigns"], [self.active])
+        self.assertEqual(task["data"]["good_cpl_clp"], metaads.CHILE["good_cpl_clp"])
+
+    def test_engine_error_is_not_a_plan(self):
+        import api
+        for flag in ("", "1"):
+            with self.subTest(mock_ok=flag), mock.patch.object(api, "build_agents") as fallback, \
+                 self.assertRaises(api.HTTPException) as exc:
+                self._analyze(RuntimeError("detalle interno del proveedor"), mock_ok=flag)
+            self.assertEqual(exc.exception.status_code, 503)
+            self.assertNotIn("detalle interno", exc.exception.detail)
+            fallback.assert_not_called()
+
+    def test_incomplete_or_malformed_plan_is_unavailable(self):
+        import api
+        for response in ({}, {**self.valid, "plan": " "}, {**self.valid, "recommendations": []},
+                         {**self.valid, "recommendations": [None]},
+                         {**self.valid, "recommendations": [{**self.recommendation, "campaign_id": "99"}]}):
+            with self.subTest(response=response), self.assertRaises(api.HTTPException) as exc:
+                self._analyze(response)
+            self.assertEqual(exc.exception.status_code, 503)
+
+    def test_openai_429_is_never_a_plan_or_automatically_retried(self):
+        import io
+        import api
+        from zero.memory import SessionMemory
+
+        env = {"ANTHROPIC_API_KEY": "whatsapp", "OPENAI_API_KEY": "test", "LOCAL_MODEL": "qwen3:14b"}
+        for code, kind, message in (
+            ("credit_balance_exhausted", "insufficient_quota", "recargue"),
+            ("insufficient_quota", "insufficient_quota", "cuota"),
+            ("rate_limit_exceeded", "tokens", "temporal"),
+            (None, None, "si persiste"),
+        ):
+            body = json.dumps({"error": {"code": code, "type": kind, "message": "privado"}})
+            error = urllib.error.HTTPError("https://api.openai.com/v1/chat/completions", 429,
+                                           "Too Many Requests", {}, io.BytesIO(body.encode()))
+            with self.subTest(code=code), mock.patch.dict(os.environ, env, clear=True), \
+                 mock.patch.object(api, "make_memory", return_value=SessionMemory()), \
+                 mock.patch.object(api, "_client_meta_cfg", return_value={}), \
+                 mock.patch.object(api, "_safe_campaigns", return_value=([self.active], "live", None)), \
+                 mock.patch("zero.telemetry.registrar"), \
+                 mock.patch("urllib.request.urlopen", side_effect=error) as request, \
+                 self.assertRaises(api.HTTPException) as exc:
+                api.optimize_campaigns("acme")
+            self.assertEqual(exc.exception.status_code, 503)
+            self.assertIn(message, exc.exception.detail)
+            self.assertNotIn("privado", exc.exception.detail)
+            self.assertNotIn("https://", exc.exception.detail)
+            request.assert_called_once()
+            self.assertEqual(request.call_args.args[0].full_url, error.url)
+            self.assertEqual(json.loads(request.call_args.args[0].data)["model"], "gpt-4o-mini")
+
+    def test_mock_is_never_a_campaign_plan(self):
+        import api
+        with self.assertRaises(api.HTTPException) as exc:
+            self._analyze(self.valid, mode="mock")
+        self.assertEqual(exc.exception.status_code, 503)
 
     def test_unavailable_or_empty_account_skips_agent(self):
         import api

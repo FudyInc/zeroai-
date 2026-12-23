@@ -13,7 +13,7 @@ import { rise, fade, surface, stagger, staggerDense } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { PaidAdsPanel } from '../components/PaidAdsPanel'
 import { useClientLabel } from '../lib/clientLabels'
-import { budgetPace, campaignReview } from '../lib/ads'
+import { budgetPace, campaignReview, validCampaignPlan } from '../lib/ads'
 
 const FILTERS = [
   { value: 'todas', label: 'Todas' },
@@ -71,7 +71,11 @@ export default function Campanas() {
   const [showPlan, setShowPlan] = useState(false)
   const [syncBusy, setSyncBusy] = useState(false)
   const plan = useQuery({
-    queryKey: ['campaign-plan', client], queryFn: () => api.optimizeCampaigns(client),
+    queryKey: ['campaign-plan', client], queryFn: async () => {
+      const result = await api.optimizeCampaigns(client)
+      if (!validCampaignPlan(result)) throw new Error('El motor no entregó un plan válido. Reintenta en unos minutos.')
+      return result
+    },
     enabled: false, retry: false,
   })
   const optBusy = showPlan && plan.isFetching
@@ -162,7 +166,7 @@ export default function Campanas() {
             </motion.div>
           )}
           {showCfg && <ClientConfig key={client} client={client} onClose={() => setShowCfg(false)} />}
-          {showPlan && !optBusy && plan.error && <Card role="alert" className="p-4 text-sm">No se pudo preparar el plan. {plan.error.message} <Button variant="soft" onClick={optimize}>Reintentar análisis</Button></Card>}
+          {showPlan && !optBusy && plan.error && <Card role="alert" className="p-4 text-sm">No se pudo preparar el plan. {plan.error.message} <Button variant="soft" disabled={!!analysisUnavailable} onClick={optimize}>Reintentar análisis</Button></Card>}
           {opt && <OptimizePanel opt={opt} onClose={() => setShowPlan(false)} />}
         </section>
       )}
@@ -415,7 +419,7 @@ function OptimizePanel({ opt, onClose }) {
       <div className="flex items-center justify-between">
         <SectionTitle className="flex items-center gap-2"><Sparkles size={16} className="text-gold-deep" /> Plan de optimización</SectionTitle>
         <div className="flex items-center gap-2">
-          <Badge color={opt.mode === 'live' ? '#16a34a' : '#94a3b8'}>{opt.mode === 'live' ? 'modelo real' : 'mock'}</Badge>
+          {opt.mode === 'live' && <Badge color="#16a34a">modelo real</Badge>}
           <Button variant="ghost" onClick={onClose} aria-label="Cerrar plan"><X size={15} /></Button>
         </div>
       </div>

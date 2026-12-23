@@ -82,3 +82,12 @@ export function campaignReview(summary, now = new Date()) {
   if (summary.leads > 0 && summary.cpl_clp > summary.good_cpl_clp) return { title: 'Revisa el costo por consulta', detail: `Este mes cada consulta costó en promedio ${money(summary.cpl_clp)}. El objetivo es ${money(summary.good_cpl_clp)}.` }
   return { title: 'Sigue el rendimiento de tus campañas', detail: summary.leads ? 'El gasto va dentro del ritmo previsto y el costo promedio por consulta está dentro del objetivo.' : 'Todavía no se registran consultas este mes. Puedes revisar los anuncios que están circulando.' }
 }
+
+// También protege la pantalla si el servidor anterior devuelve notas de error con HTTP 200.
+export function validCampaignPlan(data) {
+  const text = (value) => typeof value === 'string' && value.trim().length > 0
+  return data?.mode === 'live' && text(data.plan) &&
+    Array.isArray(data.recommendations) && data.recommendations.length > 0 &&
+    data.recommendations.every((r) => text(r?.name) && text(r.reason) &&
+      ['scale', 'reallocate', 'pause', 'keep'].includes(r.action))
+}

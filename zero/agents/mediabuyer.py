@@ -17,7 +17,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..backends import extract_json
+from ..backends import OpenAILimit, extract_json
 from ..config import MEDIABUYER_LOW_CTR_PCT, MEDIABUYER_MIN_IMPRESSIONS
 from ..contracts import AgentResponse, TaskPayload
 from .base import BaseAgent
@@ -88,6 +88,11 @@ class MediaBuyer(BaseAgent):
     # El prompt va acá y no en prompts/mediabuyer.md porque aquel describe la tarea de
     # campañas con su propio formato de salida; mezclar dos contratos en un prompt es
     # pedirle al modelo que adivine cuál toca.
+
+    def _backend_error(self, task: TaskPayload, error: Exception) -> AgentResponse:
+        if isinstance(error, OpenAILimit):
+            return AgentResponse(task.task_id, self.name, "error", {"openai_limit": error.kind}, str(error))
+        return super()._backend_error(task, error)
 
     def run(self, task: TaskPayload) -> AgentResponse:
         if task.data.get("action") == "improve_ad" and not self.mock:

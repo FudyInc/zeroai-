@@ -23,7 +23,7 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), '..')
 // (archivo, endpoint que consume) — los cuatro consumidores de _agent_op al 2026-09-08.
 const PANTALLAS = [
   ['pages/Forecast.jsx', 'GET /api/forecast'],
-  ['pages/Campanas.jsx', 'POST /api/campaigns/optimize'],
+  ['pages/Campanas.jsx', 'GET /api/campaigns/optimize'],
   ['pages/Vender.jsx', 'POST /api/pitch'],
   ['components/AgentTester.jsx', 'POST /api/whatsapp/simulate'],
 ]

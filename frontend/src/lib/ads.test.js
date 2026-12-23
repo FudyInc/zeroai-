@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { campaignReview, budgetPace, firstOfMonthChile, money, num, todayChile, VERDICT, visiblePaidAds } from './ads.js'
+import { validCampaignPlan, campaignReview, budgetPace, firstOfMonthChile, money, num, todayChile, VERDICT, visiblePaidAds } from './ads.js'
 
 test('el mes se calcula en hora de Chile, no del navegador', () => {
   // 2026-12-01 02:00 UTC = 2026-11-30 23:00 en Santiago (UTC-3 en verano).
@@ -91,4 +91,15 @@ test('la revisión prioriza fallos, exceso real y falta de campañas antes de pr
   assert.match(review({ cpl_clp: 6500 }), /costo/)
   assert.match(campaignReview({ ...base, leads: 0 }, date).detail, /Todavía/)
   assert.match(review({}), /Sigue/)
+})
+
+test('solo se muestra un plan real con recomendaciones utilizables', () => {
+  const plan = { mode: 'live', plan: 'Comparar dos textos', recommendations: [
+    { name: 'Campaña A', action: 'keep', reason: 'Faltan consultas' },
+  ] }
+  assert.equal(validCampaignPlan(plan), true)
+  for (const change of [{ mode: 'mock' }, { plan: '  ' }, { plan: 'backend falló: local backend unreachable at https://api.openai.com/v1: HTTP Error 429: Too Many Requests', recommendations: [] },
+    { recommendations: null }, { recommendations: [null] }, { recommendations: [{ action: 'otra' }] }]) {
+    assert.equal(validCampaignPlan({ ...plan, ...change }), false)
+  }
 })
