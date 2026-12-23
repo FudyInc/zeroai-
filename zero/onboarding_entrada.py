@@ -168,6 +168,13 @@ def columnas_de_precio(cells: List[Any]) -> List[int]:
     return out
 
 
+def _es_encabezado(cells: List[Any]) -> bool:
+    """¿Es el encabezado de un catálogo? Una columna de precio y otra conocida."""
+    index, _, _, errors, _ = ob.map_headers("catalogo", cells)
+    return bool(columnas_de_precio(cells) and
+                (set(index) | {e["columna"] for e in errors}) - {"precio"})
+
+
 def iva_del_encabezado(value: Any) -> Optional[bool]:
     """True «Precio c/IVA», False «Precio neto»; None si el encabezado no lo dice."""
     norm = ob._header_norm(value)
@@ -188,10 +195,7 @@ def reconocer(table: ob.Table) -> Tuple[Optional[str], int]:
         index, _, _, errors, _ = ob.map_headers("faq", cells)
         if len(index) + len(errors) == 2:
             return "faq", i
-        precios = columnas_de_precio(cells)
-        index, _, _, errors, _ = ob.map_headers("catalogo", cells)
-        otras = set(index) - {"precio"} | {e["columna"] for e in errors} - {"precio"}
-        if precios and otras:
+        if _es_encabezado(cells):
             ajena = {ob._header_norm(c) for c in cells} & ONBOARDING_NOT_CATALOG_HEADERS
             return (None if ajena else "catalogo"), i
     for i, cells in enumerate(filas[:ONBOARDING_HEADER_SCAN_ROWS]):
@@ -205,6 +209,8 @@ def reconocer(table: ob.Table) -> Tuple[Optional[str], int]:
 
 _P = re.compile(r"^(?:p|pregunta|q)\s*\d*\s*[:.)-]\s*(.+)$", re.IGNORECASE)
 _R = re.compile(r"^(?:r|respuesta|a)\s*\d*\s*[:.)-]\s*(.+)$", re.IGNORECASE)
+# «Perno desde $700», «Tubo 2 x $1.000»: el monto no es el precio de una unidad. Se pregunta.
+_PRECIO_CONDICIONADO = re.compile(r"(?i)[\s(]*\b(desde|hasta|entre|aprox\w*|\d+\s*(?:x|por))\W*$")
 _CON_PRECIO = re.compile(r"^(?P<nombre>[^$]*[^\W\d_][^$]*?)[\s.…:·|–-]*(?P<precio>\$\s*\d[\d.,]*)$")
 
 
@@ -234,8 +240,12 @@ def leer_texto(texto: str) -> Dict[str, List[Dict[str, Any]]]:
             continue
         precio = _CON_PRECIO.match(linea)
         if precio and not _clave_negocio(precio["nombre"].split()[0]) and not titulo:
-            out["catalogo"].append({"fila": n, "nombre": precio["nombre"].strip(" .:-–|"),
-                                    "precio": precio["precio"], "_linea_texto": linea})
+            nombre, monto = precio["nombre"], precio["precio"]
+            condicion = _PRECIO_CONDICIONADO.search(nombre)
+            if condicion and nombre[:condicion.start()].strip(" .:-–|"):
+                nombre, monto = nombre[:condicion.start()], f"{condicion[1]} {monto}"
+            out["catalogo"].append({"fila": n, "nombre": nombre.strip(" .:-–|"),
+                                    "precio": monto, "_linea_texto": linea})
             continue
         dato, sep, valor = linea.partition(": ")
         if titulo:
@@ -316,6 +326,7 @@ class _Analisis:
         self.no_entran: List[Dict[str, Any]] = []
         self.filas: Dict[str, List[Dict[str, Any]]] = {t: [] for t in TIPOS}
         self.iva: Dict[str, Optional[bool]] = {}     # lo que dice cada columna de precio usada
+        self.listas: Dict[str, str] = {}             # y de dónde salió, para nombrarla al preguntar
 
     def preguntar(self, qid: str, texto: str, opciones: List[Dict[str, str]], origen: str,
                   grupo: str, precio: bool = False) -> str:
@@ -405,19 +416,34 @@ def _elegir_columnas(a: _Analisis, hid: str, tipo: str, cells: List[Any], datos:
 def _catalogo(a: _Analisis, hid: str, origen: str, index: Dict[str, int], cells: List[Any],
               datos: ob.Table, info: Dict[str, Any], es_csv: bool) -> None:
     # Las respuestas sobre precios valen para ESA columna: si se elige otra, se pregunta de nuevo.
-    pid = f"{hid}c{index['precio']}"
+    columna = index["precio"]
+    pid = f"{hid}c{columna}"
+    a.iva[pid] = iva_del_encabezado(cells[columna] if columna < len(cells) else "")
+    a.listas[pid] = origen
     titulos: List[str] = []
     ilegibles: List[Tuple[int, Dict[str, Any], Any, str]] = []
     listas: List[Dict[str, Any]] = []
     encabezado = [_limpio(c) for c in cells]
     nombres = [_limpio(raw[index["nombre"]]) for _, raw in datos if index["nombre"] < len(raw)]
     todo_mayusculas = sum(n.isupper() for n in nombres) * 2 > len(nombres)
+    otra_tabla = 0
     for fila, raw in datos:
         limpias = [_limpio(c) for c in raw]
         llenas = [c for c in limpias if c]
-        if not llenas or limpias == encabezado:
+        if not llenas:
+            continue
+        if limpias == encabezado:
+            otra_tabla = 0
             continue
         donde = f"{origen}, fila {fila}"
+        # Otra tabla más abajo, con otras columnas: sus precios pueden ser otra cosa (USD, costo).
+        if _es_encabezado(raw):
+            otra_tabla = fila
+        if otra_tabla:
+            if fila != otra_tabla:
+                a.fuera(donde, " · ".join(llenas), f"está en otra tabla que empieza en la fila {otra_tabla} con "
+                        "otras columnas; ponla en su propia hoja y súbela otra vez")
+            continue
         row: Dict[str, Any] = {"fila": fila}
         for col in ONBOARDING_COLUMNS["catalogo"]:
             i = index.get(col)
@@ -481,7 +507,11 @@ def _catalogo(a: _Analisis, hid: str, origen: str, index: Dict[str, int], cells:
             listas = [r for r in listas if r not in bajos]
     listas.sort(key=lambda r: r["fila"])
     for row in listas:
+        row["_lista"] = pid
         a.agregar("catalogo", row, f"{origen}, fila {row['fila']}")
+    if otra_tabla:
+        info["avisos"].append(f"en la fila {otra_tabla} empieza otra tabla con otras columnas y no se usó; "
+                              "ponla en su propia hoja")
 
 
 def _hoja_tabla(a: _Analisis, hid: str, origen: str, hoja: Dict[str, Any], info: Dict[str, Any]) -> None:
@@ -530,8 +560,6 @@ def _hoja_tabla(a: _Analisis, hid: str, origen: str, hoja: Dict[str, Any], info:
     info["columnas"] = [{"encabezado": _nombre_columna(cells, [], i), "columna": c} for c, i in index.items()]
     info["ignoradas"] = [_limpio(c) for i, c in enumerate(cells) if i not in index.values() and _limpio(c)]
     if elegido == "catalogo":
-        columna = index["precio"]
-        a.iva[f"{hid}c{columna}"] = iva_del_encabezado(cells[columna] if columna < len(cells) else "")
         _catalogo(a, hid, origen, index, cells, datos, info, bool(hoja.get("csv")))
         return
     for fila, raw in datos:
@@ -557,7 +585,6 @@ def _hoja_texto(a: _Analisis, hid: str, origen: str, hoja: Dict[str, Any], info:
     if partes["catalogo"]:
         tabla = [(r["fila"], [r["nombre"], r["precio"]]) for r in partes["catalogo"]]
         info["avisos"].append(f"{len(tabla)} líneas con precio se leyeron como productos")
-        a.iva[hid] = None
         _catalogo(a, hid, origen, {"nombre": 0, "precio": 1}, [], tabla, info, False)
     for r in partes["faq"]:
         donde = f"{origen}, línea {r['fila']}"
@@ -571,6 +598,16 @@ def _hoja_texto(a: _Analisis, hid: str, origen: str, hoja: Dict[str, Any], info:
 
 def _unir(a: _Analisis, tipo: str) -> Dict[str, Dict[str, Any]]:
     """Una fila por clave. Repetidas iguales se juntan; distintas, se pregunta cuál vale."""
+    if tipo == "catalogo":
+        # El mismo producto con SKU en una lista y sin SKU en otra es uno solo.
+        con_sku: Dict[str, Dict[str, str]] = {}
+        for row in a.filas[tipo]:
+            if row.get("sku"):
+                con_sku.setdefault(ob._key(row["nombre"]), {})[_clave(tipo, row)] = row["sku"]
+        for row in a.filas[tipo]:
+            suyos = con_sku.get(ob._key(row["nombre"]), {})
+            if not row.get("sku") and len(suyos) == 1:
+                row["sku"] = next(iter(suyos.values()))
     grupos: Dict[str, List[Dict[str, Any]]] = {}
     for row in a.filas[tipo]:
         grupos.setdefault(_clave(tipo, row), []).append(row)
@@ -606,10 +643,37 @@ def _unir(a: _Analisis, tipo: str) -> Dict[str, Dict[str, Any]]:
     return out
 
 
-def _comparar(a: _Analisis, tipo: str, nuevas: Dict[str, Dict[str, Any]],
-              hoy: Dict[str, Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """Las filas finales de la sección y qué cambia frente a lo vigente."""
+def _emparejar_por_nombre(nuevas: Dict[str, Dict[str, Any]], hoy: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Reimportar una lista que ganó o perdió la columna SKU no duplica: si a uno de los dos
+    lados le falta el SKU y el nombre es único en ambos, es el mismo producto."""
+    def por_nombre(filas):
+        out: Dict[str, List[str]] = {}
+        for k, r in filas.items():
+            out.setdefault(ob._key(r["nombre"]), []).append(k)
+        return out
+    aqui, alla = por_nombre(nuevas), por_nombre(hoy)
+    out = {}
+    for k, r in nuevas.items():
+        nombre = ob._key(r["nombre"])
+        actual = alla.get(nombre, [])
+        if k not in hoy and len(actual) == 1 and len(aqui[nombre]) == 1:
+            vigente = hoy[actual[0]]
+            if not r.get("sku"):
+                k, r = actual[0], {**r, "sku": vigente["sku"]}
+            elif actual[0] == ob._catalog_id({"nombre": vigente["nombre"]}):
+                k = actual[0]
+        out[k] = r
+    return out
+
+
+def _comparar(a: _Analisis, tipo: str, nuevas: Dict[str, Dict[str, Any]], hoy: Dict[str, Dict[str, Any]],
+              con_iva: Optional[bool] = None, declarado: Optional[bool] = None
+              ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Las filas finales de la sección y qué cambia frente a lo vigente. `con_iva` es lo que
+    dicen los precios nuevos y `declarado` lo de los vigentes: conviven solo si coinciden."""
+    de_hoy: List[str] = []       # precios vigentes que se mantienen aunque el producto venga
     if tipo == "catalogo":
+        nuevas = _emparejar_por_nombre(nuevas, hoy)
         saltos = {k: r for k, r in nuevas.items() if k in hoy and hoy[k]["precio"] and not
                   1 / ONBOARDING_PRICE_JUMP_FACTOR < r["precio"] / hoy[k]["precio"] < ONBOARDING_PRICE_JUMP_FACTOR}
         if saltos:
@@ -623,8 +687,9 @@ def _comparar(a: _Analisis, tipo: str, nuevas: Dict[str, Dict[str, Any]],
                                 {"valor": "actual", "etiqueta": "No: mantener los de hoy"}], NOMBRES[tipo], "precios")
             if dada == "actual":
                 nuevas = {**nuevas, **{k: hoy[k] for k in saltos}}
+                de_hoy = list(saltos)
     faltantes = [k for k in hoy if k not in nuevas]
-    conservar = False
+    conservar = quitar_faltantes = False
     if nuevas and faltantes:
         ejemplos = ", ".join(_titulo(tipo, hoy[k])[:60] for k in faltantes[:4])
         dada = a.preguntar(f"actuales:{tipo}", f"El agente hoy usa {len(faltantes)} de «{NOMBRES[tipo]}» que no "
@@ -632,7 +697,24 @@ def _comparar(a: _Analisis, tipo: str, nuevas: Dict[str, Dict[str, Any]],
                            [{"valor": "conservar", "etiqueta": "Conservarlos y sumar lo nuevo"},
                             {"valor": "quitar", "etiqueta": "Quitarlos: esto es la lista completa"}],
                            NOMBRES[tipo], "actuales")
-        conservar = dada == "conservar"
+        conservar, quitar_faltantes = dada == "conservar", dada == "quitar"
+    quedan = de_hoy + (faltantes if conservar else [])
+    if quedan and con_iva is not None and con_iva != declarado:
+        nuevo = "con IVA incluido" if con_iva else "netos (sin IVA)"
+        quitar = {"valor": "quitar", "etiqueta": "Quitarlos y usar solo los precios nuevos"}
+        if declarado is None:
+            texto = f"Los precios nuevos son {nuevo}. ¿También los que el agente ya tenía y se mantienen ({len(quedan)})?"
+            opciones = [{"valor": "si", "etiqueta": "Sí, también"}, quitar]
+        else:
+            texto = (f"Lo que se mantiene del catálogo actual (productos: {len(quedan)}) tiene precios "
+                     f"{'netos (sin IVA)' if con_iva else 'con IVA incluido'} y los nuevos son {nuevo}. El agente usa "
+                     "una sola regla para todo el catálogo: quítalos, o vuelve y sube todo con el mismo tipo de precio.")
+            opciones = [quitar]
+        if a.preguntar(f"iva_vigentes:{'si' if con_iva else 'no'}:{len(quedan)}", texto, opciones,
+                       NOMBRES[tipo], "precios") == "quitar":
+            conservar, quitar_faltantes = False, True
+            nuevas = {k: r for k, r in nuevas.items() if k not in de_hoy}
+            faltantes = [k for k in hoy if k not in nuevas]
     # Se conserva el orden vigente; lo nuevo va al final. Así una corrección no reordena la ficha.
     finales = {k: nuevas.get(k, hoy[k]) for k in hoy if k in nuevas or conservar}
     finales.update({k: r for k, r in nuevas.items() if k not in finales})
@@ -645,30 +727,60 @@ def _comparar(a: _Analisis, tipo: str, nuevas: Dict[str, Dict[str, Any]],
     return (list(finales.values()) if nuevas else []), {
         "total": len(finales) if nuevas else len(hoy), "hoy": len(hoy), "recibidas": len(nuevas),
         "nuevas": len(alta), "cambian": len(cambian), "sin_cambio": len(nuevas) - len(alta) - len(cambian),
-        "se_quitan": 0 if conservar or not nuevas else len(faltantes),
+        "se_quitan": len(faltantes) if quitar_faltantes and nuevas else 0,
         "muestra": [{**ver(k, r), "detalle": " · ".join(str(r[c]) for c in ("unidad", "categoria", "sku", "stock",
                                                                                 "descripcion") if r.get(c))
                      if tipo == "catalogo" else "", "estado": "nueva" if k in alta else
                      "cambia" if k in cambian else "igual"} for k, r in list(nuevas.items())[:ONBOARDING_MAX_DETAIL]],
         "detalle_cambios": [{"titulo": _titulo(tipo, nuevas[k]), "antes": _linea(tipo, hoy[k])[2:],
                              "ahora": _linea(tipo, nuevas[k])[2:]} for k in cambian[:ONBOARDING_MAX_DETAIL]],
-        "detalle_se_quitan": [] if conservar or not nuevas else
-                             [_titulo(tipo, hoy[k]) for k in faltantes[:ONBOARDING_MAX_DETAIL]],
+        "detalle_se_quitan": [_titulo(tipo, hoy[k]) for k in faltantes[:ONBOARDING_MAX_DETAIL]]
+                             if quitar_faltantes and nuevas else [],
     }
 
 
 def _iva(a: _Analisis, declarado: Optional[bool]) -> Optional[bool]:
-    """¿Los precios incluyen IVA? Lo dice el encabezado, o ya estaba declarado y nada lo
-    contradice; si no, se pregunta. Suponerlo mal es decir un precio 19 % equivocado."""
-    dicho = set(a.iva.values())
-    if len(dicho) == 1 and None not in dicho and declarado in (None, *dicho):
-        return dicho.pop()
-    if dicho <= {None} and declarado is not None:
+    """¿Los precios nuevos incluyen IVA? Lo dice el encabezado, o ya estaba declarado y nada lo
+    contradice; si no, se pregunta. Suponerlo mal es decir un precio 19 % equivocado.
+    El agente tiene UNA regla para todo el catálogo: una lista con IVA y otra neta no se
+    mezclan ni se convierten; la persona elige una y la otra queda fuera, a la vista."""
+    usadas = {r["_lista"] for r in a.filas["catalogo"]}
+    por = {k: v for k, v in a.iva.items() if k in usadas}
+    if not por:
         return declarado
-    dada = a.preguntar("iva:" + ".".join(a.iva), "¿Los precios del catálogo ya incluyen IVA?",
-                       [{"valor": "si", "etiqueta": "Sí, es el precio final"},
-                        {"valor": "no", "etiqueta": "No, son precios netos"}], NOMBRES["catalogo"], "precios")
-    return {"si": True, "no": False}.get(dada)
+    def confirmar(listas: List[str]) -> Optional[bool]:
+        cuales = "del catálogo" if len(listas) == len(por) else "de " + ", ".join(f"«{a.listas[k]}»" for k in listas)
+        dada = a.preguntar("iva:" + ".".join(listas), f"¿Los precios {cuales} ya incluyen IVA?",
+                           [{"valor": "si", "etiqueta": "Sí, es el precio final"},
+                            {"valor": "no", "etiqueta": "No, son precios netos"}], NOMBRES["catalogo"], "precios")
+        return {"si": True, "no": False}.get(dada)
+    mudas = [k for k, v in por.items() if v is None]
+    if len(mudas) == len(por) and declarado is not None:
+        return declarado
+    if mudas:
+        dicho = confirmar(mudas)
+        if dicho is None:
+            return None
+        por.update({k: dicho for k in mudas})
+    if len(set(por.values())) == 1:
+        unico = next(iter(por.values()))
+        return unico if mudas or declarado in (None, unico) else confirmar(list(por))
+    def nombres(valor: bool) -> str:
+        return ", ".join(f"«{a.listas[k]}»" for k, v in por.items() if v is valor)
+    elegida = {"si": True, "no": False}.get(a.preguntar(
+        "iva_mezcla:" + ".".join(f"{k}{'s' if v else 'n'}" for k, v in por.items()),
+        f"Hay precios con IVA incluido ({nombres(True)}) y precios netos ({nombres(False)}). El agente usa una sola "
+        "regla para todo el catálogo. ¿Con cuáles sigo? Para usar todos, deja la planilla con un solo tipo de precio.",
+        [{"valor": "si", "etiqueta": "Solo los que incluyen IVA"}, {"valor": "no", "etiqueta": "Solo los netos"}],
+        NOMBRES["catalogo"], "precios"))
+    if elegida is None:
+        return None
+    for r in a.filas["catalogo"]:
+        if por[r["_lista"]] is not elegida:
+            a.fuera(r["_origen"], f"{r['nombre']}: {_valor('catalogo', r)}",
+                    ("precio con IVA" if por[r["_lista"]] else "precio neto") + "; elegiste usar solo los otros")
+    a.filas["catalogo"] = [r for r in a.filas["catalogo"] if por[r["_lista"]] is elegida]
+    return elegida
 
 
 def huella(ficha: str, precios: Dict[str, Any]) -> str:
@@ -707,10 +819,12 @@ def analizar(fuentes: List[Dict[str, Any]], respuestas: Dict[str, str], ficha: s
 
     filas: Dict[str, List[Dict[str, Any]]] = {}
     entendido: Dict[str, Any] = {}
+    con_iva = _iva(a, iva_declarado)       # antes de unir: puede dejar fuera una lista entera
     for tipo in TIPOS:
-        filas[tipo], entendido[tipo] = _comparar(a, tipo, _unir(a, tipo), vigentes(tipo, ficha, precios))
-
-    con_iva = _iva(a, iva_declarado) if filas["catalogo"] else iva_declarado
+        filas[tipo], entendido[tipo] = _comparar(a, tipo, _unir(a, tipo), vigentes(tipo, ficha, precios),
+                                                 con_iva, iva_declarado)
+    if not filas["catalogo"]:
+        con_iva = iva_declarado
 
     por_nombre: Dict[str, set] = {}
     for r in filas["catalogo"]:
@@ -729,7 +843,8 @@ def analizar(fuentes: List[Dict[str, Any]], respuestas: Dict[str, str], ficha: s
         esta = any(re.search(rf"\b{re.escape(ob._header_norm(p))}\b", texto_final) for p in palabras)
         if clave == "descripcion":   # una presentación rara vez dice «descripción»: basta una frase suelta
             esta = esta or bool(ob.manual_text(ficha)) or any(
-                not r.get("dato") and len(r["valor"]) >= 40 for r in filas["negocio"])
+                not r.get("dato") and len(r["valor"]) >= 40
+                for r in (filas["negocio"] or vigentes("negocio", ficha, precios).values()))
         if escrito or not esta:
             faltan.append({"clave": clave, "etiqueta": etiqueta, "respuesta": escrito,
                            "error": rechazo(escrito) if escrito else ""})

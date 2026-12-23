@@ -330,7 +330,11 @@ def parse_clp(value: Any) -> int:
             raise ValueError("el precio en pesos no lleva decimales")
         number = int(value)
     else:
-        text = re.sub(r"(?i)\s|\$|clp|pesos?", "", str(value or ""))
+        text = re.sub(r"(?i)\$|clp|pesos?", " ", str(value or "")).strip()
+        text = re.sub(r"\s*[.,]\s*-$", "", text)      # «8.990.-», la forma chilena de cerrar un monto
+        if re.search(r"\d\s+\d", text):             # «8990 12990» son dos precios, no uno de nueve cifras
+            raise ValueError("hay más de un número en el precio: deja solo uno, por ejemplo 12990")
+        text = re.sub(r"\s", "", text)
         if not text:
             raise ValueError("falta el precio: completa la celda con el valor en pesos")
         if not re.fullmatch(r"[0-9](?:[0-9.,]*[0-9])?", text):
