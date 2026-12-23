@@ -1,39 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, CheckCircle2 } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, CircleHelp, FileCheck2, MessageCircle, MessageCircleQuestion, Unplug, Wallet } from 'lucide-react'
 import { api } from '../lib/api'
 import { canSeePage } from '../lib/roles'
-import { humanChats, openAttentionCases, showsAttentionQueue } from '../lib/whatsapp-attention'
-import { Button, Card, Eyebrow, Skeleton } from './ui'
-
-const usd = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'USD', currencyDisplay: 'code' })
+import { showsAttentionQueue } from '../lib/whatsapp-attention'
+import { todayHeading, todayItems } from '../lib/hoy'
+import { Button, Card, Eyebrow, SectionTitle, Skeleton } from './ui'
 
 function useTodayQuery(queryKey, queryFn, enabled, refetchInterval = 30_000) {
   return useQuery({ queryKey, queryFn, enabled, refetchInterval, retry: false })
 }
 
-function metric(queries, read) {
-  const failed = queries.find(query => query.isError)
-  if (failed) return { text: 'No se pudo consultar', retry: failed.refetch }
-  if (queries.some(query => query.isPending)) return { loading: true }
-  return read() || { text: 'Dato no disponible' }
-}
+const ICONS = { connection: Unplug, balance: Wallet, cases: MessageCircleQuestion, chats: MessageCircle, drafts: FileCheck2 }
 
-function balance(data) {
-  if (data?.state === 'empty') return { text: 'Sin registrar' }
-  if (data?.state === 'billing_stale') return { text: 'Saldo sin actualizar' }
-  if (data?.state === 'unavailable') return { text: 'Consumo no disponible' }
-  if (!Number.isFinite(data?.available) || !(data.capacity > 0)) return null
-  const estimated = ['estimated', 'estimated_local', 'billing_local'].includes(data.state)
-  const low = data.available / data.capacity <= 0.3
-  return {
-    text: usd.format(data.available),
-    detail: [estimated ? 'Estimado' : data.state === 'recorded' ? 'Registrado' : 'Verificado', low && 'saldo bajo'].filter(Boolean).join(' · '),
-    ok: !low,
-  }
-}
-
-function Action({ to, children }) {
+function Action({ to, variant = 'soft', children }) {
   // BrowserRouter cambia la ruta en el cliente. La sección ya montada puede
   // desplazarse en el próximo cuadro, como los accesos rápidos de WhatsApp.
   const scroll = event => {
@@ -41,7 +21,7 @@ function Action({ to, children }) {
     const id = to.split('#')[1]
     if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))
   }
-  return <Button asChild variant="soft" size="sm"><Link to={to} onClick={scroll}>
+  return <Button asChild variant={variant} size="sm"><Link to={to} onClick={scroll}>
     {children}<ArrowUpRight size={13} aria-hidden="true" />
   </Link></Button>
 }
@@ -72,79 +52,52 @@ export default function DashboardToday({ client, role }) {
     && Boolean(readiness.data?.number) && web.data.account === readiness.data.number
   const chats = useTodayQuery(['whatsapp-web-chats', client], () => api.whatsappWebChats(client), webReady, 10_000)
 
-  const cards = []
-  let connectionCard
-  if (canWhatsApp) {
-    const connectionSources = admin ? [integration] : []
-    if (isWeb || (!admin && !metaForRole)) connectionSources.push(web)
-    if (isWeb) connectionSources.push(readiness)
-    if (isMeta && metaConfigured) connectionSources.push(meta)
-    const connection = metric(connectionSources, () => {
-      if (isWeb) {
-        if (!readiness.data?.number) return { text: 'Falta vincular el número' }
-        if (web.data?.state === 'ready' && !webReady) return { text: 'Número distinto al del negocio' }
-        return { text: webReady ? 'Conectado' : 'Sin conexión', ok: webReady }
-      }
-      if (!isMeta) return null
-      if (!metaConfigured) return { text: 'Falta configurar Meta' }
-      if (admin && !integration.data?.whatsapp_webhook_ready) return { text: 'Webhook pendiente' }
-      return { text: meta.data?.cloud_api_ready ? 'Conectado a Meta' : 'Conexión pendiente', ok: meta.data?.cloud_api_ready === true }
-    })
-
-    const review = hasCases ? metric([cases], () => {
-      if (!Array.isArray(cases.data?.items)) return null
-      const count = openAttentionCases(cases.data.items).length
-      return { text: count + (count === 1 ? ' caso abierto' : ' casos abiertos'), ok: count === 0 }
-    }) : null
-    const inbox = webReady ? metric([chats], () => {
-      if (!Array.isArray(chats.data?.chats)) return null
-      const count = humanChats(chats.data.chats, readiness.data.response_mode).length
-      return { text: count + (count === 1 ? ' chat pendiente' : ' chats pendientes'), ok: count === 0 }
-    }) : null
-    const attention = [review, inbox].filter(Boolean)
-    if (!attention.length && !isMeta) attention.push(connection.loading
-      ? { loading: true }
-      : { text: 'Bandeja no disponible' })
-    if (attention.length > 0) cards.push({
-      title: 'Atención humana', results: attention,
-      actions: [
-        ...(review ? [['Ver casos', '/whatsapp?tab=atencion#wa-atencion']] : []),
-        ...(inbox ? [['Ver chats', '/whatsapp?tab=bandeja#wa-bandeja']] : []),
-        ...(!review && !inbox ? [['Abrir WhatsApp', '/whatsapp']] : []),
-      ],
-    })
-    connectionCard = { title: 'Conexión WhatsApp', results: [connection], actions: [['Revisar conexión',
-      admin && isMeta && !metaConfigured ? '/config' : '/whatsapp']] }
-  }
-  if (canApprove) cards.push({
-    title: 'Por aprobar', actions: [['Revisar borradores', '/aprobar']],
-    results: [metric([pending], () => Array.isArray(pending.data) && {
-      text: pending.data.length + (pending.data.length === 1 ? ' borrador' : ' borradores'), ok: pending.data.length === 0,
-    })],
+  const today = todayItems({
+    admin, canWhatsApp, canApprove, hasCases, hasCredit, isWeb, isMeta, metaConfigured, webReady,
+    queries: { pending, cases, credit, integration, web, readiness, meta, chats },
   })
-  if (connectionCard) cards.push(connectionCard)
-  if (hasCredit) cards.push({
-    title: 'Saldo del motor', actions: [['Ver saldo', '/whatsapp']], results: [metric([credit], () => balance(credit.data))],
-  })
+  const { featured, rest } = today
 
-  if (cards.every(card => card.results.every(result => result.ok))) return (
-    <Card className="flex items-center gap-2.5 px-5 py-4 text-sm font-medium" role="status">
-      <CheckCircle2 size={17} className="text-gold-deep" aria-hidden="true" /> Todo al día
-    </Card>
-  )
-  return <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(' + cards.length + ', minmax(0, 1fr))' }}>
-    {cards.map(({ title, results, actions }) => <Card key={title} className="flex flex-col items-start p-5">
-      <Eyebrow>{title}</Eyebrow>
-      <div className="my-3 grow space-y-1.5">
-        {results.map((result, index) => result.loading
-          ? <div key={index} role="status"><span className="sr-only">Cargando {title}</span><Skeleton className="h-6 w-28" /></div>
-          : <div key={index}>
-              <div className="font-display font-semibold text-lg leading-tight tracking-tight text-brand tabular-nums">{result.text}</div>
-              {result.detail && <p className="text-xs text-pewter mt-1">{result.detail}</p>}
-              {result.retry && <Button variant="link" size="sm" onClick={() => result.retry()}>Reintentar</Button>}
-            </div>)}
-      </div>
-      <div className="flex flex-wrap gap-2">{actions.map(([label, to]) => <Action key={label} to={to}>{label}</Action>)}</div>
-    </Card>)}
+  return <div className="grid gap-4">
+    <SectionTitle><span role="status">{todayHeading(today)}</span></SectionTitle>
+    {featured.length > 0 && <Card className="overflow-hidden p-0">
+      <ul className="divide-y divide-zinc-900/[0.07] dark:divide-white/[0.08]">
+        {featured.map(item => <Featured key={item.key} item={item} />)}
+      </ul>
+    </Card>}
+    {rest.length > 0 && <Card className="px-6 py-4">
+      <ul aria-label="Sin acción necesaria" className="flex flex-wrap gap-x-8 gap-y-2.5 text-sm text-zinc-600">
+        {rest.map(item => <li key={item.key} className="flex items-center gap-2">
+          {item.level === 'loading'
+            ? <><Skeleton className="size-4 rounded-full" /> Consultando {item.title.toLowerCase()}…</>
+            : <>{item.level === 'ok'
+                ? <CheckCircle2 size={15} className="shrink-0 text-gold-deep" aria-hidden="true" />
+                : <CircleHelp size={15} className="shrink-0 text-pewter" aria-hidden="true" />}
+              <span className="tabular-nums">{item.text}</span></>}
+        </li>)}
+      </ul>
+    </Card>}
   </div>
+}
+
+// Fila destacada: rojo si el agente puede dejar de atender, dorado si espera a una
+// persona, y gris con borde punteado si no se pudo comprobar.
+function Featured({ item }) {
+  const unknown = item.level === 'unknown'
+  const Icon = unknown ? CircleHelp : ICONS[item.key]
+  const tone = unknown ? 'border-dashed border-zinc-400 text-zinc-600'
+    : item.urgent ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-champagne/60 bg-champagne/25 text-gold-deep dark:border-champagne/25 dark:bg-champagne/10'
+  return <li className={'flex items-center gap-5 px-6 ' + (unknown ? 'py-4' : 'py-5')}>
+    <span className={'grid size-11 shrink-0 place-items-center rounded-control border ' + tone}><Icon size={20} aria-hidden="true" /></span>
+    <div className="min-w-0 flex-1">
+      <Eyebrow>{item.title}</Eyebrow>
+      <p className={'mt-1 font-display font-bold leading-tight tracking-tight tabular-nums ' +
+        (unknown ? 'text-base text-zinc-700' : 'text-xl ' + (item.urgent ? 'text-rose-700' : 'text-brand'))}>{item.text}</p>
+      {item.detail && <p className="mt-1 text-sm text-zinc-600">{item.detail}</p>}
+    </div>
+    <div className="flex shrink-0 gap-2">
+      {item.retry && <Button variant="outline" size="sm" onClick={() => item.retry()}>Reintentar</Button>}
+      {item.actions?.map(([label, to]) => <Action key={label} to={to} variant={unknown ? 'soft' : 'primary'}>{label}</Action>)}
+    </div>
+  </li>
 }

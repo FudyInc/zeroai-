@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import logging
 import math
@@ -620,7 +621,8 @@ def _guard_event_send(context, body, client_id):
                           _max_age(message)}
 
 
-def _bridge_request(path, body=None, client_id=None):
+def _bridge_target(client_id=None) -> tuple[str, str]:
+    """(URL base, secreto) del puente de este cliente; siempre en localhost."""
     secret = os.environ.get("WHATSAPP_WEB_BRIDGE_TOKEN", "")
     if len(secret) < 32:
         raise RuntimeError("Falta configurar WHATSAPP_WEB_BRIDGE_TOKEN")
@@ -634,6 +636,11 @@ def _bridge_request(path, body=None, client_id=None):
         base = os.environ.get("WHATSAPP_WEB_BRIDGE_URL", "http://127.0.0.1:8810").rstrip("/")
     if not base.startswith("http://127.0.0.1:") and not base.startswith("http://localhost:"):
         raise RuntimeError("El puente de WhatsApp Web debe usar localhost")
+    return base, secret
+
+
+def _bridge_request(path, body=None, client_id=None):
+    base, secret = _bridge_target(client_id)
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(
         base + path, data=data,
@@ -652,6 +659,74 @@ def _bridge_request(path, body=None, client_id=None):
                            (f" · {detail}" if detail else "")) from exc
     except urllib.error.URLError as exc:
         raise RuntimeError("Puente WhatsApp Web sin conexión") from exc
+
+
+class ChatPhotoError(RuntimeError):
+    """La foto no se puede entregar; `status` es el código HTTP para el panel."""
+
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status = status
+
+
+_PHOTO_TOO_BIG = "La foto supera el tamaño permitido"
+_PHOTO_ERRORS = {
+    400: "Id de chat o de mensaje inválido",
+    404: "Esta foto ya no está disponible en WhatsApp",
+    413: _PHOTO_TOO_BIG,
+    415: "Este mensaje no es una foto",
+    504: "WhatsApp tardó demasiado en entregar la foto; intenta de nuevo",
+}
+
+
+def photo_type(data: bytes) -> Optional[str]:
+    """Tipo según los bytes reales; None si no es JPEG, PNG ni WebP (SVG y HTML incluidos)."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def read_chat_photo(client_id: str, chat_id: str, message_id: str) -> tuple[bytes, str]:
+    """(bytes, tipo) de una foto. El puente comprueba que el mensaje sea de ese chat.
+
+    Va aparte de bridge_request: son bytes, con su propio tope y su propia espera.
+    """
+    limits = config.WHATSAPP_CHAT_PHOTO
+    max_bytes = limits["max_bytes"]
+    base, secret = _bridge_target(client_id)
+    url = (f"{base}/chats/{quote(chat_id, safe='')}/media?message_id={quote(message_id, safe='')}"
+           f"&max_bytes={max_bytes}&timeout_ms={limits['timeout_s'] * 1000}")
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {secret}"})
+    try:
+        # El puente corta antes: así responde él con el motivo y no queda trabajando solo.
+        with urllib.request.urlopen(req, timeout=limits["timeout_s"] + 10) as res:
+            data = res.read(max_bytes + 1)
+            declared = int(res.headers.get("Content-Length") or 0)
+    except urllib.error.HTTPError as exc:
+        with exc:
+            try:
+                reason = json.load(exc).get("error")
+            except (ValueError, OSError, AttributeError):
+                reason = None
+        # Un puente anterior a esta función contesta 404 a la ruta, no a la foto.
+        if exc.code in _PHOTO_ERRORS and reason != "not found":
+            status = 503 if exc.code == 504 else exc.code
+            raise ChatPhotoError(status, _PHOTO_ERRORS[exc.code]) from exc
+        raise ChatPhotoError(503, "No se pudo leer la foto desde WhatsApp Web") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise ChatPhotoError(503, "Puente WhatsApp Web sin conexión") from exc
+    if len(data) > max_bytes:
+        raise ChatPhotoError(413, _PHOTO_TOO_BIG)
+    if len(data) < declared:
+        raise ChatPhotoError(503, "La foto llegó incompleta; intenta de nuevo")
+    kind = photo_type(data)
+    if not kind:
+        raise ChatPhotoError(415, _PHOTO_ERRORS[415])
+    return data, kind
 
 
 _CATALOG_IMAGES = frozenset({

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Users, Target, Settings2, MapPin, Sparkles, TrendingUp, AlertTriangle, X, Wallet, MessageCircle, ChevronDown } from 'lucide-react'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip } from 'recharts'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
+import { errorText } from '../lib/util'
 import { Card, CountUp, Skeleton, Button, Badge, Input, Spinner, pageState, Eyebrow, SectionTitle } from '../components/ui'
 import { Segmented } from '../components/Segmented'
 import { useApp } from '../App'
@@ -14,6 +16,9 @@ import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceH
 import { PaidAdsPanel } from '../components/PaidAdsPanel'
 import { useClientLabel } from '../lib/clientLabels'
 import { budgetPace, campaignReview } from '../lib/ads'
+
+// El hero es verde oscuro también en tema claro: `soft` a secas queda oscuro sobre oscuro.
+const HERO_SOFT = 'bg-white/[0.12] text-white hover:bg-white/20 dark:text-white'
 
 const FILTERS = [
   { value: 'todas', label: 'Todas' },
@@ -63,7 +68,7 @@ function byObjective(campaigns) {
 }
 
 export default function Campanas() {
-  const { client } = useApp()
+  const { client, role } = useApp()
   const qc = useQueryClient()
   const [filter, setFilter] = useState('active')
   const [showCfg, setShowCfg] = useState(false)
@@ -89,8 +94,8 @@ export default function Campanas() {
       qc.invalidateQueries({ queryKey: ['leads', selectedClient] })
       qc.invalidateQueries({ queryKey: ['board', selectedClient] })
       qc.invalidateQueries({ queryKey: ['kpis', selectedClient] })
-      toast.success(`${result.imported} respuestas de formularios Meta importadas para ${selectedClient}`)
-    } catch (e) { toast.error('No se pudo importar: ' + e.message) }
+      toast.success(`${result.imported} ${result.imported === 1 ? 'contacto importado' : 'contactos importados'} desde los formularios de Meta`)
+    } catch (e) { toast.error('No se pudo importar: ' + errorText(e)) }
     finally { setSyncBusy(false) }
   }
   const { data, dataUpdatedAt, isFetching, isLoading, error, refetch } = useQuery({
@@ -99,7 +104,7 @@ export default function Campanas() {
   if (!client) return <NoClient />
 
   const gate = pageState({
-    isLoading, error, onRetry: refetch,
+    isLoading, error: error && { message: errorText(error) }, onRetry: refetch,
     skeleton: (
       <div className="space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
@@ -107,7 +112,13 @@ export default function Campanas() {
       </div>
     ),
   })
-  if (gate) return gate
+  if (gate) return (
+    <div className="workspace-page">
+      <WorkspaceHero eyebrow="Anuncios en Meta" title="Campañas" icon={Target}
+        description="Cuánto gastan tus anuncios y cuántas consultas traen." />
+      {gate}
+    </div>
+  )
   const { campaigns, summary, daily_spend = [], daily_spend_error } = data
   const trend = daily_spend.map((d) => ({ date: d.date, spent: d.spent_clp }))
   const rows = filter === 'todas' ? campaigns : campaigns.filter((c) => c.status === filter)
@@ -126,15 +137,15 @@ export default function Campanas() {
   return (
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
       <motion.div variants={surface}>
-        <WorkspaceHero eyebrow="Campañas · Meta Ads" title={review.title}
+        <WorkspaceHero eyebrow="Anuncios en Meta" title={review.title}
           description={review.detail} icon={Target}
           aside={{ label: 'Campañas activas', value: live ? summary.active : '—', detail: live ? `De ${campaigns.length} registradas · Última lectura ${new Date(dataUpdatedAt).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' })} (Chile)` : 'Lectura pendiente' }}>
-          <Button variant={needsConfig ? "soft" : "accent"} onClick={optimize} disabled={optBusy || !!analysisUnavailable}
+          <Button variant={needsConfig ? "soft" : "accent"} className={needsConfig ? HERO_SOFT : undefined} onClick={optimize} disabled={optBusy || !!analysisUnavailable}
             aria-describedby={analysisUnavailable ? "campaign-analysis-hint" : undefined}>
             {optBusy ? <Spinner /> : <Sparkles size={15} />} {optBusy ? 'Analizando…' : 'Analizar campañas activas'}
           </Button>
-          <Button variant={summary.error ? "accent" : "soft"} onClick={refresh} disabled={isFetching}>{isFetching ? 'Actualizando…' : 'Actualizar datos'}</Button>
-          <Button variant={needsConfig ? "accent" : "soft"} onClick={() => setShowCfg((v) => !v)} aria-expanded={showCfg}>
+          <Button variant={summary.error ? "accent" : "soft"} className={summary.error ? undefined : HERO_SOFT} onClick={refresh} disabled={isFetching}>{isFetching ? 'Actualizando…' : 'Actualizar datos'}</Button>
+          <Button variant={needsConfig ? "accent" : "soft"} className={needsConfig ? undefined : HERO_SOFT} onClick={() => setShowCfg((v) => !v)} aria-expanded={showCfg}>
             <Settings2 size={15} /> {showCfg ? 'Cerrar configuración' : 'Presupuesto y cuenta'}
           </Button>
           {analysisUnavailable && <p id="campaign-analysis-hint" className="basis-full text-sm">{analysisUnavailable}</p>}
@@ -155,7 +166,9 @@ export default function Campanas() {
               <Card className="p-4 border-amber-200 bg-amber-50/70 text-sm text-amber-800 flex items-start gap-3">
                 <AlertTriangle size={17} className="shrink-0 mt-0.5" />
                 <div className="min-w-0">
-                  Meta no respondió. Revisa el token y la cuenta de este negocio en <b>Configuración → Meta Ads</b>.
+                  Meta no respondió, así que estas cifras pueden faltar. Prueba «Actualizar datos»; si sigue igual, {!role || role === 'admin'
+                    ? <>revisa la cuenta en <Link to="/config?tab=anuncios" className="font-semibold underline">Configuración</Link>.</>
+                    : 'pide a un administrador que revise la cuenta.'}
                   <div className="text-xs text-amber-700/80 mt-1 break-words">{summary.error}</div>
                 </div>
               </Card>
@@ -168,18 +181,18 @@ export default function Campanas() {
       )}
 
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="01 / Este mes" title="¿Cómo van mis anuncios?"
+        <WorkspaceSectionHeading title="¿Cómo van mis anuncios?"
           description="Lo invertido en Meta este mes frente a lo que decidiste gastar.">
-          <Badge color={live ? '#16a34a' : '#94a3b8'}>{live ? 'Meta conectado' : 'Meta sin conectar'}</Badge>
+          <Badge color={live ? '#16a34a' : '#64748b'}>{live ? 'Meta conectado' : summary.error ? 'Meta no respondió' : 'Meta sin conectar'}</Badge>
         </WorkspaceSectionHeading>
-        {live ? <MonthSummary summary={summary} onSetBudget={openCfg} /> : <p className="text-sm text-zinc-500">El gasto y las consultas estarán disponibles cuando se pueda leer la cuenta.</p>}
+        {live ? <MonthSummary summary={summary} onSetBudget={openCfg} /> : <p className="text-sm text-zinc-500">{summary.error ? 'El gasto y las consultas aparecerán cuando Meta vuelva a responder.' : 'Asigna la cuenta publicitaria en «Presupuesto y cuenta», arriba, para ver el gasto y las consultas.'}</p>}
       </section>
 
-      <PaidAdsPanel client={client} campaigns={campaigns} eyebrow="02 / Anuncios" />
+      <PaidAdsPanel client={client} campaigns={campaigns} />
 
       <section className="workspace-section">
-        <WorkspaceSectionHeading eyebrow="03 / Rendimiento" title="Gasto y consultas"
-          description="Gasto diario de la cuenta y consultas del mes de todas las campañas." />
+        <WorkspaceSectionHeading title="Gasto y consultas"
+          description="Cuánto se gastó cada día y qué tipo de campaña trajo más consultas." />
         <motion.div className="grid grid-cols-1 lg:grid-cols-3 gap-4" variants={stagger()} initial="hidden" animate="show">
           <motion.div className="lg:col-span-2 min-w-0" variants={surface}>
             <Card className="p-5 h-full">
@@ -192,7 +205,7 @@ export default function Campanas() {
                   <Button variant="soft" onClick={() => refetch()}>Reintentar</Button>
                 </div>
               ) : trend.length === 0 ? (
-                <div className="min-h-52 flex items-center text-sm text-zinc-500">{live ? 'Meta no entregó gasto diario para los últimos 7 días.' : 'Conecta Meta para ver el gasto diario.'}</div>
+                <div className="min-h-52 flex items-center text-sm text-zinc-500">{live ? 'Meta no entregó gasto diario para los últimos 7 días.' : summary.error ? 'El gráfico aparecerá cuando Meta vuelva a responder.' : 'Conecta Meta para ver el gasto diario.'}</div>
               ) : (
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
@@ -249,9 +262,8 @@ export default function Campanas() {
       <section className="workspace-section">
         <button className="w-full flex items-center justify-between gap-3 text-left group" onClick={() => setShowDetail((v) => !v)} aria-expanded={showDetail}>
           <div>
-            <span className="workspace-section-eyebrow">04 / Detalle</span>
             <h2 className="font-display font-bold text-brand text-lg">Campañas y herramientas</h2>
-            <p className="text-sm text-zinc-500">Tabla de campañas e importación de formularios de Meta.</p>
+            <p className="text-sm text-zinc-500">Todas las campañas, y la importación de quienes llenaron un formulario.</p>
           </div>
           <ChevronDown size={20} className={'text-zinc-400 group-hover:text-gold-deep transition-transform shrink-0 ' + (showDetail ? 'rotate-180' : '')} />
         </button>
@@ -307,7 +319,7 @@ export default function Campanas() {
                         <td className="px-5 py-3 text-zinc-400">{timeAgo(c.created_at)}</td>
                       </motion.tr>
                     ))}
-                    {rows.length === 0 && <tr><td colSpan={COLS.length} className="px-5 py-10 text-center text-zinc-400">Sin campañas en este filtro.</td></tr>}
+                    {rows.length === 0 && <tr><td colSpan={COLS.length} className="px-5 py-10 text-center text-zinc-400">No hay campañas con este estado. Prueba «Todas».</td></tr>}
                   </motion.tbody>
                 </table>
               </Card>
@@ -413,9 +425,9 @@ function OptimizePanel({ opt, onClose }) {
   return (
     <Card className="p-5 space-y-3 border-champagne bg-champagne/20">
       <div className="flex items-center justify-between">
-        <SectionTitle className="flex items-center gap-2"><Sparkles size={16} className="text-gold-deep" /> Plan de optimización</SectionTitle>
+        <SectionTitle className="flex items-center gap-2"><Sparkles size={16} className="text-gold-deep" /> Qué conviene cambiar</SectionTitle>
         <div className="flex items-center gap-2">
-          <Badge color={opt.mode === 'live' ? '#16a34a' : '#94a3b8'}>{opt.mode === 'live' ? 'modelo real' : 'mock'}</Badge>
+          <Badge color={opt.mode === 'live' ? '#16a34a' : '#64748b'}>{opt.mode === 'live' ? 'Hecho con IA' : 'Ejemplo simulado'}</Badge>
           <Button variant="ghost" onClick={onClose} aria-label="Cerrar plan"><X size={15} /></Button>
         </div>
       </div>

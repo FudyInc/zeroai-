@@ -102,7 +102,8 @@ class Timers(unittest.TestCase):
         salud = _script("revisar-salud")
         run = mock.Mock(return_value=SimpleNamespace(
             returncode=1, stdout="", stderr="Failed to connect to bus"))
-        env = {"ZERO_SALUD_DASHBOARD_USUARIO": "0", "ZERO_SALUD_SERVICIOS": "zero-backend"}
+        env = {"ZERO_SALUD_DASHBOARD_USUARIO": "0", "ZERO_SALUD_SERVICIOS": "zero-backend",
+               "ZERO_SALUD_PRUEBA_DIARIA": "0"}
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(
                 os.environ, dict(env, ZERO_SALUD_ESTADO=d + "/s.json", WHATSAPP_PROVIDER="meta",
                                  OWNER_EMAIL_TO="a@b.cl")), \
@@ -191,7 +192,8 @@ class AvisoFalla(unittest.TestCase):
         outbox = mock.Mock()
         outbox.send.return_value = {"status": "sent"}
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(
-                os.environ, {"ALERTAS_PATH": d + "/a.json", "OWNER_WHATSAPP_TO": "1", "OWNER_EMAIL_TO": ""}):
+                os.environ, {"ALERTAS_PATH": d + "/a.json", "OWNER_WHATSAPP_TO": "1",
+                             "OWNER_WHATSAPP_PAUSED": "0", "OWNER_EMAIL_TO": ""}):
             alerts._last_sent.clear()
             kw = dict(kind="falla:system:zero-backend.service", throttle_minutes=60, outbox=outbox)
             self.assertEqual(alerts.notify_owner("x", now=1000.0, **kw)["status"], "sent")

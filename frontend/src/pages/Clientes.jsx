@@ -74,7 +74,7 @@ export default function Clientes() {
 
       <section className="workspace-section">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <WorkspaceSectionHeading eyebrow="01 / Cartera" title="Negocios activos"
+          <WorkspaceSectionHeading eyebrow="Cartera" title="Negocios activos"
             description="Cada tarjeta dice si el agente está listo y abre su WhatsApp o su alta." />
           {mostrarBusqueda(accounts.length) && (
             <label className="relative w-full max-w-xs">

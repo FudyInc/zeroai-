@@ -134,6 +134,7 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
             conversation={
               <ConversationPane chat={current} messages={messages.data?.messages || EMPTY} handoff={activeHandoff}
                 responseMode={handoffUnknown ? undefined : responseMode} attention={Boolean(order)} emptyReason={conversationEmpty}
+                loadPhoto={(messageId, signal) => api.whatsappWebPhoto(client, selected, messageId, signal)}
                 onTake={() => handoff.mutate(true)} onRelease={() => handoff.mutate(false)}
                 actionDisabledReason={handoff.isPending ? 'Cambiando la atención…' : handoffUnknown ? 'Estado de atención sin confirmar: espera a que cargue la conversación.' : ''}>
                 <Composer value={draft} onChange={setDraft} sending={send.isPending}

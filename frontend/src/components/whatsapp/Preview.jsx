@@ -28,6 +28,8 @@ const firstMessages = [
   [false, 'chat', 'Hola, ¿me pueden preparar un presupuesto con las medidas que envié?', -86400],
   [true, 'chat', 'Sí. ¿Me compartes también una imagen de referencia?', -86100],
   [false, 'image', '[image]', -3600],
+  [true, 'image', 'Así quedaría con ese color.', -3000],
+  [false, 'image', '[image]', -2400],
   [true, 'chat', 'Ya revisamos la imagen. Te dejé el detalle de los productos en el presupuesto.', -1800],
   [true, 'chat', 'Quedo atento a cualquier duda.', -1700],
   [false, 'chat', '¿El despacho llega mañana?', -120],
@@ -35,6 +37,20 @@ const firstMessages = [
 ].map(([fromMe, type, body, offset], i) => ({
   id: 'prueba-' + i, fromMe, type, body, timestamp: now + offset, author: null, ack: fromMe ? (offset > -2000 ? 2 : 3) : null,
 }))
+// Fotos simuladas: dibujadas en un canvas, sin red. La última falla una vez y
+// carga al reintentar, para revisar también el estado de error.
+let failures = 0
+async function loadPhoto(messageId) {
+  await new Promise(resolve => setTimeout(resolve, 600))
+  if (messageId === 'prueba-4' && failures++ < 1) throw Object.assign(new Error('WhatsApp está sin conexión.'), { status: 503 })
+  const canvas = Object.assign(document.createElement('canvas'), messageId === 'prueba-3' ? { width: 700, height: 1000 } : { width: 1200, height: 800 })
+  const paint = canvas.getContext('2d')
+  for (let x = 0; x < canvas.width; x += 100) for (let y = 0; y < canvas.height; y += 100) {
+    paint.fillStyle = (x + y) % 200 ? '#8fb8a8' : '#d8cdb0'
+    paint.fillRect(x, y, 100, 100)
+  }
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+}
 const demoQuote = { currency: 'CLP', lines: [{ id: 'muestra', name: 'Muestra de prueba', qty: 2, subtotal: 16000 }],
   subtotal: 16000, iva: 3040, total: 19040, shipping_pending: false }
 const basicHistory = chat => [{ id: 'inicio-' + chat.id, fromMe: false, type: 'chat', body: chat.lastMessage, timestamp: chat.timestamp, author: null, ack: null }]
@@ -43,7 +59,7 @@ export default function Preview() {
   const [chats, setChats] = useState(initialChats)
   const [selected, setSelected] = useState(first.id)
   const [histories, setHistories] = useState({ [first.id]: firstMessages })
-  const [senders, setSenders] = useState({ 'prueba-1': 'agent', 'prueba-3': 'team' })
+  const [senders, setSenders] = useState({ 'prueba-1': 'agent', 'prueba-3': 'team', 'prueba-5': 'team' })
   const [draft, setDraft] = useState('')
   const chat = chats.find(row => row.id === selected)
   const messages = histories[selected] || basicHistory(chat)
@@ -72,7 +88,7 @@ export default function Preview() {
       <ThemeToggle className="focus-ring" />
     </header>
     <WhatsAppShell inbox={<ChatList chats={chats} selectedId={selected} onSelect={select} responseMode="automatic" attentionItems={cases} />}
-      conversation={<ConversationPane chat={chat} messages={messages} senderById={senders} attention={Boolean(order)} responseMode="automatic"
+      conversation={<ConversationPane chat={chat} messages={messages} senderById={senders} loadPhoto={loadPhoto} attention={Boolean(order)} responseMode="automatic"
         onTake={id => updateChat(id, { handoff: { reason: 'El equipo tomó el chat', at: new Date().toISOString() } })}
         onRelease={id => updateChat(id, { handoff: null })}>
         <Composer value={draft} onChange={setDraft} onSend={send} />

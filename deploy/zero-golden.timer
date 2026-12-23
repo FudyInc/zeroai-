@@ -1,9 +1,9 @@
 [Unit]
-Description=Prueba diaria del agente de WhatsApp contra el modelo local
+Description=Prueba diaria del agente de WhatsApp contra un modelo real
 
 [Timer]
-# Una vez al día, de madrugada: seis respuestas del modelo local ocupan la GPU un par
-# de minutos, y a esa hora no compite con un lead real esperando respuesta.
+# Una vez al día, de madrugada: seis respuestas con pausas (config.GOLDEN_PAUSA_S)
+# toman 5 a 8 minutos, y a esa hora no compiten por el cupo de la nube con un lead real.
 OnCalendar=*-*-* 04:30:00
 # Si el PC estuvo apagado a esa hora, corre al encender — la prueba sirve poco si se
 # salta justo los días en que la máquina estuvo intervenida.

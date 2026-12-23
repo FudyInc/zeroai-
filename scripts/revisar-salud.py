@@ -39,7 +39,7 @@ from zero._env import load_env      # noqa: E402
 from zero.alerts import notify_owner  # noqa: E402
 from zero.salud_clientes import (NO_URGENTE, PREFIJO_CLIENTE, aviso_cliente,  # noqa: E402
                                   problema_puente, revisar_clientes)
-from zero.config import (DEFAULT_INBOUND_CLIENT_ID, LLM_SALDO_AVISO_USD, SALUD_DASHBOARD_URL,  # noqa: E402
+from zero.config import (DEFAULT_INBOUND_CLIENT_ID, GOLDEN_MOTOR, LLM_SALDO_AVISO_USD, SALUD_DASHBOARD_URL,  # noqa: E402
                          SALUD_DASHBOARD_USUARIO, SALUD_REINICIOS_MAX_ENTRE_REVISIONES,
                          SALUD_REPETIR_MISMO_AVISO_HORAS, SALUD_SERVICIOS_SISTEMA,
                          SALUD_TIMER_MAX_HORAS, SALUD_TIMERS_DIARIOS)
@@ -490,9 +490,10 @@ def revisar() -> list:
         fallas.extend(revisar_clientes(memory))
     # Siempre, sea cual sea el motor: el día autónomo no depende del modelo local.
     fallas.extend(_dia_autonomo())
-    if not claude:
-        # probar-agente.py prueba el modelo local; con Claude como motor no aplica y,
-        # con Ollama apagado, nunca completa: avisaría todos los días por nada.
+    if (not claude or GOLDEN_MOTOR == "cloud") and os.environ.get("ZERO_SALUD_PRUEBA_DIARIA") != "0":
+        # Contra el modelo local, con Claude como motor, no aplica: Ollama está apagado y
+        # nunca completaría. Contra la nube sí: es el respaldo real y tiene que contestar.
+        # "0" es para máquinas sin zero-golden (el servidor).
         fallas.extend(_prueba_diaria())
     return fallas
 

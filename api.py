@@ -10,8 +10,10 @@ Then the frontend (or http://localhost:8800/docs) talks to it.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
+import http.client
 import json
 import logging
 import re
@@ -27,7 +29,8 @@ from typing import Dict, Literal, Optional
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
 from zero._env import load_env, set_env
@@ -46,7 +49,7 @@ from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLA
                          ONBOARDING_LOCKED_CLIENTS, ONBOARDING_MAX_BYTES,
                          ONBOARDING_MAX_FILES, ONBOARDING_MAX_TEXT_CHARS, ONBOARDING_MAX_TOTAL_BYTES,
                          PUBLIC_FORM_MAX_PER_HOUR_PER_IP,
-                         PUBLIC_FORM_MAX_PER_HOUR_TOTAL, PUBLIC_FORM_SOURCES,
+                         PUBLIC_FORM_MAX_PER_HOUR_TOTAL, PUBLIC_FORM_SOURCES, WHATSAPP_CHAT_PHOTO,
                          QUOTE_REVIEW_REQUIRED_CLIENT_IDS, TIERS)
 from zero.channels import make_outbox
 from zero.icp import normalize_icp
@@ -1996,6 +1999,49 @@ def whatsapp_web_messages(chat_id: str, limit: int = Query(50, ge=1, le=100),
 
 
 _WHATSAPP_CHAT_ID_RE = re.compile(r"[\w.+-]+@(?:c\.us|g\.us|lid)", re.ASCII)
+_WHATSAPP_MESSAGE_ID_RE = re.compile(
+    r"(?=.{1,200}\Z)(?:true|false)_[^_\s]+@[a-z.]+_[A-Za-z0-9]+(?:_\S+)?", re.ASCII)
+_chat_photo_slots = asyncio.Semaphore(WHATSAPP_CHAT_PHOTO["concurrent"])
+
+
+def _whatsapp_web_photo(client: str, chat_id: str, message_id: str):
+    from zero.client_integrations import whatsapp_provider
+    from zero.whatsapp_web import ChatPhotoError, bridge_request, read_chat_photo
+    if whatsapp_provider(client) != "web":
+        raise HTTPException(status_code=409, detail="WhatsApp Web no está seleccionado")
+    expected = make_memory(STATE_PATH).get_client_agent_profile(client).get("whatsapp_number") or (
+        DEFAULT_INBOUND_WHATSAPP_NUMBER if client == DEFAULT_INBOUND_CLIENT_ID else "")
+    try:
+        status = bridge_request("/status", client_id=client)
+        if status.get("state") != "ready":
+            raise HTTPException(status_code=503, detail="WhatsApp Web no está conectado")
+        if not expected or status.get("account") != expected:
+            raise HTTPException(status_code=409, detail="el número conectado no corresponde a esta empresa")
+        return read_chat_photo(client, chat_id, message_id)
+    except ChatPhotoError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        raise HTTPException(status_code=503, detail="Puente WhatsApp Web sin conexión") from exc
+
+
+@app.get("/api/whatsapp/web/chats/{chat_id}/media")
+async def whatsapp_web_media(chat_id: str, client: str = Query(...), message_id: str = ""):
+    """Una foto del chat, leída de WhatsApp en el momento. No se guarda ni se registra."""
+    if not _WHATSAPP_CHAT_ID_RE.fullmatch(chat_id) or not _WHATSAPP_MESSAGE_ID_RE.fullmatch(message_id):
+        raise HTTPException(status_code=400, detail="Id de chat o de mensaje inválido")
+    # Espera su turno aquí, sin ocupar un hilo: los hilos también atienden a los clientes.
+    try:
+        await asyncio.wait_for(_chat_photo_slots.acquire(), WHATSAPP_CHAT_PHOTO["queue_wait_s"])
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=503, detail="Hay muchas fotos cargando; intenta de nuevo")
+    try:
+        data, kind = await run_in_threadpool(_whatsapp_web_photo, client, chat_id, message_id)
+    finally:
+        _chat_photo_slots.release()
+    return Response(data, media_type=kind, headers={
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 class WhatsAppHandoffBody(BaseModel):

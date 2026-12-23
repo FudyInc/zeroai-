@@ -9,7 +9,8 @@ const TOKEN_KEY = 'zero_token'
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
 
-async function req(path, opts = {}) {
+// Respuesta cruda con sesión y errores ya resueltos; `req` la lee como JSON.
+async function request(path, opts = {}) {
   const headers = { ...(opts.headers || {}) }
   const t = getToken()
   if (t) headers.Authorization = 'Bearer ' + t
@@ -38,8 +39,9 @@ async function req(path, opts = {}) {
     err.body = body
     throw err
   }
-  return r.json()
+  return r
 }
+const req = async (path, opts) => (await request(path, opts)).json()
 const q = encodeURIComponent
 
 export const api = {
@@ -212,6 +214,9 @@ export const api = {
   whatsappReadiness: (c) => req('/api/whatsapp/readiness?client=' + q(c)),
   whatsappWebChats: (c) => req('/api/whatsapp/web/chats?client=' + q(c)),
   whatsappWebMessages: (c, chatId) => req('/api/whatsapp/web/chats/' + q(chatId) + '/messages?client=' + q(c)),
+  // Bytes de una foto del chat (Blob), no JSON.
+  whatsappWebPhoto: (c, chatId, messageId, signal) =>
+    request(`/api/whatsapp/web/chats/${q(chatId)}/media?client=${q(c)}&message_id=${q(messageId)}`, { signal, cache: 'no-store' }).then((r) => r.blob()),
   whatsappWebHandoff: (c, chatId, active) =>
     req('/api/whatsapp/web/chats/' + q(chatId) + '/handoff?client=' + q(c), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active }),
