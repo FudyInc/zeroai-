@@ -41,7 +41,9 @@ const { isCustomerMessageType } = require('./customer-message')
 const { stableMessageId } = require('./message-id')
 const { safeTypingMs } = require('./humanize')
 const { sendGuarded } = require('./send-guard')
+const { chatAliases } = require('./chat-aliases')
 const { readChatMessages } = require('./chat-history')
+const { servePhoto } = require('./chat-media')
 const { recentInbound } = require('./recovery')
 const { CATALOGS, makeCatalogPdf } = require('./catalog-document')
 const { actsFor } = require('./account-scope')
@@ -567,7 +569,13 @@ function messageId(message) {
   return typeof id === 'string' && id !== '[object Object]' ? id : null
 }
 
+function aliasesFor(chatId) {
+  return chatAliases(chatId, id => client.getContactLidAndPhone(id))
+}
+
 async function sendAndConfirm(chatId, content, options, matchesCreated, expectedType, expectedBody, guard = {}) {
+  // Antes de la guarda: entre su última lectura del chat y el envío no cabe otra espera.
+  const aliases = await aliasesFor(chatId)
   return sendGuarded(guard, {
     typing: async () => {},
     latestId: async () => {
@@ -580,13 +588,13 @@ async function sendAndConfirm(chatId, content, options, matchesCreated, expected
   const onCreated = message => {
     const destination = message.to?._serialized || String(message.to || '')
     const id = messageId(message)
-    if (message.fromMe && destination === chatId && id && matchesCreated(message)) {
+    if (message.fromMe && aliases.has(destination) && id && matchesCreated(message)) {
       rememberBounded(bridgeSent, id)
       confirmCreated({ id, ack: message.ack ?? null })
     }
   }
   client.on('message_create', onCreated)
-  noteBridgeSending(chatId, expectedType === 'chat' ? expectedBody : '')
+  for (const id of aliases) noteBridgeSending(id, expectedType === 'chat' ? expectedBody : '')
   try {
     const startedAt = Math.floor(Date.now() / 1000)
     const sent = await client.sendMessage(chatId, content, {
@@ -597,10 +605,10 @@ async function sendAndConfirm(chatId, content, options, matchesCreated, expected
       created, new Promise(resolve => setTimeout(() => resolve(null), 3000)),
     ])
     if (!confirmed?.id) {
-      confirmed = await client.pupPage.evaluate((id, kind, body, since) => {
-        const chat = window.require('WAWebCollections').Chat.getModelsArray()
-          .find(item => item.id?._serialized === id)
-          const message = (chat?.msgs?.getModelsArray?.() || [])
+      confirmed = await client.pupPage.evaluate((ids, kind, body, since) => {
+        const chats = window.require('WAWebCollections').Chat.getModelsArray()
+          .filter(item => ids.includes(item.id?._serialized))
+          const message = chats.flatMap(chat => chat.msgs?.getModelsArray?.() || [])
             .find(item => item.id?.fromMe && item.type === kind &&
               (kind === 'image' || kind === 'document' ? item.caption || item.body :
                 kind === 'poll_creation' ? (item.pollName || item.body) : item.body) === body &&
@@ -608,7 +616,7 @@ async function sendAndConfirm(chatId, content, options, matchesCreated, expected
         const rawId = message?.id?._serialized || message?.id?.toString?.()
         return rawId && rawId !== '[object Object]'
           ? { id: rawId, ack: message.ack ?? null } : null
-      }, chatId, expectedType, expectedBody, startedAt)
+      }, [...aliases], expectedType, expectedBody, startedAt)
     }
     if (!confirmed?.id) return null // Outcome unknown. Never retry automatically.
     rememberBounded(bridgeSent, confirmed.id)
@@ -677,6 +685,11 @@ const server = http.createServer(async (req, res) => {
       }) : []
       return respond(res, 200, { state, messageEvents, voteEvents, forwardedMessages, pendingInbound: pending.size, recentEvents, recentChats })
     } catch (err) { return respond(res, 500, { error: err.message, messageEvents, forwardedMessages, recentEvents }) }
+  }
+  const mediaPath = url.pathname.match(/^\/chats\/([^/]+)\/media$/)
+  if (req.method === 'GET' && mediaPath) {
+    if (state !== 'ready') return respond(res, 503, { error: 'WhatsApp Web is not ready' })
+    return servePhoto(client.pupPage, mediaPath[1], url.searchParams, res)
   }
   if (url.pathname === '/chats' || /^\/chats\/[^/]+\/messages$/.test(url.pathname)) {
     if (state !== 'ready') return respond(res, 503, { error: 'WhatsApp Web is not ready' })
@@ -893,6 +906,8 @@ const server = http.createServer(async (req, res) => {
       return respond(res, 400, { error: 'invalid chat id' })
     }
     const typingMs = safeTypingMs(body.typing_ms)
+    // Antes de la guarda: entre su última lectura del chat y el envío no cabe otra espera.
+    const aliases = await aliasesFor(chatId)
     return await sendGuarded(body, {
       typing: async () => {
     if (typingMs > 0) {
@@ -919,13 +934,13 @@ const server = http.createServer(async (req, res) => {
       const destination = message.to?._serialized || String(message.to || '')
       const id = messageId(message)
       if (message.fromMe && message.type === 'chat' && message.body === text &&
-          destination === chatId && id) {
+          aliases.has(destination) && id) {
         rememberBounded(bridgeSent, id)
         confirmCreated({ id, ack: message.ack ?? null })
       }
     }
     client.on('message_create', onCreated)
-    noteBridgeSending(chatId, text)
+    for (const id of aliases) noteBridgeSending(id, text)
     try {
       const startedAt = Math.floor(Date.now() / 1000)
       const sent = await client.sendMessage(chatId, text, {
@@ -937,16 +952,16 @@ const server = http.createServer(async (req, res) => {
         created, new Promise(resolve => setTimeout(() => resolve(null), 3000)),
       ])
       if (!confirmed?.id) {
-        confirmed = await client.pupPage.evaluate((id, body, since) => {
-          const chat = window.require('WAWebCollections').Chat.getModelsArray()
-            .find(item => item.id?._serialized === id)
-          const message = (chat?.msgs?.getModelsArray?.() || [])
+        confirmed = await client.pupPage.evaluate((ids, body, since) => {
+          const chats = window.require('WAWebCollections').Chat.getModelsArray()
+            .filter(item => ids.includes(item.id?._serialized))
+          const message = chats.flatMap(chat => chat.msgs?.getModelsArray?.() || [])
             .find(item => item.id?.fromMe && item.type === 'chat' &&
               item.body === body && (item.t || 0) >= since)
           const rawId = message?.id?._serialized || message?.id?.toString?.()
           return rawId && rawId !== '[object Object]'
             ? { id: rawId, ack: message.ack ?? null } : null
-        }, chatId, text, startedAt)
+        }, [...aliases], text, startedAt)
       }
       if (!confirmed?.id) return respond(res, 502, { error: 'WhatsApp Web no confirmó el envío' })
       rememberBounded(bridgeSent, confirmed.id)

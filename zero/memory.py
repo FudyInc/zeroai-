@@ -13,9 +13,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .config import (DEFAULT_VENDOR_ID, GAP_MAX_CLIENTES_RECORDADOS, GAP_MIN_LETRAS_PALABRA,
-                     GAP_PALABRAS_DE_CORTESIA, MAX_KNOWLEDGE_VERSIONS, MAX_TEST_CASES_PER_CLIENT,
-                     followup_step)
+from .config import (DEFAULT_VENDOR_ID, GAP_INTENCION_GENERICA, GAP_MAX_CARACTERES_FILTRABLES,
+                     GAP_MAX_CLIENTES_RECORDADOS, GAP_MEDIDA, GAP_MIN_LETRAS_PALABRA,
+                     GAP_PALABRAS_DE_CORTESIA, GAP_PALABRAS_DE_MEDIDA, GAP_PALABRAS_DE_RESPUESTA,
+                     GAP_SALUDOS, GAP_SIEMPRE_SE_REGISTRA, MAX_KNOWLEDGE_VERSIONS,
+                     MAX_TEST_CASES_PER_CLIENT, followup_step)
 from .persistence import load_json, save_json
 from .vendors import seed_vendors
 
@@ -46,6 +48,52 @@ def _gap_es_ruido(clave: str) -> bool:
     palabras = clave.split()
     con_letras = [w for w in palabras if sum(c.isalpha() for c in w) >= GAP_MIN_LETRAS_PALABRA]
     return not con_letras or all(w in GAP_PALABRAS_DE_CORTESIA for w in palabras)
+
+
+_CON_NUMERO = re.compile(r"\d+(?:x\d*|m|mt|mts|m2|cm|metro)?|x\d+")
+
+
+def _opciones_preguntadas(turno_agente: str) -> set:
+    """Las palabras con que el agente preguntó: sus frases con «?» y su lista de opciones."""
+    texto = str(turno_agente or "")
+    if "?" not in texto:
+        return set()
+    partes = re.findall(r"[^.!?\n]*\?", texto)
+    partes += re.findall(r"^\s*(?:[•\-*]|\d+[.)])\s*(.+)$", texto, re.MULTILINE)
+    return set(_gap_key(" ".join(partes)).split())
+
+
+def gap_no_es_vacio(texto: str, turno_agente: str = "") -> str:
+    """Por qué este mensaje no es algo que falte responder, o "" si hay que registrarlo.
+
+    Reconoce un pedido genérico de información, una medida suelta y una respuesta a lo que
+    el agente acaba de preguntar (`turno_agente`). Las listas están en config (GAP_*)."""
+    if len(texto) > GAP_MAX_CARACTERES_FILTRABLES:
+        return ""
+    palabras = _gap_key(texto).split()
+    if not palabras or GAP_SIEMPRE_SE_REGISTRA & set(palabras):
+        return ""
+    while palabras and palabras[0] in GAP_SALUDOS:
+        palabras.pop(0)
+    while palabras and palabras[-1] in GAP_SALUDOS:
+        palabras.pop()
+    if not palabras:
+        return ""
+    if re.fullmatch(GAP_INTENCION_GENERICA, " ".join(palabras)):
+        return "intención genérica"
+    if "?" in texto:
+        return ""
+    resto = {w for w in palabras if not _CON_NUMERO.fullmatch(w)}
+    if len(resto) < len(set(palabras)):          # trae números
+        if not re.search(GAP_MEDIDA, texto, re.IGNORECASE):
+            return ""
+        if resto <= GAP_PALABRAS_DE_MEDIDA:
+            return "medida"
+        resto -= GAP_PALABRAS_DE_MEDIDA
+    propias = resto - GAP_PALABRAS_DE_RESPUESTA
+    if propias and propias <= _opciones_preguntadas(turno_agente):
+        return "respuesta al agente"
+    return ""
 
 
 def _gap_client_id(who: Any) -> str:
@@ -368,13 +416,18 @@ class SessionMemory:
     # respuesta buena una sola vez y pase a la ficha.
     def add_knowledge_gap(self, client_id: str, question: str,
                           reason: str = "", chat_id: str = "", contacto: str = "",
-                          tipo: str = "pregunta", lead_key: str = "") -> Optional[Dict[str, Any]]:
+                          tipo: str = "pregunta", lead_key: str = "", turno_agente: str = "",
+                          sin_atender: bool = False) -> Optional[Dict[str, Any]]:
         """Registra lo que el agente no pudo resolver solo.
 
         `tipo` = "pregunta" (no supo responder: se le enseña) o "pedido" (sí
         entendió, pero lo tiene que cotizar una persona). `chat_id` y
         `contacto` son del último cliente que lo pidió, para abrir su chat y
-        contestarle desde el módulo de atención del dashboard."""
+        contestarle desde el módulo de atención del dashboard.
+
+        `turno_agente` es lo último que dijo el agente en ese chat: permite reconocer una
+        respuesta a su pregunta. `sin_atender` = nadie más se enterará de este mensaje: no
+        se le aplica `gap_no_es_vacio`, porque ocultarlo dejaría al cliente esperando."""
         texto = " ".join(str(question or "").split())[:400]
         if not texto:
             return None
@@ -382,6 +435,8 @@ class SessionMemory:
         if not clave:                       # un adjunto suelto no es pregunta
             return None
         if tipo != "pedido" and _gap_es_ruido(clave):   # «Hola», «7», «6x3»
+            return None
+        if tipo != "pedido" and not sin_atender and gap_no_es_vacio(texto, turno_agente):
             return None
         huecos = self.clients.setdefault(client_id, {}).setdefault("knowledge_gaps", {})
         item = huecos.get(clave)

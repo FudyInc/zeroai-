@@ -2375,7 +2375,10 @@ class Zero:
                     "company": rec.get("company"), **out}
 
         live_messages = None
-        def hold_for_whatsapp_review(reason: str, owner_message: Optional[Dict[str, Any]] = None):
+        def hold_for_whatsapp_review(reason: str, owner_message: Optional[Dict[str, Any]] = None,
+                                     sin_atender: bool = False):
+            # `sin_atender`: falló la verificación y nadie más verá este mensaje. En los otros
+            # casos el equipo ya tomó el chat o un mensaje posterior del cliente sigue el turno.
             self.memory.add_turn(client_id, key, "lead", text)
             if owner_message:
                 owner_text = str(owner_message.get("body") or "").strip()
@@ -2390,7 +2393,8 @@ class Zero:
                 self.memory.add_knowledge_gap(
                     client_id, text, reason, chat_id=whatsapp_chat_id or key,
                     contacto=rec.get("name") or rec.get("phone") or "", lead_key=key,
-                    tipo="pregunta")
+                    tipo="pregunta", sin_atender=sin_atender,
+                    turno_agente=self._last_agent_text(client_id, key))
             self.memory.log("whatsapp_review_required", client=client_id,
                             lead=key, reason=reason[:200])
             self.memory.save()
@@ -2423,7 +2427,7 @@ class Zero:
                 live_messages = read_live_messages()
             except (RuntimeError, ValueError, KeyError, TypeError) as exc:
                 return hold_for_whatsapp_review(
-                    f"No se pudo verificar el chat antes de responder: {exc}")
+                    f"No se pudo verificar el chat antes de responder: {exc}", sin_atender=True)
             latest = live_messages[-1]
             known_agent = _agent_sent_texts(self.memory.get_conversation(client_id, key))
             unrecorded_owner = next((item for item in live_messages
@@ -2462,7 +2466,7 @@ class Zero:
                         latest_messages = read_live_messages()
                     except (RuntimeError, ValueError, KeyError, TypeError) as exc:
                         return hold_for_whatsapp_review(
-                            f"No se pudo verificar el chat antes del acuse: {exc}")
+                            f"No se pudo verificar el chat antes del acuse: {exc}", sin_atender=True)
                     latest = latest_messages[-1]
                     if latest.get("fromMe"):
                         return hold_for_whatsapp_review(
@@ -2526,7 +2530,7 @@ class Zero:
                     latest_messages = read_live_messages()
                 except (RuntimeError, ValueError, KeyError, TypeError) as exc:
                     return hold_for_whatsapp_review(
-                        f"No se pudo verificar el chat antes de responder: {exc}")
+                        f"No se pudo verificar el chat antes de responder: {exc}", sin_atender=True)
                 latest = latest_messages[-1]
                 if latest.get("fromMe"):
                     return hold_for_whatsapp_review(
@@ -2655,7 +2659,7 @@ class Zero:
                     latest_messages = read_live_messages()
                 except (RuntimeError, ValueError, KeyError, TypeError) as exc:
                     return hold_for_whatsapp_review(
-                        f"No se pudo verificar el chat antes del envío: {exc}")
+                        f"No se pudo verificar el chat antes del envío: {exc}", sin_atender=True)
                 latest = latest_messages[-1]
                 if latest.get("fromMe"):
                     latest_text = " ".join(str(latest.get("body") or "").split())
@@ -3027,7 +3031,9 @@ class Zero:
             self.memory.add_knowledge_gap(
                 client_id, text, reason, chat_id=whatsapp_chat_id or key,
                 contacto=rec.get("name") or rec.get("phone") or "", lead_key=key,
-                tipo="pedido" if res.get("review_reason") else "pregunta")
+                tipo="pedido" if res.get("review_reason") else "pregunta",
+                # El agente no respondió: el cliente espera a una persona y tiene que verse.
+                sin_atender=True)
             self.memory.save()
             if self.crm:
                 self.crm.log(client_id, key, "awaiting_human", reason)
