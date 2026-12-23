@@ -15,7 +15,7 @@ import { rise, fade, surface, stagger, staggerDense } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { PaidAdsPanel } from '../components/PaidAdsPanel'
 import { useClientLabel } from '../lib/clientLabels'
-import { budgetPace, campaignReview } from '../lib/ads'
+import { budgetPace, campaignReview, validCampaignPlan } from '../lib/ads'
 
 // El hero es verde oscuro también en tema claro: `soft` a secas queda oscuro sobre oscuro.
 const HERO_SOFT = 'bg-white/[0.12] text-white hover:bg-white/20 dark:text-white'
@@ -76,7 +76,11 @@ export default function Campanas() {
   const [showPlan, setShowPlan] = useState(false)
   const [syncBusy, setSyncBusy] = useState(false)
   const plan = useQuery({
-    queryKey: ['campaign-plan', client], queryFn: () => api.optimizeCampaigns(client),
+    queryKey: ['campaign-plan', client], queryFn: async () => {
+      const result = await api.optimizeCampaigns(client)
+      if (!validCampaignPlan(result)) throw new Error('El motor no entregó un plan válido. Reintenta en unos minutos.')
+      return result
+    },
     enabled: false, retry: false,
   })
   const optBusy = showPlan && plan.isFetching
@@ -175,7 +179,7 @@ export default function Campanas() {
             </motion.div>
           )}
           {showCfg && <ClientConfig key={client} client={client} onClose={() => setShowCfg(false)} />}
-          {showPlan && !optBusy && plan.error && <Card role="alert" className="p-4 text-sm">No se pudo preparar el plan. {plan.error.message} <Button variant="soft" onClick={optimize}>Reintentar análisis</Button></Card>}
+          {showPlan && !optBusy && plan.error && <Card role="alert" className="p-4 text-sm">No se pudo preparar el plan. {plan.error.message} <Button variant="soft" disabled={!!analysisUnavailable} onClick={optimize}>Reintentar análisis</Button></Card>}
           {opt && <OptimizePanel opt={opt} onClose={() => setShowPlan(false)} />}
         </section>
       )}
@@ -427,7 +431,7 @@ function OptimizePanel({ opt, onClose }) {
       <div className="flex items-center justify-between">
         <SectionTitle className="flex items-center gap-2"><Sparkles size={16} className="text-gold-deep" /> Qué conviene cambiar</SectionTitle>
         <div className="flex items-center gap-2">
-          <Badge color={opt.mode === 'live' ? '#16a34a' : '#64748b'}>{opt.mode === 'live' ? 'Hecho con IA' : 'Ejemplo simulado'}</Badge>
+          {opt.mode === 'live' && <Badge color="#16a34a">Hecho con IA</Badge>}
           <Button variant="ghost" onClick={onClose} aria-label="Cerrar plan"><X size={15} /></Button>
         </div>
       </div>

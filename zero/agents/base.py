@@ -61,7 +61,7 @@ class BaseAgent:
         try:
             raw = self.backend.complete(self.system_prompt(), task.to_json(), self.model)
         except Exception as e:  # backend down / timeout / API error → degrade, don't crash
-            return AgentResponse(task.task_id, self.name, "error", {}, f"backend falló: {e}")
+            return self._backend_error(task, e)
 
         data = extract_json(raw)
         if data is None:
@@ -69,6 +69,9 @@ class BaseAgent:
                 task.task_id, self.name, "error", {}, "el modelo no devolvió JSON parseable"
             )
         return AgentResponse.from_dict(data, task.task_id, self.name)
+
+    def _backend_error(self, task: TaskPayload, error: Exception) -> AgentResponse:
+        return AgentResponse(task.task_id, self.name, "error", {}, f"backend falló: {error}")
 
     # Each agent supplies deterministic offline output: (result, status, notes).
     def _mock_result(self, task: TaskPayload) -> Tuple[Dict[str, Any], str, Optional[str]]:

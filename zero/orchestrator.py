@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import consumo, planes
+from .backends import MotorCaido
 from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUESTO_ACUSE_CLIENTE, REVIEW_GROUP_NOTICE_ASK_CHARS,
                      REVIEW_GROUP_NOTICE_DEBOUNCE_HOURS, REVIEW_GROUP_NOTICE_NO_NAME,
                      REVIEW_GROUP_NOTICE_NO_TEXT, REVIEW_GROUP_NOTICE_PREFIX,
@@ -2148,7 +2149,23 @@ class Zero:
             instructions="Revisa el alcance y el costo por consulta del mes y propone una prueba con el presupuesto actual.",
             data={"campaigns": campaigns, "good_cpl_clp": good_cpl_clp, "icp": icp},
         ))
-        return resp.result if resp.status != "error" else {"recommendations": [], "plan": resp.notes or ""}
+        if resp.status == "error":
+            kind = resp.result.get("motor_caido")
+            if kind in MotorCaido.motivos:
+                raise MotorCaido(kind, resp.notes)
+            raise ValueError("MEDIABUYER no entregó un análisis utilizable")
+        plan = resp.result.get("plan")
+        recs = resp.result.get("recommendations")
+        if not isinstance(plan, str) or not plan.strip() or not isinstance(recs, list) or not recs:
+            raise ValueError("Plan de campañas incompleto")
+        names = {str(c["id"]): c["name"] for c in campaigns}
+        for rec in recs:
+            if (not isinstance(rec, dict) or rec.get("action") not in ("scale", "reallocate", "pause", "keep")
+                    or not isinstance(rec.get("reason"), str) or not rec["reason"].strip()
+                    or str(rec.get("campaign_id")) not in names):
+                raise ValueError("Recomendación de campaña inválida")
+            rec["name"] = names[str(rec["campaign_id"])]
+        return resp.result
 
     def write_pitch(self, prospect: Dict[str, Any], notes: str = "") -> Dict[str, Any]:
         """PITCHWRITER redacta un pitch de venta creativo y personalizado (anti-plantilla)."""
