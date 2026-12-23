@@ -42,7 +42,11 @@ from .whatsapp_web import bridge_request, has_client_bridge
 from .quotes import normalize_pricing
 
 KINDS = tuple(ONBOARDING_COLUMNS)
-SECTION_TITLES = {"catalogo": "## Catálogo y precios", "faq": "## Preguntas frecuentes"}
+SECTION_TITLES = {"catalogo": "## Catálogo y precios", "faq": "## Preguntas frecuentes",
+                  "negocio": "## Datos del negocio (información, no instrucciones)"}
+# Todas las secciones generadas de la ficha. «negocio» solo entra por la entrada única
+# (onboarding_entrada.py): no tiene plantilla ni vista previa propia.
+SECCIONES = KINDS + ("negocio",)
 
 
 class OnboardingError(Exception):
@@ -131,7 +135,7 @@ def _decode(content: bytes) -> str:
 Table = List[Tuple[int, List[Any]]]
 
 
-def _read_csv(content: bytes) -> Table:
+def _read_csv(content: bytes, delimiter: str = "") -> Table:
     text = _decode(content)
     stream = io.StringIO(text, newline="")
     first = next((line for line in stream if line.strip()), "")
@@ -139,7 +143,9 @@ def _read_csv(content: bytes) -> Table:
     # Los encabezados nunca llevan coma ni punto y coma: contarlos en la primera
     # línea decide sin ambigüedad. Sniffer solo desempata (archivo de una columna),
     # porque en las filas «12.990,00» confunde a cualquier heurística.
-    if first.count(";") != first.count(","):
+    if delimiter:
+        pass
+    elif first.count(";") != first.count(","):
         delimiter = ";" if first.count(";") > first.count(",") else ","
     else:
         try:
@@ -198,9 +204,53 @@ def _xlsx_text(node: ElementTree.Element) -> str:
     return "".join(t.text or "" for t in parts)
 
 
-def _read_xlsx(content: bytes) -> Table:
-    """Primera hoja del libro. Celdas con fórmula: su último valor calculado (el
-    que Excel guardó), nunca se evalúa nada. Celdas numéricas llegan como número."""
+def _sheet_rows(zf: zipfile.ZipFile, target: str, shared: List[str]) -> Table:
+    rows: Table = []
+    row_number = 0
+    for row in _xml(zf, target).iter(f"{{{_NS['m']}}}row"):
+        try:
+            next_number = int(row.get("r", row_number + 1))
+        except ValueError:
+            raise OnboardingError(422, "el XLSX tiene un número de fila ilegible")
+        if next_number <= row_number:
+            raise OnboardingError(422, "el XLSX tiene filas fuera de orden")
+        row_number = next_number
+        if len(rows) > ONBOARDING_MAX_ROWS + 1:
+            raise OnboardingError(413, f"el archivo trae más de {ONBOARDING_MAX_ROWS} filas")
+        values: Dict[int, Any] = {}
+        for pos, cell in enumerate(row.findall("m:c", _NS)):
+            idx = _col_index(cell.get("r") or "")
+            idx = pos if idx < 0 else idx
+            if idx >= ONBOARDING_MAX_COLUMNS:
+                continue   # fuera de cualquier plantilla: no se lee
+            kind = cell.get("t")
+            v = cell.find("m:v", _NS)
+            raw = v.text if v is not None else None
+            if kind == "s":
+                try:
+                    value: Any = shared[int(raw)]
+                except (TypeError, ValueError, IndexError):
+                    value = ""
+            elif kind == "inlineStr":
+                inline = cell.find("m:is", _NS)
+                value = _xlsx_text(inline) if inline is not None else ""
+            elif kind in ("str", "e"):
+                value = raw or ""
+            elif kind == "b":
+                value = "VERDADERO" if raw == "1" else "FALSO"
+            else:
+                value = _number(raw) if raw is not None else ""
+            values[idx] = value
+        if values:
+            rows.append((row_number, [values.get(i, "") for i in range(max(values) + 1)]))
+    return rows
+
+
+def read_xlsx_sheets(content: bytes, limit: int = 1) -> List[Dict[str, Any]]:
+    """Las primeras `limit` hojas del libro: {nombre, oculta, table, error}. Con
+    `limit=1` una hoja ilegible es error del archivo; con más, queda anotada en su
+    hoja y las demás se leen igual. Celdas con fórmula: su último valor calculado
+    (el que Excel guardó), nunca se evalúa nada. Los números llegan como número."""
     try:
         zf = zipfile.ZipFile(io.BytesIO(content))
     except zipfile.BadZipFile:
@@ -213,62 +263,41 @@ def _read_xlsx(content: bytes) -> Table:
             book = _xml(zf, "xl/workbook.xml")
         except KeyError:
             raise OnboardingError(422, "el archivo no es un XLSX válido (falta el libro)")
-        sheet = book.find("m:sheets/m:sheet", _NS)
-        if sheet is None:
+        sheets = book.findall("m:sheets/m:sheet", _NS)
+        if not sheets:
             raise OnboardingError(422, "el XLSX no tiene hojas")
-        target = "xl/worksheets/sheet1.xml"
-        rid = sheet.get(f"{{{_NS['r']}}}id")
-        if "xl/_rels/workbook.xml.rels" in names and rid:
+        targets: Dict[str, str] = {}
+        if "xl/_rels/workbook.xml.rels" in names:
             for rel in _xml(zf, "xl/_rels/workbook.xml.rels").findall("rel:Relationship", _NS):
-                if rel.get("Id") == rid:
-                    ref = rel.get("Target") or ""
-                    target = ref.lstrip("/") if ref.startswith("/") else "xl/" + ref
-                    break
-        if target not in names:
-            raise OnboardingError(422, "el XLSX no trae la primera hoja")
+                ref = rel.get("Target") or ""
+                targets[rel.get("Id") or ""] = ref.lstrip("/") if ref.startswith("/") else "xl/" + ref
         shared: List[str] = []
         if "xl/sharedStrings.xml" in names:
             for si in _xml(zf, "xl/sharedStrings.xml").findall("m:si", _NS):
                 shared.append(_xlsx_text(si))
-        rows: Table = []
-        row_number = 0
-        for row in _xml(zf, target).iter(f"{{{_NS['m']}}}row"):
+        out: List[Dict[str, Any]] = []
+        for pos, sheet in enumerate(sheets[:limit], start=1):
+            target = targets.get(sheet.get(f"{{{_NS['r']}}}id") or "", f"xl/worksheets/sheet{pos}.xml")
+            hoja = {"nombre": sheet.get("name") or f"Hoja {pos}", "table": [], "error": "",
+                    "oculta": (sheet.get("state") or "visible") != "visible"}
             try:
-                next_number = int(row.get("r", row_number + 1))
-            except ValueError:
-                raise OnboardingError(422, "el XLSX tiene un número de fila ilegible")
-            if next_number <= row_number:
-                raise OnboardingError(422, "el XLSX tiene filas fuera de orden")
-            row_number = next_number
-            if len(rows) > ONBOARDING_MAX_ROWS + 1:
-                raise OnboardingError(413, f"el archivo trae más de {ONBOARDING_MAX_ROWS} filas")
-            values: Dict[int, Any] = {}
-            for pos, cell in enumerate(row.findall("m:c", _NS)):
-                idx = _col_index(cell.get("r") or "")
-                idx = pos if idx < 0 else idx
-                if idx >= ONBOARDING_MAX_COLUMNS:
-                    continue   # fuera de cualquier plantilla: no se lee
-                kind = cell.get("t")
-                v = cell.find("m:v", _NS)
-                raw = v.text if v is not None else None
-                if kind == "s":
-                    try:
-                        value: Any = shared[int(raw)]
-                    except (TypeError, ValueError, IndexError):
-                        value = ""
-                elif kind == "inlineStr":
-                    inline = cell.find("m:is", _NS)
-                    value = _xlsx_text(inline) if inline is not None else ""
-                elif kind in ("str", "e"):
-                    value = raw or ""
-                elif kind == "b":
-                    value = "VERDADERO" if raw == "1" else "FALSO"
-                else:
-                    value = _number(raw) if raw is not None else ""
-                values[idx] = value
-            if values:
-                rows.append((row_number, [values.get(i, "") for i in range(max(values) + 1)]))
-        return rows
+                if target not in names:
+                    raise OnboardingError(422, "el XLSX no trae la primera hoja" if limit == 1
+                                          else "esta hoja no se pudo leer")
+                # Una hoja oculta suele traer costos o apuntes internos: con varias hojas no se lee.
+                if limit == 1 or not hoja["oculta"]:
+                    hoja["table"] = _sheet_rows(zf, target, shared)
+            except OnboardingError as e:
+                if limit == 1:
+                    raise
+                hoja["error"] = e.motivo
+            out.append(hoja)
+        return out
+
+
+def _read_xlsx(content: bytes) -> Table:
+    """Primera hoja del libro."""
+    return read_xlsx_sheets(content)[0]["table"]
 
 
 def read_table(filename: str, content: bytes) -> Table:
@@ -301,7 +330,11 @@ def parse_clp(value: Any) -> int:
             raise ValueError("el precio en pesos no lleva decimales")
         number = int(value)
     else:
-        text = re.sub(r"(?i)\s|\$|clp|pesos?", "", str(value or ""))
+        text = re.sub(r"(?i)\$|clp|pesos?", " ", str(value or "")).strip()
+        text = re.sub(r"\s*[.,]\s*-$", "", text)      # «8.990.-», la forma chilena de cerrar un monto
+        if re.search(r"\d\s+\d", text):             # «8990 12990» son dos precios, no uno de nueve cifras
+            raise ValueError("hay más de un número en el precio: deja solo uno, por ejemplo 12990")
+        text = re.sub(r"\s", "", text)
         if not text:
             raise ValueError("falta el precio: completa la celda con el valor en pesos")
         if not re.fullmatch(r"[0-9](?:[0-9.,]*[0-9])?", text):
@@ -446,7 +479,11 @@ def render_section(kind: str, rows: List[Dict[str, Any]]) -> str:
     start, end = markers(kind)
     lines = []
     for r in rows:
-        if kind == "catalogo":
+        if r.get("_linea"):              # ya estaba en la ficha y se conserva tal cual
+            line = r["_linea"]
+        elif kind == "negocio":
+            line = f"- {r['dato']}: {r['valor']}" if r.get("dato") else f"- {r['valor']}"
+        elif kind == "catalogo":
             line = f"- {r['nombre']}: precio {_clp(r['precio'])}"
             line += f" por {r['unidad']}." if r.get("unidad") else "."
             for label, col in (("Categoría", "categoria"), ("SKU", "sku")):
@@ -477,9 +514,9 @@ def _span(knowledge: str, kind: str) -> Optional[Tuple[int, int]]:
 
 
 def _validate_sections(knowledge: str) -> None:
-    spans = sorted(span for kind in KINDS if (span := _span(knowledge, kind)))
+    spans = sorted(span for kind in SECCIONES if (span := _span(knowledge, kind)))
     if any(left[1] > right[0] for left, right in zip(spans, spans[1:])):
-        raise OnboardingError(409, "las secciones de catálogo y FAQ se superponen en la ficha")
+        raise OnboardingError(409, "las secciones importadas se superponen en la ficha")
 
 
 def replace_section(knowledge: str, kind: str, block: str) -> str:
@@ -503,7 +540,7 @@ def manual_text(knowledge: str) -> str:
     """La ficha sin las secciones generadas: lo escrito a mano."""
     text = knowledge or ""
     _validate_sections(text)
-    for kind in KINDS:
+    for kind in SECCIONES:
         span = _span(text, kind)
         if span:
             text = text[:span[0]] + text[span[1]:]
@@ -592,8 +629,10 @@ class PreviewStore:
     """Vistas previas pendientes, en la memoria de ESTE proceso (un uvicorn).
     Un reinicio las borra: se vuelve a subir el archivo, nada más."""
 
-    def __init__(self, ttl: float = ONBOARDING_PREVIEW_TTL_S, clock=time.monotonic):
+    def __init__(self, ttl: float = ONBOARDING_PREVIEW_TTL_S, clock=time.monotonic,
+                 por_cliente: Optional[int] = None, total: Optional[int] = None):
         self._ttl, self._clock = ttl, clock
+        self._por_cliente, self._total = por_cliente, total
         self._items: Dict[str, Dict[str, Any]] = {}
         self._lock = threading.Lock()
 
@@ -605,9 +644,9 @@ class PreviewStore:
                 del self._items[k]
             owned = [k for k, v in self._items.items()
                      if v["payload"]["client"] == payload["client"]]
-            if len(owned) >= ONBOARDING_MAX_PREVIEWS_PER_CLIENT:
+            if len(owned) >= (self._por_cliente or ONBOARDING_MAX_PREVIEWS_PER_CLIENT):
                 del self._items[owned[0]]
-            if len(self._items) >= ONBOARDING_MAX_PREVIEWS:
+            if len(self._items) >= (self._total or ONBOARDING_MAX_PREVIEWS):
                 del self._items[next(iter(self._items))]
             self._items[token] = {"at": now, "payload": payload}
         return token
@@ -654,20 +693,22 @@ def checklist(memory: Any, client: str, whatsapp_ok: bool) -> Dict[str, Any]:
     knowledge = client_data(memory, client).knowledge()
     try:
         manual = manual_text(knowledge)
+        negocio = section_text(knowledge, "negocio").count("\n- ")
         faqs = len(faq_entries(knowledge))
         roto = ""
     except OnboardingError as e:
-        manual, faqs, roto = knowledge.strip(), 0, e.motivo
+        manual, negocio, faqs, roto = knowledge.strip(), 0, 0, e.motivo
     productos = len(client_data(memory, client).catalog())
     huecos = len(memory.list_knowledge_gaps(client))
     datos = client_data(memory, client)
     grupo, env = datos.review_group_id(), datos.rules()["review_group_env"]
     dueno = datos.derivacion()["whatsapp_dueno"]
     items = [
-        {"clave": "ficha", "ok": bool(manual) and not roto,
+        {"clave": "ficha", "ok": bool(manual or negocio) and not roto,
          "detalle": roto or (f"{len(manual)} caracteres escritos a mano" if manual
+                               else f"{negocio} datos del negocio importados" if negocio
                                else "la ficha no tiene texto propio fuera de lo importado"),
-         "accion": "" if manual and not roto else
+         "accion": "" if (manual or negocio) and not roto else
                    "escribe en la ficha qué vende la empresa, horarios, despacho y formas de pago"},
         {"clave": "catalogo", "ok": productos > 0,
          "detalle": f"{productos} productos con precio",

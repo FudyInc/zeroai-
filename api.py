@@ -47,6 +47,7 @@ from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLA
                          DEFAULT_INBOUND_CLIENT_ID, DEFAULT_INBOUND_WHATSAPP_NUMBER,
                          DEFAULT_VENDOR_ID, LEAD_ADS_MAX_FORMS, MAX_INBOUND_MESSAGE_CHARS,
                          ONBOARDING_LOCKED_CLIENTS, ONBOARDING_MAX_BYTES,
+                         ONBOARDING_MAX_FILES, ONBOARDING_MAX_TEXT_CHARS, ONBOARDING_MAX_TOTAL_BYTES,
                          PUBLIC_FORM_MAX_PER_HOUR_PER_IP,
                          PUBLIC_FORM_MAX_PER_HOUR_TOTAL, PUBLIC_FORM_SOURCES, WHATSAPP_CHAT_PHOTO,
                          QUOTE_REVIEW_REQUIRED_CLIENT_IDS, TIERS)
@@ -54,7 +55,7 @@ from zero.channels import make_outbox
 from zero.icp import normalize_icp
 from zero.orchestrator import Zero
 from zero.quotes import client_pricing, compute_quote, format_quote, normalize_pricing
-from zero import onboarding
+from zero import onboarding, onboarding_entrada, onboarding_sheets
 from zero.client_data import (client_data, default_quote_mode, effective_quote_mode,
                               regla_default, reglas_validas)
 from zero import runs, tasks, telemetry, progress_log
@@ -3413,6 +3414,142 @@ def onboarding_apply(request: Request, client: str, body: OnboardingApplyBody):
         memory.save()
         onboarding.PREVIEWS.discard(body.token)
     return {"client": client, "kind": payload["kind"], **result}
+
+
+# --- entrada única: varios archivos, un enlace de Google Sheets o texto pegado ---
+# La lógica vive en zero/onboarding_entrada.py. Aquí: permisos, techos y guardar.
+
+class OnboardingArchivo(BaseModel):
+    filename: str = ""
+    content_base64: str
+
+
+class OnboardingEntradaBody(BaseModel):
+    archivos: list[OnboardingArchivo] = []
+    pegado: str = ""      # un enlace de Google Sheets o un texto
+
+
+def _entrada_cliente(request: Request, client: str) -> None:
+    _require_client(request, client)
+    if client not in _all_client_ids():
+        raise HTTPException(404, detail=_CLIENT_NOT_FOUND)
+    if client in ONBOARDING_LOCKED_CLIENTS:
+        raise HTTPException(409, detail=("este cliente tiene un agente afinado a mano; "
+                                         "la importación no puede pisar sus datos"))
+
+
+def _entrada_vista(client: str, memory, payload: dict, anterior: str = "") -> dict:
+    """Analiza contra lo vigente, guarda lo que se va a mostrar y entrega su token: lo que
+    se confirma es exactamente eso. Contestar cambia el token y vence el anterior."""
+    ficha, precios = memory.get_client_knowledge(client), memory.get_client_pricing(client)
+    datos = client_data(memory, client)
+    iva = datos.regla("precios_con_iva") if datos.regla_declarada("precios_con_iva") else None
+    resultado = onboarding_entrada.analizar(payload["fuentes"], payload["respuestas"], ficha, precios, iva)
+    token = onboarding_entrada.ENTRADAS.put({**payload, "client": client, "resultado": resultado,
+                                             "huella": onboarding_entrada.huella(ficha, precios)})
+    if anterior:
+        onboarding_entrada.ENTRADAS.discard(anterior)
+    return {"client": client, "token": token, **{k: v for k, v in resultado.items() if k != "filas"}}
+
+
+@app.get("/api/onboarding/sheets")
+def onboarding_sheets_cuenta(request: Request, client: str):
+    """El correo con el que hay que compartir la planilla para que ZERO la lea."""
+    _require_client(request, client)
+    return onboarding_sheets.cuenta()
+
+
+@app.post("/api/onboarding/entrada")
+def onboarding_entrada_leer(request: Request, client: str, body: OnboardingEntradaBody):
+    """Lee lo que entregó el negocio y dice qué entendió, qué falta y qué está en duda.
+    No escribe nada."""
+    _entrada_cliente(request, client)
+    if len(body.archivos) > ONBOARDING_MAX_FILES:
+        raise HTTPException(413, detail=f"son demasiados archivos: el máximo es {ONBOARDING_MAX_FILES} a la vez")
+    if sum(len(a.content_base64) for a in body.archivos) > ONBOARDING_MAX_TOTAL_BYTES * 4 // 3 + 8 * ONBOARDING_MAX_FILES:
+        raise HTTPException(413, detail=f"los archivos juntos superan {ONBOARDING_MAX_TOTAL_BYTES // (1024 * 1024)} MB")
+    pegado = body.pegado.strip()
+    if len(pegado) > ONBOARDING_MAX_TEXT_CHARS:
+        raise HTTPException(413, detail=f"el texto supera {ONBOARDING_MAX_TEXT_CHARS} caracteres: "
+                                        "pega solo lo que el agente debe saber")
+    if not body.archivos and not pegado:
+        raise HTTPException(422, detail="sube un archivo, pega un enlace de Google Sheets o un texto")
+    fuentes = []
+    for archivo in body.archivos:
+        try:
+            content = base64.b64decode(archivo.content_base64, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(400, detail="content_base64 no es base64 válido")
+        if len(content) > ONBOARDING_MAX_BYTES:
+            raise HTTPException(413, detail=f"«{archivo.filename[:80]}» supera {ONBOARDING_MAX_BYTES // 1024} KB")
+        fuentes.append(onboarding_entrada.fuente_archivo(archivo.filename, content))
+    memory = make_memory(STATE_PATH)
+    try:
+        if onboarding_sheets.es_enlace(pegado):
+            sheet_id = onboarding_sheets.extraer_id(pegado)
+            onboarding_sheets.verificar_dueno(memory, client, sheet_id)
+            fuentes.append(onboarding_entrada.fuente_google(sheet_id, onboarding_sheets.leer(sheet_id)))
+        elif pegado:
+            fuentes.append(onboarding_entrada.fuente_texto(pegado))
+        return _entrada_vista(client, memory, {"fuentes": fuentes, "respuestas": {}})
+    except onboarding.OnboardingError as e:
+        raise _onboarding_http(e)
+
+
+class OnboardingRespuestasBody(BaseModel):
+    token: str
+    respuestas: dict[str, str]
+
+
+@app.post("/api/onboarding/entrada/respuestas")
+def onboarding_entrada_responder(request: Request, client: str, body: OnboardingRespuestasBody):
+    """Suma respuestas (una vacía la borra) y devuelve la vista previa recalculada."""
+    _entrada_cliente(request, client)
+    if len(body.respuestas) > 500 or any(len(k) > 200 or len(v) > 2000 for k, v in body.respuestas.items()):
+        raise HTTPException(413, detail="demasiadas respuestas o demasiado largas")
+    try:
+        payload = onboarding_entrada.ENTRADAS.get(body.token, client)
+        respuestas = {**payload["respuestas"], **body.respuestas}
+        return _entrada_vista(client, make_memory(STATE_PATH),
+                              {"fuentes": payload["fuentes"],
+                               "respuestas": {k: v for k, v in respuestas.items() if v.strip()}}, body.token)
+    except onboarding.OnboardingError as e:
+        raise _onboarding_http(e)
+
+
+class OnboardingEntradaAplicarBody(BaseModel):
+    token: str
+
+
+@app.post("/api/onboarding/entrada/aplicar")
+def onboarding_entrada_aplicar(request: Request, client: str, body: OnboardingEntradaAplicarBody):
+    """Confirma: escribe exactamente lo que se mostró, en una sola versión de la ficha."""
+    _entrada_cliente(request, client)
+    with _onboarding_apply_lock:
+        try:
+            payload = onboarding_entrada.ENTRADAS.get(body.token, client)
+            resultado = payload["resultado"]
+            if not resultado["puede_aplicar"]:
+                raise HTTPException(409, detail="quedan preguntas por responder" if resultado["pendientes"]
+                                    else "no hay nada nuevo que aplicar")
+            memory = make_memory(STATE_PATH)
+            if payload["huella"] != onboarding_entrada.huella(memory.get_client_knowledge(client),
+                                                              memory.get_client_pricing(client)):
+                raise HTTPException(409, detail="los datos del agente cambiaron mientras revisabas; "
+                                                "sube los archivos otra vez para ver la comparación al día")
+            hojas = [f["sheet_id"] for f in payload["fuentes"] if f.get("sheet_id")]
+            for sheet_id in hojas:
+                onboarding_sheets.verificar_dueno(memory, client, sheet_id)
+            motivo = "importación " + ", ".join(f["nombre"] for f in payload["fuentes"])
+            result = onboarding_entrada.aplicar(memory, client, resultado, motivo,
+                                                price_normalizer=lambda p: client_pricing(client, p))
+            for sheet_id in hojas:
+                onboarding_sheets.anotar_dueno(memory, client, sheet_id)
+        except onboarding.OnboardingError as e:
+            raise _onboarding_http(e)
+        memory.save()
+        onboarding_entrada.ENTRADAS.discard(body.token)
+    return {"client": client, **result}
 
 
 @app.get("/api/onboarding/status")

@@ -1,7 +1,8 @@
 # Runbook: alta de un cliente nuevo (agente de WhatsApp)
 
 > Base: `origin/main` en `8305d33` (2026-12-08). Todo `archivo:línea` se verificó leyendo el código;
-> lo que no se pudo comprobar sin tocar producción dice **no verificado**. No contiene secretos ni
+> lo que no se pudo comprobar sin tocar producción dice **no verificado**. **Actualizado el 2026-12-23**
+> en el paso 2 y en los huecos 1, 3, 8 y 13; los números de línea del resto son de esa base y pueden haberse corrido. No contiene secretos ni
 > datos de clientes. Meta: un negocio que pagó queda con su agente respondiendo en horas.
 
 ## 0. Advertencia que manda sobre todo lo demás
@@ -30,7 +31,7 @@ que se ve: **no se guarda hasta pulsar "Guardar reglas"**. El paso 5 lo hace exp
 | # | Paso | Dónde |
 |---|---|---|
 | 1 | Registrar cliente y plan | Dashboard, `/clientes` |
-| 2 | Ficha, catálogo y FAQ | Dashboard, `/clientes/:id/onboarding` |
+| 2 | Entregar lo que el negocio ya tiene (ficha, catálogo y FAQ juntos) | Dashboard, `/clientes/:id/onboarding` |
 | 3 | Número propio de WhatsApp (puente) | `.env`, reinicio, dashboard `/config` y `/whatsapp` |
 | 4 | Grupo de revisión del dueño | `.env`, reinicio |
 | 5 | Modo del agente, pausas, Atención, Linear | Dashboard `/whatsapp` |
@@ -83,46 +84,71 @@ La lista tiene 6 ítems (`zero/onboarding.py:576-616`). **Obligatorios**
 (`ONBOARDING_CHECKLIST_REQUIRED`, `zero/config.py:1058`): `ficha`, `catalogo`, `faq`,
 `whatsapp_conectado`. No bloquea: `grupo_revision`, `huecos_abiertos`.
 
-### 2.1 Ficha
+### 2.1 Entrada única: «Entrega lo que ya tienes»
 
-**Qué hacer.** Es texto libre: qué vende la empresa, horarios, despacho, formas de pago, qué no hace.
-Se edita en `/whatsapp`, paso 1 "La ficha de la empresa" (`Whatsapp.jsx:268`), botón **Guardar ficha**.
-La página de onboarding solo enlaza ahí y muestra el historial de versiones (`Onboarding.jsx:347-351`).
-Cada guardado crea una versión; `POST /api/knowledge/rollback?client=<id>&version=N` restaura una
-anterior (`api.py:3170`).
+**Qué hacer.**
+1. Suelta juntos los archivos del negocio, tal como vengan: Excel (`.xlsx`, con varias hojas), CSV o texto
+   (`.txt`, `.md`). O pega el enlace de su Google Sheets, o el texto de su página web o de un PDF.
+2. **Revisar lo que entregué.** ZERO reconoce cada hoja (catálogo, preguntas, datos del negocio) y muestra qué
+   entendió, qué no entra y por qué, y qué falta. No se guarda nada todavía.
+3. Responde lo que pregunta. Si un precio, una columna o una hoja no está claro, lo pregunta; nunca lo adivina.
+4. **Confirmar y cargar al agente.** Se apaga mientras quede una pregunta. Guarda una sola versión de la ficha, la
+   lista de precios y si los precios incluyen IVA.
 
-**Verificar.** El ítem "ficha" se pone verde con "N caracteres escritos a mano". Lo importado por
-archivo **no cuenta**: tiene que haber texto escrito fuera de las secciones importadas
-(`onboarding.py:591-594`).
+**Lo que pregunta siempre que hay duda:** cuál columna es el precio (si hay más de una, o está en otra moneda),
+celdas como «desde $700», «consultar» o con dos números, precios menores a $100, si los precios incluyen IVA,
+productos repetidos con datos distintos y precios que cambian 5 veces o más frente al vigente.
 
-**Si falla.** Si el ítem dice un motivo en lugar de caracteres, la ficha tiene una sección de
-importación dañada (`onboarding.py:583-584`); abre la ficha, corrige o restaura una versión.
+**IVA.** El agente usa una sola regla para todo el catálogo. Si una lista viene con IVA y otra neta, hay que elegir
+una; la otra queda fuera, a la vista. ZERO no convierte precios: para usar las dos, el negocio debe dejar la
+planilla con un solo tipo de precio.
 
-### 2.2 Catálogo y FAQ
+**Google Sheets.** El negocio comparte la hoja como **Lector** con el correo que muestra la pantalla y pega el
+enlace. Solo se aceptan enlaces de `docs.google.com/spreadsheets`. ZERO la lee **una vez, al pegar el enlace: no
+queda sincronizada**. Si cambian los precios, hay que pegarlo otra vez. Al confirmar, la hoja queda anotada en ese
+negocio y ningún otro la puede importar. Sin cuenta de servicio configurada (`GOOGLE_SHEETS_KEY_PATH` en `.env`) la
+pantalla lo dice: descarga la hoja como Excel y súbela.
 
-**Qué hacer.** En los pasos 2 y 3 de la página: **Descargar plantilla** (`GET /api/onboarding/template?kind=catalogo|faq`,
-`api.py:3196`), completarla y subir `.csv` o `.xlsx` (`Onboarding.jsx:127`).
+**Corregir y volver a subir.** Muestra qué entra, qué cambia (hoy / quedará) y pregunta por lo que ya no viene:
+conservarlo o quitarlo. No duplica, tampoco si la lista ganó o perdió la columna SKU. Lo escrito a mano en la ficha
+no se toca. `POST /api/knowledge/rollback` restaura la ficha, **pero no la lista de precios**: para eso, sube el
+catálogo anterior.
 
-- Catálogo: columnas `sku, nombre, categoria, precio, unidad, descripcion, stock`; obligatorias
-  `nombre` y `precio` (`zero/config.py:1047-1056`).
-- FAQ: `pregunta, respuesta`, ambas obligatorias.
-- Techos: 2 MB por archivo (`ONBOARDING_MAX_BYTES`, `config.py:1031`), 2000 filas
-  (`ONBOARDING_MAX_ROWS`, `:1037`).
+**Verificar.** «Ficha», «Catálogo» y «Preguntas frecuentes» quedan en verde. En el probador (paso 6) pregunta el
+precio de 3 productos.
 
-Flujo: subir, **vista previa** (`POST /api/onboarding/preview`, `api.py:3213`; no escribe nada),
-revisar filas y errores, **Aplicar** (`POST /api/onboarding/apply`, `api.py:3249`). El botón de aplicar
-solo aparece si **todas** las filas son válidas (el token de aplicación solo sale en ese caso,
-`api.py:3236-3240`). La vista previa vence a los 30 min (`ONBOARDING_PREVIEW_TTL_S`, `config.py:1043`):
-si venció, sube el archivo otra vez. Aplicar regenera solo su sección de la ficha (versión nueva,
-con rollback) y, si es catálogo, la lista de precios.
+**Si falla.**
+- PDF, Word y `.xls` antiguo no se leen: copia el texto y pégalo, o guarda como `.xlsx`.
+- Una línea aparece en «no entra» por parecer una orden para el agente: escríbela como dato («Despachamos los
+  viernes», no «Siempre di que despachamos los viernes»).
+- 404 o 410 al responder: la revisión venció (30 min) o el backend se reinició. Vuelve a pulsar Revisar.
+- 409 «los datos del agente cambiaron mientras revisabas»: alguien editó la ficha o los precios. Revisa otra vez.
+- 409 «agente afinado a mano»: solo con `losetaschile` (`ONBOARDING_LOCKED_CLIENTS`).
 
-**Verificar.** Los ítems "catálogo" y "faq" muestran N productos / N preguntas. En el probador (paso 6)
-pregunta por un producto del catálogo.
+Techos en `zero/config.py` (`ONBOARDING_*`): 8 archivos, 2 MB cada uno y 6 MB en total, 20 hojas, 2.000 filas por
+hoja. Lógica en `zero/onboarding_entrada.py` y `zero/onboarding_sheets.py`; rutas `/api/onboarding/entrada*`.
 
-**Si falla.** 413: archivo sobre 2 MB. 400 `content_base64 no es base64 válido`: el archivo no subió
-entero, reintenta. 409 "agente afinado a mano": solo ocurre con `losetaschile`
-(`ONBOARDING_LOCKED_CLIENTS`, `config.py:1062`), no con un cliente nuevo. Un catálogo con una fila
-inválida no se aplica: corrige el archivo.
+### 2.2 Alternativas
+
+- **Escribir la ficha a mano:** `/whatsapp`, «La ficha de la empresa». Sirve para lo que no está en ningún archivo.
+- **Plantillas:** dentro de «Catálogo» y «Preguntas frecuentes», «Prefiero llenar una plantilla». Ahí una fila
+  inválida impide aplicar todo el archivo.
+
+### Pasos manuales para cargar los datos, antes y ahora
+
+Negocio ficticio de `tests/fixtures/ensayo/` (41 productos, 12 preguntas, 8 datos), incluida la creación:
+
+| Antes: 11 | Ahora: 5 |
+|---|---|
+| Crear negocio | Crear negocio |
+| Ir a WhatsApp, pegar la ficha, guardar, volver | Soltar los 3 archivos juntos |
+| Abrir catálogo, subir, aplicar | Revisar |
+| Abrir preguntas, subir, aplicar | Responder si los precios incluyen IVA |
+| | Confirmar |
+
+Lo de ahora se hizo en un navegador el 2026-12-23. Lo de antes se contó leyendo la pantalla anterior, sin incluir
+el trabajo de pasar una lista desordenada a la plantilla, que ya no hace falta. **No cambian** los pasos 3 a 6:
+puerto en `.env` y reinicio, número y QR, a quién se deriva, modo del agente y prueba.
 
 **Ojo con `stock`.** La columna existe en la plantilla, pero el presupuesto automático no mira stock
 (paso 0).
@@ -365,9 +391,8 @@ También detecta agentes de clientes reales que respondieron con motor `mock` (`
 **Respaldo diario:** `deploy/zero-respaldo.timer` a las 03:30 corre `scripts/respaldo_diario.py`: arma un
 `.tar.gz` cifrado con `.env`, `state.json`, `crm.json`, `users.json`, `.runtime/` y la bandeja sqlite
 (`RESPALDO_*`, `config.py:1216-1223`), lo verifica descifrándolo y conserva los últimos 14. Si falla, avisa.
-El cliente nuevo queda cubierto automáticamente (vive en `state.json`). **La sesión del puente no**: está en
-`whatsapp-web-bridge/.session-<id>` (`whatsapp_web.py:141`) y no figura en `RESPALDO_*` (hueco 8: si se pierde el
-disco habría que volver a escanear el QR; no verificado si `RESPALDO_EXTRA`, que es configuración local, la cubre).
+El cliente nuevo queda cubierto automáticamente (vive en `state.json`),
+incluida la sesión de su puente (`RESPALDO_SESIONES_WEB`).
 
 **Verificar al dar de alta.**
 - `systemctl list-timers | grep zero` muestra `zero-salud` y `zero-respaldo`.
@@ -380,7 +405,7 @@ disco habría que volver a escanear el QR; no verificado si `RESPALDO_EXTRA`, qu
 
 - [ ] Cliente creado con plan (paso 1). Plan acordado por escrito, sabiendo que `TIERS` aún describe leads.
 - [ ] Ficha escrita a mano, catálogo y FAQ aplicados; `/clientes/<id>/onboarding` en "Listo para salir"
-      (ver hueco 1 sobre el ítem de WhatsApp).
+      (el ítem de WhatsApp exige el puente en `ready`).
 - [ ] Número dedicado vinculado, estado `ready`, y coincide con el número guardado (paso 3).
 - [ ] `<ID>_REVIEW_GROUP_ID` definido, número del agente en el grupo y puente reiniciado con la
       configuración actualizada (paso 4).
@@ -420,13 +445,8 @@ Se puede prometer, porque existe y está probado en el código:
 
 ## Estado de los huecos encontrados
 
-1. **La lista de chequeo nunca da "Listo" para un cliente que usa puente web.** El ítem obligatorio
-   `whatsapp_conectado` solo se cumple con token y phone ID de la API de Meta
-   (`api.py:3283` llama `configured(client, "whatsapp")`, definido en `zero/client_integrations.py:38-39`
-   como `WHATSAPP_TOKEN and WHATSAPP_PHONE_ID`; ítem en `zero/onboarding.py:601-604`; obligatorio en
-   `zero/config.py:1058`). Un cliente con puente web propio queda para siempre en "En preparación" y la acción
-   sugerida ("carga el token y el phone ID de WhatsApp en Configuración") es la ruta equivocada. Se deduce de
-   la lectura del código; no se ejecutó contra un cliente real.
+1. **(Resuelto)** La lista de chequeo reconoce el puente web: «WhatsApp conectado» queda en verde cuando el puente
+   propio del negocio está `ready` (`_whatsapp_item`, `zero/onboarding.py`).
 2. **Un cliente sin perfil guardado está en automático en respuestas y presupuestos**
    (`zero/orchestrator.py:1918`, `:2224`; `api.py:1948-1949`, `:3039`). El formulario del dashboard lo
    precarga en manual (`Whatsapp.jsx:392-393`) mientras el backend lo trata como automático hasta guardar
@@ -435,7 +455,8 @@ Se puede prometer, porque existe y está probado en el código:
    nuevo no nace en manual. Mitigación parcial: el envío
    por el puente se frena si no hay perfil (`zero/whatsapp_web.py:513-514`, "No se pudo verificar el estado de
    atención del chat"), pero eso es un efecto lateral, no una política.
-3. **Presupuesto automático sin revisión para clientes genéricos** (`zero/orchestrator.py:1918-1921`,
+3. **Resuelto por defecto desde el 2026-12-19** (un negocio nuevo nace en `precios`, paso 0); sigue vigente solo si
+   alguien elige «Automático». **Presupuesto automático sin revisión para clientes genéricos** (`zero/orchestrator.py:1918-1921`,
    `:2004-2006`; `docs/diseno-presupuestos-genericos.md` sección 0). Es la advertencia del paso 0. El selector
    `quote_mode` del dashboard (`Whatsapp.jsx:440`) ofrece "Automático" para cualquiera sin avisar de esto.
 4. **Saldo de Anthropic solo para PoolEdge.** La tarjeta (`Whatsapp.jsx:118`), los endpoints
@@ -446,9 +467,7 @@ Se puede prometer, porque existe y está probado en el código:
    aplica por defecto a todos los clientes del puente WhatsApp Web (paso 5.2).
 7. **`revisar-salud` ignora a los clientes en modo manual** (`zero/salud_clientes.py:66-67`), incluido el puente
    caído o pidiendo QR. Un cliente recién vinculado, en manual, no genera alarmas.
-8. **Las sesiones del puente por cliente (`whatsapp-web-bridge/.session-<id>`, `zero/whatsapp_web.py:141`) no
-   aparecen en `RESPALDO_ARCHIVOS`/`RESPALDO_DIRECTORIOS` (`zero/config.py:1216-1218`).** Si un `RESPALDO_EXTRA`
-   local las cubre, no es verificable desde el repo.
+8. **(Resuelto)** El respaldo diario incluye las sesiones del puente (`RESPALDO_SESIONES_WEB`, `zero/config.py`).
 9. **No hay pantalla para obtener el id del grupo de revisión.** Hay que leer `id` en la respuesta de
    `GET /api/whatsapp/web/chats` (`api.py:1974`; el puente lo entrega en `whatsapp-web-bridge/index.js:690-700`).
    La lista de chequeo no comprueba que el grupo exista ni que el agente sea miembro (`zero/onboarding.py:605-608`,
@@ -461,6 +480,6 @@ Se puede prometer, porque existe y está probado en el código:
     `GET /api/public/plans` (`api.py:600-615`), que consume la landing. El plan de $200.000 aún habla de
     leads/llamadas y está pendiente de reescribir (pedido de Diego).
 13. **Etiqueta del dashboard desactualizada:** la tarjeta de WhatsApp Web dice "Las respuestas del agente usan
-    el motor local" (`frontend/src/pages/Whatsapp.jsx:569`) y el respaldo habla de "motor local" (`:679-682`),
+    el motor local" (`frontend/src/components/whatsapp/ConnectionCards.jsx:41`) y el respaldo habla de "motor local" (`:151-154`),
     pero Ollama está apagado desde 2026-11-08 y el motor es Claude con respaldo (`CLAUDE.md`). No afecta la
     operación; confunde a quien lea la pantalla.
