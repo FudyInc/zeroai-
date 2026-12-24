@@ -27,6 +27,10 @@ los servicios de ZeroAI por WhatsApp. Se carga en `memory.set_client_knowledge`
   a una persona. Ventas y atención están disponibles. La reactivación está prevista,
   sin fecha anunciada. No se modificó la ficha activa del almacén.
 
+- **Revisión de la landing del 24 de diciembre de 2026.** El tema neu se verificó
+  en local con los mismos textos, precios y formulario de contacto de producción.
+  El cambio visual está pendiente de publicación. No se modificó la ficha activa.
+
 ---
 
 <!-- INICIO FICHA (esto es lo que se carga tal cual) -->

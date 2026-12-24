@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-24-landing-neu",
+      "date": "2026-12-24",
+      "type": "change",
+      "title": "Tema neumórfico del dashboard en la landing de ZeroAI",
+      "origin": "Diego vía dashboard y Orca",
+      "summary": "Se portó el tema neu a CSS plano. Se aplicó a controles, ejemplos, catálogo editable, derivación, planes, preguntas, formulario de Fernanda y privacidad. Se conservaron el logo, Satoshi, los precios y la lógica pública.",
+      "status": "Verificado en local y enviado a revisión, sin publicar",
+      "scope": "Landing y privacidad",
+      "evidence": "PR #130, commit 5ef2451. Base 4d7a2c9 cotejada con la landing pública. Chromium a 320, 390 y 1440 px, sin errores de consola ni envíos al CRM. Se verificaron foco, contraste, movimiento reducido y controles. 2823 pruebas Python aprobadas. Comparación en docs/capturas/landing/neu/README.md.",
+      "pending": "Diego revisa las capturas antes de publicar. La versión en desarrollo del chat de IA quedó en el respaldo local f3b0115. No se modificó la ficha activa ni se desplegó a producción."
+    },
+    {
       "id": "2026-12-19-analizar-campanas-activas",
       "date": "2026-12-19",
       "type": "change",
