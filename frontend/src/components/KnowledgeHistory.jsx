@@ -61,14 +61,16 @@ export default function KnowledgeHistory({ client }) {
 
   return (
     <div className="mt-3 border-t border-zinc-100 pt-3">
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         onClick={() => setAbierto((v) => !v)}
-        className="text-xs text-zinc-500 hover:text-zinc-700 inline-flex items-center gap-1.5 transition-colors"
+        className="gap-1.5 px-2 font-normal text-zinc-500"
       >
         <History size={13} />
         {abierto ? 'Ocultar historial' : 'Ver historial de la ficha'}
         {actual != null && <span className="text-zinc-400">· vigente v{actual}</span>}
-      </button>
+      </Button>
 
       <AnimatePresence initial={false}>
         {abierto && (
@@ -78,7 +80,7 @@ export default function KnowledgeHistory({ client }) {
             ) : versionsQ.isError ? (
               <div className="text-xs text-rose-600">
                 No se pudo leer el historial.{' '}
-                <button className="underline" onClick={() => versionsQ.refetch()}>Reintentar</button>
+                <Button variant="link" className="px-0 py-0 text-xs underline" onClick={() => versionsQ.refetch()}>Reintentar</Button>
               </div>
             ) : versiones.length === 0 ? (
               <div className="text-xs text-zinc-400">

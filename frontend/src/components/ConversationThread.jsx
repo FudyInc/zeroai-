@@ -34,7 +34,7 @@ export default function ConversationThread({ client, leadKey, limit = 100 }) {
     return (
       <div className="text-sm text-rose-600 py-3">
         No se pudo cargar la conversación.
-        <button className="underline ml-1" onClick={() => refetch()}>Reintentar</button>
+        <Button variant="link" className="ml-1 px-0 py-0 underline" onClick={() => refetch()}>Reintentar</Button>
         {error?.message && <div className="text-xs text-zinc-400 mt-0.5">{error.message}</div>}
       </div>
     )

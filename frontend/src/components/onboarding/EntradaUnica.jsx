@@ -4,7 +4,9 @@ import { AlertTriangle, ArrowRight, Check, Copy, FileSpreadsheet, FileText, Uplo
 import { toast } from 'sonner'
 import { api } from '../../lib/api'
 import { cn } from '../../lib/util'
-import { Card, Button, Eyebrow, SectionTitle, Input, Select, Spinner } from '../ui'
+import { Card, Button, Eyebrow, SectionTitle, Input, Select, Spinner, Textarea } from '../ui'
+import { Toggle } from '../ui/neu/toggle'
+import { Table, TableBody, TableRow, TableCell } from '../ui/neu/table'
 import {
   TIPOS, contar, leerBase64, motivoBloqueo, ordenarPreguntas, preciosPorOmitir, resumenCambios, resumenHoja, sumarArchivos,
 } from '../../lib/onboarding-entrada'
@@ -37,9 +39,9 @@ function CompartirHoja({ client }) {
   return (
     <p className="text-xs text-zinc-500">
       Antes de pegar el enlace, comparte la hoja como <b>Lector</b> con{' '}
-      <button type="button" onClick={copiar} title="Copiar correo" className="inline-flex items-center gap-1 font-semibold text-gold-deep hover:underline break-all">
+      <Button variant="link" type="button" onClick={copiar} title="Copiar correo" className="gap-1 px-0 py-0 text-xs font-semibold whitespace-normal break-all">
         {data.correo} <Copy size={11} aria-hidden="true" />
-      </button>. ZERO solo la lee; no la modifica.
+      </Button>. ZERO solo la lee; no la modifica.
     </p>
   )
 }
@@ -53,16 +55,16 @@ function Entregar({ client, ocupado, onLeer }) {
   const vacio = archivos.length === 0 && !pegado.trim()
   return (
     <div className="space-y-4">
-      <button type="button" id="entrada-elegir" onClick={() => inputRef.current?.click()}
+      <Button variant="soft" shape="control" type="button" id="entrada-elegir" onClick={() => inputRef.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setEncima(true) }}
         onDragLeave={() => setEncima(false)}
         onDrop={(e) => { e.preventDefault(); setEncima(false); sumar(e.dataTransfer.files) }}
-        className={cn('w-full rounded-xl border border-dashed px-4 py-8 text-center transition',
-          encima ? 'border-gold bg-champagne/20' : 'border-zinc-300 hover:border-gold/60')}>
+        className={cn('neu-tile block w-full px-4 py-8 text-center font-normal whitespace-normal [&_svg]:mx-auto',
+          encima && 'bg-champagne/20 outline-2 outline-dashed outline-gold')}>
         <Upload size={20} aria-hidden="true" className="mx-auto text-gold-deep" />
         <span className="mt-2 block text-sm font-semibold text-zinc-800">Suelta aquí tus archivos o haz clic para elegirlos</span>
         <span className="mt-1 block text-xs text-zinc-500">Excel, CSV o texto, tal como los tengas. Puedes soltar varios a la vez.</span>
-      </button>
+      </Button>
       <input ref={inputRef} type="file" multiple accept=".csv,.tsv,.xlsx,.txt,.md" className="hidden" tabIndex={-1}
         onChange={(e) => { sumar(e.target.files); e.target.value = '' }} />
 
@@ -71,8 +73,8 @@ function Entregar({ client, ocupado, onLeer }) {
           {archivos.map((f) => (
             <li key={f.name} className="inline-flex items-center gap-2 rounded-full border border-zinc-200 py-1 pl-3 pr-2 text-xs font-medium text-zinc-700">
               <FileSpreadsheet size={13} aria-hidden="true" /> {f.name}
-              <button type="button" aria-label={`Quitar ${f.name}`} onClick={() => setArchivos((a) => a.filter((x) => x !== f))}
-                className="text-zinc-400 hover:text-zinc-700"><X size={13} /></button>
+              <Button variant="ghost" size="icon" type="button" aria-label={`Quitar ${f.name}`} onClick={() => setArchivos((a) => a.filter((x) => x !== f))}
+                className="h-5 w-5 text-zinc-400"><X size={13} /></Button>
             </li>
           ))}
         </ul>
@@ -80,9 +82,9 @@ function Entregar({ client, ocupado, onLeer }) {
 
       <div className="space-y-2">
         <label htmlFor="entrada-pegado" className="block text-sm font-semibold text-zinc-800">O pega el enlace de tu Google Sheets</label>
-        <textarea id="entrada-pegado" value={pegado} onChange={(e) => setPegado(e.target.value)} rows={3}
+        <Textarea id="entrada-pegado" value={pegado} onChange={(e) => setPegado(e.target.value)} rows={3}
           placeholder="https://docs.google.com/spreadsheets/…  También puedes pegar el texto de tu página web o de un PDF."
-          className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm text-zinc-800 placeholder:text-zinc-400" />
+          className="field-sizing-fixed text-sm" />
         <CompartirHoja client={client} />
       </div>
 
@@ -152,12 +154,11 @@ function Pregunta({ p, onResponder }) {
           </form>
         )}
         {p.opciones.map((o) => (
-          <button key={o.valor} type="button" aria-pressed={p.respuesta === o.valor}
-            onClick={() => { setPrecio(''); onResponder({ [p.id]: o.valor }) }}
-            className={cn('focus-ring rounded-full border px-3 py-1.5 text-left text-xs font-semibold transition-colors',
-              p.respuesta === o.valor ? 'border-gold-deep bg-champagne/30 text-gold-deep' : 'border-zinc-300 text-zinc-700 hover:border-gold/60')}>
+          <Toggle key={o.valor} type="button" pressed={p.respuesta === o.valor}
+            onPressedChange={() => { setPrecio(''); onResponder({ [p.id]: o.valor }) }}
+            className="h-auto px-3 py-1.5 text-left text-xs font-semibold whitespace-normal [--neu-radius:999px] data-[state=on]:bg-champagne/30 data-[state=on]:text-gold-deep">
             {o.etiqueta}
-          </button>
+          </Toggle>
         ))}
       </div>
       {p.error && <p role="alert" className="mt-2 pl-6 text-sm text-red-700">{p.error}</p>}
@@ -184,19 +185,19 @@ function Entendido({ tipo, e }) {
         <div className="text-sm font-semibold text-zinc-800">{tipo.nombre}: {contar(e.recibidas, tipo.uno, tipo.varios)}</div>
         <div className="text-xs text-zinc-500">{resumenCambios(e)}</div>
       </div>
-      <table className="w-full table-fixed text-sm">
-        <tbody>{visibles.map((f, i) => (
-          <tr key={i} className="border-t border-zinc-100 align-top">
-            <td className="w-2/5 px-4 py-1.5 font-medium text-zinc-800 break-words">{f.titulo === f.valor ? '' : f.titulo}</td>
-            <td className="px-2 py-1.5 text-zinc-700 break-words">{f.valor}{f.detalle && <span className="text-zinc-500"> · {f.detalle}</span>}</td>
-            <td className="w-24 px-4 py-1.5 text-right text-xs text-zinc-500">{ESTADO[f.estado]}</td>
-          </tr>))}</tbody>
-      </table>
+      <Table className="table-fixed">
+        <TableBody>{visibles.map((f, i) => (
+          <TableRow key={i} className="align-top">
+            <TableCell className="w-2/5 px-4 py-1.5 align-top whitespace-normal font-medium text-zinc-800 break-words">{f.titulo === f.valor ? '' : f.titulo}</TableCell>
+            <TableCell className="px-2 py-1.5 align-top whitespace-normal text-zinc-700 break-words">{f.valor}{f.detalle && <span className="text-zinc-500"> · {f.detalle}</span>}</TableCell>
+            <TableCell className="w-24 px-4 py-1.5 align-top whitespace-normal text-right text-xs text-zinc-500">{ESTADO[f.estado]}</TableCell>
+          </TableRow>))}</TableBody>
+      </Table>
       {e.muestra.length > FILAS && (
         <div className="border-t border-zinc-100 px-4 py-2 text-xs text-zinc-500">
-          <button type="button" onClick={() => setTodo((v) => !v)} aria-expanded={todo} className="font-semibold text-gold-deep hover:underline">
+          <Button variant="link" type="button" onClick={() => setTodo((v) => !v)} aria-expanded={todo} className="px-0 py-0 text-xs font-semibold">
             {todo ? 'Ver menos' : `Ver ${e.muestra.length === e.recibidas ? 'todo' : `los primeros ${e.muestra.length}`}`}
-          </button>
+          </Button>
           {todo && e.recibidas > e.muestra.length && <> · y {e.recibidas - e.muestra.length} más que no se muestran</>}
         </div>
       )}

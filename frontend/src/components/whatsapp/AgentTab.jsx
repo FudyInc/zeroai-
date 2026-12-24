@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { MessageCircle, CheckCircle2, Check, Building2, Rocket, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { api, BASE } from '../../lib/api'
-import { Card, Button, Skeleton, Input } from '../ui'
+import { Card, Button, Skeleton, Input, Select, Textarea } from '../ui'
 import { useClientLabel } from '../../lib/clientLabels'
 import KnowledgeHistory from '../KnowledgeHistory'
 import PricingCard from '../PricingCard'
@@ -44,7 +44,7 @@ export default function AgentTab({
       </div>
 
       <section className="wa-advanced" aria-label="Opciones avanzadas del agente">
-        <button type="button" className="wa-advanced-toggle" aria-expanded={advancedOpen}
+        <button type="button" className="wa-advanced-toggle neu neu-tile neu-active-sink" aria-expanded={advancedOpen}
           aria-controls="wa-advanced-body" onClick={onToggleAdvanced}>
           <SlidersHorizontal size={15} />
           <span><strong>Opciones avanzadas</strong><small>Reglas, número, precios, personalidad y asignación</small></span>
@@ -114,32 +114,33 @@ function SaveProfileButton({ form, profileQ }) {
   )
 }
 
-const selectClass = 'neu-pressed neu-field neu-control w-full px-3 py-2.5 text-sm text-zinc-900'
-const areaClass = 'neu-pressed neu-field neu-control w-full px-3 py-2 text-sm placeholder:text-zinc-400 resize-y'
+const selectClass = 'w-full py-2.5'
+// field-sizing-fixed: el Textarea del pack crece con el contenido e ignoraría `rows`.
+const areaClass = 'field-sizing-fixed text-sm resize-y'
 
 function ResponseModesCard({ form, profileQ }) {
   const { profile, set } = form
   return (
     <Card className="wa-panel p-5 sm:p-6">
       <StepHeader icon={MessageCircle} title="Cómo responde" sub="Quién contesta los mensajes y cómo se cotiza." />
-      {profileQ.isError && <p className="text-xs text-rose-600 mb-2">No se pudo cargar. <button className="underline" onClick={() => profileQ.refetch()}>Reintentar</button></p>}
+      {profileQ.isError && <p className="text-xs text-rose-600 mb-2">No se pudo cargar. <Button variant="link" className="p-0 align-baseline underline text-inherit [font-size:inherit]" onClick={() => profileQ.refetch()}>Reintentar</Button></p>}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-medium text-zinc-600 mb-1">Modo de respuesta</label>
-          <select value={profileQ.data ? profile.response_mode : ''} disabled={!profileQ.data} onChange={set('response_mode')} className={selectClass}>
+          <Select value={profileQ.data ? profile.response_mode : ''} disabled={!profileQ.data} onChange={set('response_mode')} className={selectClass}>
             {!profileQ.data && <option value="">{profileQ.isError ? 'Sin dato' : 'Cargando…'}</option>}
             <option value="manual">Yo respondo desde la bandeja de WhatsApp</option>
             <option value="automatic">El agente responde automáticamente</option>
-          </select>
+          </Select>
           <p className="text-[11px] text-zinc-500 mt-1">Usa revisión manual hasta probar la ficha.</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-zinc-600 mb-1">Modo de cotización</label>
-          <select value={profile.quote_mode} onChange={set('quote_mode')} className={selectClass}>
+          <Select value={profile.quote_mode} onChange={set('quote_mode')} className={selectClass}>
             <option value="precios">Dice precios del catálogo; los presupuestos los revisa una persona</option>
             <option value="manual">Revisión humana: el agente pide los datos y no envía montos</option>
             <option value="automatic">Automático: cantidad × precio unitario + impuesto</option>
-          </select>
+          </Select>
           <p className="text-[11px] text-zinc-500 mt-1">Automático solo si esa fórmula es como vende la empresa.</p>
         </div>
       </div>
@@ -162,15 +163,15 @@ function RulesCard({ client, form, profileQ, vendor }) {
     <Card className="wa-panel p-5 sm:p-6">
       <div className="wa-profile-heading"><div><div className="wa-field-kicker">Reglas del negocio</div><div className="font-display font-bold text-brand">Forma de atender</div></div><span>{vendor?.name || 'Sin agente'}</span></div>
       <p className="text-xs text-zinc-500 mt-1 mb-4">Solo se aplican a {clientLabel(client)}.</p>
-      {profileQ.isError && <p className="text-xs text-rose-600 mb-2">No se pudo cargar. <button className="underline" onClick={() => profileQ.refetch()}>Reintentar</button></p>}
+      {profileQ.isError && <p className="text-xs text-rose-600 mb-2">No se pudo cargar. <Button variant="link" className="p-0 align-baseline underline text-inherit [font-size:inherit]" onClick={() => profileQ.refetch()}>Reintentar</Button></p>}
       <label className="block text-xs font-medium text-zinc-600 mb-1">Tono de respuesta</label>
-      <textarea
+      <Textarea
         value={profile.tone} onChange={set('tone')} rows={2} maxLength={300}
         placeholder="Ej: cercana y cálida, chilena — usa 'ya', 'bacán' con moderación; tutea, sin muletillas ni sonar como robot"
         className={areaClass}
       />
       <label className="block text-xs font-medium text-zinc-600 mt-3 mb-1">Reglas de atención del negocio</label>
-      <textarea
+      <Textarea
         value={profile.instructions} onChange={set('instructions')} rows={4} maxLength={1200}
         placeholder="Ej: pide comuna y medidas antes de cotizar; informa el plazo solo si figura en la ficha; deriva reclamos a una persona."
         className={areaClass}
@@ -218,13 +219,13 @@ function KnowledgeCard({ client, knowledgeQ }) {
         <Skeleton className="h-36 w-full" />
       ) : knowledgeQ.isError ? (
         <div className="text-sm text-rose-600">
-          No se pudo cargar la ficha. <button className="underline" onClick={() => knowledgeQ.refetch()}>Reintentar</button>
+          No se pudo cargar la ficha. <Button variant="link" className="p-0 align-baseline underline text-inherit [font-size:inherit]" onClick={() => knowledgeQ.refetch()}>Reintentar</Button>
         </div>
       ) : (
-        <textarea
+        <Textarea
           value={text} onChange={(e) => setText(e.target.value)} rows={7}
           placeholder={'Ej: Vendemos pallets de madera certificados para exportación.\nPrecios desde $8.900 + IVA por unidad, descuento sobre 500 unidades.\nDespacho en RM en 48h. Horario: lunes a viernes 9 a 18h.\nNo vendemos a particulares, solo empresas.'}
-          className="neu-pressed neu-field neu-control w-full px-3 py-2.5 text-sm placeholder:text-zinc-400 resize-y"
+          className={areaClass}
         />
       )}
       {!knowledgeQ.isError && (
@@ -272,7 +273,7 @@ function VendorPicker({ vendorsQ, assignedId, currentId, onPick }) {
       {vendorsQ.isLoading ? (
         <div className="grid grid-cols-2 gap-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
       ) : vendorsQ.isError ? (
-        <div className="text-sm text-rose-600">No se pudo cargar el catálogo. <button className="underline" onClick={() => vendorsQ.refetch()}>Reintentar</button></div>
+        <div className="text-sm text-rose-600">No se pudo cargar el catálogo. <Button variant="link" className="p-0 align-baseline underline text-inherit [font-size:inherit]" onClick={() => vendorsQ.refetch()}>Reintentar</Button></div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {(vendorsQ.data?.vendors || []).map((v) => {

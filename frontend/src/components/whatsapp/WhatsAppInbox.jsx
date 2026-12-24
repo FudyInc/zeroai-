@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { api } from '../../lib/api'
 import { useClientLabel } from '../../lib/clientLabels'
 import { openAttentionCases, showsAttentionQueue } from '../../lib/whatsapp-attention'
+import { Button } from '../ui'
 import WhatsAppShell from './WhatsAppShell'
 import ChatList from './ChatList'
 import ConversationPane from './ConversationPane'
@@ -107,11 +108,11 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-fg-muted">
         <p>Bandeja del número asignado a {clientLabel(client)}{ready && <> · <span className="tabular-nums">{allChats.length}</span> conversaciones · <span className="tabular-nums">{unread}</span> sin leer</>}</p>
-        <button type="button" className="neu neu-control neu-active-sink inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-fg disabled:opacity-60"
+        <Button type="button" variant="soft" size="sm" className="font-semibold text-fg"
           title="Actualizar chats" disabled={busy}
           onClick={() => { status.refetch(); if (ready) chats.refetch(); if (selected && ready) messages.refetch() }}>
           <RefreshCw size={14} aria-hidden="true" className={busy ? 'animate-spin' : ''} /> Actualizar
-        </button>
+        </Button>
       </div>
 
       {status.isError && <p role="alert" className="neu rounded-panel px-4 py-3 text-sm text-fg">{status.error.message}. Revisa la conexión de WhatsApp Web.</p>}

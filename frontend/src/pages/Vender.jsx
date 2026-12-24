@@ -6,7 +6,7 @@ import { Mail, Sparkles, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { errorText } from '../lib/util'
-import { Card, Button, Input, Badge } from '../components/ui'
+import { Card, Button, Input, Textarea, Badge } from '../components/ui'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { Glow } from '../components/Glow'
 import { useApp } from '../App'
@@ -111,9 +111,9 @@ export default function Vender() {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs text-zinc-500 mb-1">Qué sabes de la persona y con qué tono escribirle (opcional)</label>
-                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
+                  <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
                     placeholder="Ej: agencia de marketing en Providencia, vi su web nueva; tono cercano y directo."
-                    className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm" />
+                    />
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -140,9 +140,9 @@ export default function Vender() {
             </div>
             <div>
               <label className="block text-xs text-zinc-500 mb-1">Mensaje</label>
-              <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={14}
+              <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={14}
                 placeholder="Pulsa «Escribir con IA» o escribe aquí…"
-                className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm leading-relaxed" />
+                className="leading-relaxed" />
             </div>
             <div className="flex justify-end">
               <Glow>

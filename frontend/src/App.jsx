@@ -7,6 +7,9 @@ import { Plus, Menu, ArrowLeft, Search, ChevronDown, Check } from 'lucide-react'
 import { api, setToken } from './lib/api'
 import { supabase } from './lib/supabase'
 import { Button, Input, Select, Card } from './components/ui'
+import { Button as RowButton } from './components/ui/button'
+import { Switch } from './components/ui/neu/switch'
+import { RadioGroup, RadioGroupItem } from './components/ui/neu/radio-group'
 import { Glow } from './components/Glow'
 import Sidebar from './components/Sidebar'
 import Login from './components/Login'
@@ -175,15 +178,15 @@ export default function App() {
         <Sidebar client={client} mobileOpen={navOpen} onClose={() => setNavOpen(false)} username={username} fullName={fullName} role={role} authEnabled={authEnabled} />
         <div className="flex-1 min-w-0">
           <header className="neu h-[68px] sticky top-0 z-20 rounded-none flex items-center px-4 md:px-8 gap-3">
-            <button onClick={() => setNavOpen(true)} aria-label="Abrir menú"
-              className="focus-ring md:hidden p-2 -ml-1 rounded-control text-zinc-600 hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06]">
+            <Button variant="ghost" size="icon" shape="control" onClick={() => setNavOpen(true)} aria-label="Abrir menú"
+              className="md:hidden -ml-1">
               <Menu size={20} />
-            </button>
+            </Button>
             {pathname !== '/' && (
-              <button onClick={() => nav(-1)} aria-label="Volver" title="Volver"
-                className="focus-ring p-2 rounded-control text-zinc-600 hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06] shrink-0 -ml-1 md:ml-0">
+              <Button variant="ghost" size="icon" shape="control" onClick={() => nav(-1)} aria-label="Volver" title="Volver"
+                className="shrink-0 -ml-1 md:ml-0">
                 <ArrowLeft size={18} />
-              </button>
+              </Button>
             )}
             {/* En 390px la barra lleva menú + volver + título + tema + cliente
                 + "Buscar leads": el título quedaba truncado a una letra ("P…").
@@ -195,10 +198,10 @@ export default function App() {
             </div>
             <div className="ml-auto flex items-center gap-2">
               <ThemeToggle />
-              <button onClick={() => setPaletteOpen(true)} title="Buscar (⌘K)"
-                className="neu neu-control neu-active-sink hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-500 px-2.5 py-2 hover:text-zinc-700">
+              <Button variant="soft" shape="control" onClick={() => setPaletteOpen(true)} title="Buscar (⌘K)"
+                className="hidden sm:inline-flex gap-1.5 text-xs text-zinc-500 px-2.5 py-2 hover:text-zinc-700">
                 <Search size={13} /> <kbd className="font-sans">⌘K</kbd>
-              </button>
+              </Button>
               {(scoped ? clients.length > 1 : (clients.length > 0 || canAddBusiness)) && (
                 <BusinessSwitcher clients={clients} client={client} onSelect={setClient}
                   canAdd={canAddBusiness} onAdd={() => setNewBusinessOpen(true)} />
@@ -314,26 +317,26 @@ function BusinessSwitcher({ clients, client, onSelect, canAdd, onAdd }) {
 
   return (
     <div className="relative shrink-0" ref={root}>
-      <button type="button" aria-label="Seleccionar negocio" aria-expanded={open} aria-haspopup="menu"
+      <Button variant="soft" shape="control" type="button" aria-label="Seleccionar negocio" aria-expanded={open} aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
-        className="neu neu-control neu-active-sink inline-flex max-w-[10rem] max-sm:max-w-[7rem] items-center gap-1.5 px-3 max-sm:px-2 py-1.5 text-sm text-zinc-900">
+        className="max-w-[10rem] max-sm:max-w-[7rem] gap-1.5 px-3 max-sm:px-2 py-1.5 font-normal text-zinc-900">
         <span className="truncate">{client ? clientLabel(client) : 'Negocios'}</span><ChevronDown size={14} className="shrink-0 text-zinc-500" />
-      </button>
+      </Button>
       {open && (
         <div role="menu" aria-label="Negocios" className="neu-ground neu-overlay animate-pop-in absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-[14px] p-1.5 z-30 max-h-[min(70vh,22rem)] overflow-y-auto">
           {clients.map((name) => (
-            <button key={name} type="button" role="menuitemradio" aria-checked={name === client}
+            <RowButton key={name} variant="ghost" size="auto" type="button" role="menuitemradio" aria-checked={name === client}
               onClick={() => { onSelect(name); setOpen(false) }}
-              className="w-full flex items-center justify-between gap-3 rounded-[8px] px-3 py-2 text-left text-sm text-zinc-700 hover:bg-accent/15 focus:bg-accent/15 focus:outline-none">
+              className="w-full justify-between gap-3 px-3 py-2 text-left font-normal text-zinc-700 [--neu-radius:8px]">
               <span className="truncate">{clientLabel(name)}</span>{name === client && <Check size={15} className="shrink-0 text-gold-deep" />}
-            </button>
+            </RowButton>
           ))}
           {canAdd && <>
             {clients.length > 0 && <div className="-mx-1.5 my-1.5 border-t border-zinc-900/[0.08] dark:border-white/[0.08]" />}
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); onAdd() }}
-              className="w-full flex items-center gap-2 rounded-[8px] px-3 py-2 text-left text-sm font-semibold text-gold-deep hover:bg-accent/15 focus:bg-accent/15 focus:outline-none">
+            <RowButton variant="ghost" size="auto" type="button" role="menuitem" onClick={() => { setOpen(false); onAdd() }}
+              className="w-full justify-start gap-2 px-3 py-2 text-left font-semibold text-gold-deep hover:text-gold-deep [--neu-radius:8px]">
               <Plus size={15} /> Agregar negocio
-            </button>
+            </RowButton>
           </>}
         </div>
       )}
@@ -468,11 +471,11 @@ function RunModal({ open, onClose, onStarted }) {
             <div className="font-display text-lg font-bold tracking-tight text-brand">Buscar leads</div>
             <fieldset disabled={starting}>
               <legend className="text-sm font-medium mb-2">¿Qué motor quieres usar?</legend>
-              <div className="grid grid-cols-3 gap-2">
+              <RadioGroup name="pipeline-provider" value={form.provider} className="grid-cols-3 gap-2"
+                onValueChange={(value) => { setForm(f => ({ ...f, provider: value })); setRunError('') }}>
                 {[['openai', 'OpenAI', 'API de pago'], ['anthropic', 'Anthropic', 'API de pago'], ['qwen', 'Qwen', 'Modelo local']].map(([value, label, detail]) => (
-                  <label key={value} className={`rounded-control border p-3 text-center cursor-pointer transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-offset-2 ${form.provider === value ? 'border-accent bg-accent/10' : 'border-zinc-900/[0.10] dark:border-white/10 hover:border-zinc-900/20'}`}>
-                    <input type="radio" name="pipeline-provider" value={value} checked={form.provider === value}
-                      onChange={() => { setForm(f => ({ ...f, provider: value })); setRunError('') }} className="accent-gold" />
+                  <label key={value} className={`${form.provider === value ? 'neu-pressed' : 'neu neu-active-sink'} neu-tile flex flex-col items-center p-3 text-center cursor-pointer`}>
+                    <RadioGroupItem value={value} />
                     <span className="flex items-center justify-center h-10 mt-2" aria-hidden="true">
                       <img src={`/technology/${value}.svg`} alt="" width={32} height={32}
                         style={{ display: 'block', width: 32, height: 32, objectFit: 'contain' }} />
@@ -481,7 +484,7 @@ function RunModal({ open, onClose, onStarted }) {
                     <span className="block text-[11px] text-zinc-500 mt-1">{detail}</span>
                   </label>
                 ))}
-              </div>
+              </RadioGroup>
               <p className="text-xs text-zinc-500 mt-2">Se usará solo en esta búsqueda. Si no está disponible, te avisaremos.</p>
             </fieldset>
             {runError && <p role="alert" className="text-sm text-rose-600">{runError}</p>}
@@ -509,9 +512,9 @@ function RunModal({ open, onClose, onStarted }) {
             {scoped ? (
               <p className="text-xs text-zinc-500">El primer mensaje queda en borrador: lo revisas y mandas desde la ficha del lead en el Pipeline.</p>
             ) : <label className="flex items-start gap-2 text-xs text-zinc-500 cursor-pointer">
-              <input type="checkbox" checked={form.autoSend}
-                onChange={(e) => setForm({ ...form, autoSend: e.target.checked })}
-                className="mt-0.5 accent-gold" />
+              <Switch size="sm" checked={form.autoSend}
+                onCheckedChange={(v) => setForm({ ...form, autoSend: v })}
+                className="mt-0.5" />
               <span>
                 <span className="font-medium text-zinc-700">Enviar automático al calificar</span>
                 <br />Si lo dejas apagado, el primer mensaje queda en borrador — lo revisas y mandas
@@ -521,15 +524,15 @@ function RunModal({ open, onClose, onStarted }) {
 
             <div className="border-t border-zinc-100 pt-3">
               <div className="flex items-center justify-between">
-                <button type="button" onClick={() => setShowIcp((v) => !v)}
-                  className="text-xs font-medium text-gold-deep hover:underline">
+                <Button variant="link" type="button" onClick={() => setShowIcp((v) => !v)}
+                  className="h-auto p-0 text-left whitespace-normal text-xs">
                   {showIcp ? '− Ocultar' : '+ Definir'} perfil del cliente (ICP) — adaptación a medida
-                </button>
+                </Button>
                 {showIcp && (
-                  <button type="button" onClick={loadSavedIcp}
-                    className="text-[11px] text-zinc-400 hover:text-zinc-600 hover:underline">
+                  <Button variant="link" type="button" onClick={loadSavedIcp}
+                    className="h-auto p-0 text-[11px] text-zinc-400 hover:text-zinc-600">
                     ↻ cargar guardado
-                  </button>
+                  </Button>
                 )}
               </div>
               {showIcp && (

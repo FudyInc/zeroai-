@@ -55,10 +55,10 @@ export default function AgentTester({
           <MessageSquare size={16} /> {title}
         </div>
         {chat.length > 0 && (
-          <button onClick={() => { setChat([]); setMockMode(false) }}
-            className="text-xs text-zinc-400 hover:text-zinc-600 inline-flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => { setChat([]); setMockMode(false) }}
+            className="gap-1 px-2 font-normal text-zinc-400">
             <RotateCcw size={12} /> Reiniciar
-          </button>
+          </Button>
         )}
       </div>
       <div className="text-xs text-zinc-400 mt-0.5 mb-3">

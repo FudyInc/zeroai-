@@ -110,14 +110,14 @@
   --ring: #7A5D24;          /* gold-deep: 3:1+ sobre claro, anillo visible */
 
   /* Pack neumórfico (neu.beyondtheinnovation.com): el relieve sale de estos
-     escalares. Valores del pack salvo superficie, distancia, blur y sombra, que van
-     más contenidos: con los originales (12/24 px) un tablero denso se empasta. */
+     escalares. Distancia, blur, sombra y cara son los del pack (decisión de Diego,
+     2026-12-24: el relieve tiene que verse); la superficie va con el tono de marca. */
   --neu-surface: oklch(0.925 0.005 106);
-  --neu-distance: 6px;
-  --neu-blur: 14px;
+  --neu-distance: 12px;
+  --neu-blur: 24px;
   --neu-depth: 1;
-  --neu-shade: 0.09;
-  --neu-face: 0.02;
+  --neu-shade: 0.1;
+  --neu-face: 0.03;
   --neu-light-angle: 315deg;
   --neu-radius: 18px;
   --neu-corner: round;
@@ -223,6 +223,12 @@
   --wa-field: #2a3942;
   --wa-green-text: #25d366;
   --wa-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.30);
+}
+
+/* Skeleton del pack neu: la barra que recorre el pozo. */
+@keyframes neu-skeleton-wave {
+  from { translate: calc(-150% * var(--neu-dir)) 0; }
+  to { translate: calc(450% * var(--neu-dir)) 0; }
 }
 
 /* Radios y movimiento: no dependen del tema. `rounded-panel` / `rounded-control`

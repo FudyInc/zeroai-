@@ -8,6 +8,9 @@ import { api } from '../lib/api'
 import { cn } from '../lib/util'
 import { Card, Button, Badge, Eyebrow, SectionTitle, Input, Select, Spinner, Skeleton, pageState } from '../components/ui'
 import { WorkspaceHero } from '../components/WorkspaceHero'
+import { Progress } from '../components/ui/neu/progress'
+import { Switch } from '../components/ui/neu/switch'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/neu/table'
 import KnowledgeHistory from '../components/KnowledgeHistory'
 import AgentTester from '../components/AgentTester'
 import EntradaUnica from '../components/onboarding/EntradaUnica'
@@ -41,8 +44,8 @@ function Paso({ paso, abierto, onToggle, children }) {
   return (
     <motion.div variants={surface} id={`paso-${paso.clave}`} className="scroll-mt-6">
       <Card className={cn('p-0 overflow-hidden', abierto && 'border-gold/40')}>
-        <button type="button" id={`paso-${paso.clave}-boton`} onClick={onToggle} aria-expanded={abierto} aria-controls={`paso-${paso.clave}-contenido`}
-          className="w-full flex items-center gap-4 px-6 py-4 text-left hover:bg-champagne/10 transition-colors">
+        <Button variant="ghost" shape="control" type="button" id={`paso-${paso.clave}-boton`} onClick={onToggle} aria-expanded={abierto} aria-controls={`paso-${paso.clave}-contenido`}
+          className="w-full justify-start gap-4 px-6 py-4 text-left font-normal whitespace-normal">
           <span aria-hidden="true" className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums',
             paso.ok ? 'bg-gold-deep text-white' : 'border border-zinc-300 text-zinc-500')}>
             {paso.ok ? <Check size={14} /> : paso.n}
@@ -56,7 +59,7 @@ function Paso({ paso, abierto, onToggle, children }) {
           </span>
           <Estado paso={paso} />
           <ChevronDown size={16} aria-hidden="true" className={cn('shrink-0 text-zinc-400 transition-transform', abierto && 'rotate-180')} />
-        </button>
+        </Button>
         {/* Cerrado se oculta, no se desmonta: una vista previa o un borrador a medio hacer
             sobrevive a abrir otro paso. */}
         <div id={`paso-${paso.clave}-contenido`} hidden={!abierto} className="px-6 pb-6">
@@ -71,9 +74,9 @@ function Paso({ paso, abierto, onToggle, children }) {
 }
 
 const CHIP = {
-  ok: 'border-gold/40 bg-champagne/20 text-gold-deep',
-  falta: 'border-amber-300/70 text-amber-800',
-  opcional: 'border-zinc-200 text-zinc-500',
+  ok: 'text-gold-deep',
+  falta: 'text-amber-800',
+  opcional: 'text-zinc-500',
 }
 
 /* Arriba de todo: cuánto falta, cada paso como chip y el botón al siguiente obligatorio. */
@@ -93,20 +96,17 @@ function Progreso({ pasos, activo, onIr }) {
           ? <Button variant="accent" onClick={() => onIr(siguiente.clave)}>Siguiente paso: {siguiente.titulo} <ArrowRight size={14} /></Button>
           : <Button variant="accent" onClick={() => onIr('activar')}>Listo para activar <ArrowRight size={14} /></Button>}
       </div>
-      <div className="neu-groove mt-4 h-1.5 w-full overflow-hidden" role="progressbar"
-        aria-valuemin={0} aria-valuemax={total} aria-valuenow={listos} aria-valuetext={`${listos} de ${total} listos`} aria-label="Pasos listos">
-        <div className="h-full rounded-full bg-gold-deep transition-[width] duration-500" style={{ width: `${(listos / total) * 100}%` }} />
-      </div>
+      <Progress value={(listos / total) * 100} className="mt-4 h-2.5 [--neu-ring:var(--color-gold-deep)]"
+        aria-valuemin={0} aria-valuemax={total} aria-valuenow={listos} aria-valuetext={`${listos} de ${total} listos`} aria-label="Pasos listos" />
       <div className="mt-4 flex flex-wrap gap-2">
         {pasos.map((p) => (
-          <button key={p.clave} type="button" onClick={() => onIr(p.clave)} aria-current={activo === p.clave ? 'step' : undefined}
-            className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors hover:border-gold/60',
-              CHIP[p.estado], activo === p.clave && 'ring-2 ring-gold/40')}>
+          <Button key={p.clave} variant="soft" size="sm" type="button" onClick={() => onIr(p.clave)} aria-current={activo === p.clave ? 'step' : undefined}
+            className={cn('gap-1.5 font-semibold', CHIP[p.estado], activo === p.clave && 'neu-pressed')}>
             {p.ok ? <Check size={12} /> : <span className="tabular-nums">{p.n}</span>}
             {p.titulo}
             {p.estado === 'falta' && <span className="font-normal">· falta</span>}
             {p.estado === 'opcional' && <span className="font-normal">· opcional</span>}
-          </button>
+          </Button>
         ))}
       </div>
     </Card>
@@ -173,8 +173,8 @@ function Importar({ client, kind, nombre, onApplied }) {
         onDragLeave={() => setArrastrando(false)}
         onDrop={(e) => { e.preventDefault(); setArrastrando(false); subir(e.dataTransfer.files?.[0]) }}
         onClick={() => inputRef.current?.click()}
-        className={cn('cursor-pointer rounded-xl border border-dashed px-4 py-6 text-center text-sm text-zinc-500 transition',
-          arrastrando ? 'border-gold bg-champagne/20' : 'border-zinc-300 hover:border-gold/60')}>
+        className={cn('neu neu-tile neu-active-sink cursor-pointer px-4 py-6 text-center text-sm text-zinc-500',
+          arrastrando && 'bg-champagne/20 outline-2 outline-dashed outline-gold')}>
         {busy && !preview ? <span className="inline-flex items-center gap-2"><Spinner /> Leyendo archivo…</span>
           : <span className="inline-flex items-center gap-2"><Upload size={15} /> Suelta aquí tu archivo (CSV o XLSX) o haz clic para elegirlo</span>}
         <input ref={inputRef} type="file" accept=".csv,.xlsx" className="hidden"
@@ -208,30 +208,30 @@ function Importar({ client, kind, nombre, onApplied }) {
           {preview.errors.length > 0 && (
             <div className="rounded-xl border border-red-200 overflow-hidden">
               <div className="bg-red-50 text-red-800 text-sm font-semibold px-4 py-2">Filas con error</div>
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs text-pewter">
-                  <th className="px-4 py-1.5 w-20">Fila</th><th className="px-4 py-1.5 w-40">Columna</th><th className="px-4 py-1.5">Motivo</th>
-                </tr></thead>
-                <tbody>{preview.errors.map((e, i) => (
-                  <tr key={i} className="bg-red-50/40 border-t border-red-100">
-                    <td className="px-4 py-1.5 tabular-nums">{e.fila}</td><td className="px-4 py-1.5">{e.columna}</td><td className="px-4 py-1.5">{e.motivo}</td>
-                  </tr>))}</tbody>
-              </table>
+              <Table>
+                <TableHeader><TableRow className="text-left text-xs text-pewter hover:bg-transparent">
+                  <TableHead className="h-auto px-4 py-1.5 w-20">Fila</TableHead><TableHead className="h-auto px-4 py-1.5 w-40">Columna</TableHead><TableHead className="h-auto px-4 py-1.5">Motivo</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>{preview.errors.map((e, i) => (
+                  <TableRow key={i} className="bg-red-50/40">
+                    <TableCell className="px-4 py-1.5 tabular-nums whitespace-normal">{e.fila}</TableCell><TableCell className="px-4 py-1.5 whitespace-normal">{e.columna}</TableCell><TableCell className="px-4 py-1.5 whitespace-normal">{e.motivo}</TableCell>
+                  </TableRow>))}</TableBody>
+              </Table>
             </div>
           )}
 
           {preview.rows.length > 0 && (
             <div className="rounded-xl border border-zinc-200 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs text-pewter">
-                  <th className="px-3 py-1.5">Fila</th>{columnas.map((c) => <th key={c} className="px-3 py-1.5">{c}</th>)}
-                </tr></thead>
-                <tbody>{preview.rows.slice(0, FILAS_VISIBLES).map((r) => (
-                  <tr key={r.fila} className="border-t border-zinc-100">
-                    <td className="px-3 py-1.5 tabular-nums">{r.fila}</td>
-                    {columnas.map((c) => <td key={c} className="px-3 py-1.5 max-w-[16rem] truncate" title={String(r[c] ?? '')}>{String(r[c] ?? '')}</td>)}
-                  </tr>))}</tbody>
-              </table>
+              <Table>
+                <TableHeader><TableRow className="text-left text-xs text-pewter hover:bg-transparent">
+                  <TableHead className="h-auto px-3 py-1.5">Fila</TableHead>{columnas.map((c) => <TableHead key={c} className="h-auto px-3 py-1.5">{c}</TableHead>)}
+                </TableRow></TableHeader>
+                <TableBody>{preview.rows.slice(0, FILAS_VISIBLES).map((r) => (
+                  <TableRow key={r.fila}>
+                    <TableCell className="px-3 py-1.5 tabular-nums">{r.fila}</TableCell>
+                    {columnas.map((c) => <TableCell key={c} className="px-3 py-1.5 max-w-[16rem] truncate" title={String(r[c] ?? '')}>{String(r[c] ?? '')}</TableCell>)}
+                  </TableRow>))}</TableBody>
+              </Table>
               {preview.rows.length > FILAS_VISIBLES && (
                 <div className="px-3 py-1.5 text-xs text-zinc-500 border-t border-zinc-100">y {preview.rows.length - FILAS_VISIBLES} filas válidas más</div>
               )}
@@ -271,8 +271,8 @@ function EditorDict({ pares, onChange }) {
           <Input value={k} onChange={(e) => set(i, 0, e.target.value)} aria-label="Clave" aria-invalid={repetida(k, i)}
             className={cn('max-w-[14rem]', repetida(k, i) && 'border-red-400')} title={repetida(k, i) ? 'Clave repetida' : undefined} />
           <Input value={v} onChange={(e) => set(i, 1, e.target.value)} className="max-w-[8rem]" aria-label="Valor" />
-          <button type="button" aria-label="Quitar" onClick={() => onChange(pares.filter((_, n) => n !== i))}
-            className="text-zinc-400 hover:text-zinc-700"><X size={14} /></button>
+          <Button variant="ghost" size="icon" type="button" aria-label="Quitar" onClick={() => onChange(pares.filter((_, n) => n !== i))}
+            className="h-7 w-7 text-zinc-400"><X size={14} /></Button>
         </div>
       ))}
       <Button variant="ghost" type="button" disabled={pares.some(([k]) => k.trim() === '')}
@@ -320,15 +320,11 @@ function Regla({ regla, client, bloqueado, onSaved }) {
         </div>
         <div className="shrink-0 flex flex-col items-end gap-2">
           {esInterruptor ? (
-            <button type="button" role="switch" aria-label={regla.etiqueta} aria-checked={regla.valor}
-              disabled={bloqueado || busy} onClick={() => guardar(!regla.valor)}
-              className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium disabled:opacity-60">
-              <span aria-hidden="true" className={cn('flex w-10 rounded-full p-0.5',
-                regla.valor ? 'justify-end bg-gold-deep' : 'justify-start bg-zinc-400')}>
-                <span className="h-4 w-4 rounded-full bg-white" />
-              </span>
+            <label className="inline-flex items-center gap-2 px-2 py-1.5 text-sm font-medium">
+              <Switch type="button" aria-label={regla.etiqueta} checked={!!regla.valor} className="[--neu-ring:var(--color-gold-deep)]"
+                disabled={bloqueado || busy} onCheckedChange={() => guardar(!regla.valor)} />
               {busy ? 'Guardando…' : regla.valor ? 'Activado' : 'Desactivado'}
-            </button>
+            </label>
           ) : regla.tipo === 'bool' ? (
             <Select value={borrador ? 'si' : 'no'} disabled={bloqueado} onChange={(e) => setBorrador(e.target.value === 'si')}>
               <option value="si">Sí</option><option value="no">No</option>
@@ -376,11 +372,11 @@ function Reglas({ client }) {
       {esenciales.map(fila)}
       {mas.length > 0 && (
         <div className="mt-2 border-t border-zinc-100 pt-3">
-          <button type="button" onClick={() => setVerMas((v) => !v)} aria-expanded={verMas}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline">
+          <Button variant="link" type="button" onClick={() => setVerMas((v) => !v)} aria-expanded={verMas}
+            className="gap-1.5 px-0">
             <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', verMas && 'rotate-180')} />
             {verMas ? 'Ocultar reglas' : `Más reglas (${mas.length})`}
-          </button>
+          </Button>
           {verMas && <div className="mt-1">{mas.map(fila)}</div>}
         </div>
       )}
@@ -396,11 +392,11 @@ function PorPlantilla({ onSubir, children }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="soft" onClick={onSubir}><Upload size={14} /> Subir mis archivos</Button>
-        <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline">
+        <Button variant="link" type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta}
+          className="gap-1.5 px-0">
           <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', abierta && 'rotate-180')} />
           Prefiero llenar una plantilla
-        </button>
+        </Button>
       </div>
       {abierta && children}
     </div>

@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { MessageCircle, ArrowUpRight, SlidersHorizontal, Power, Cpu, Inbox, LifeBuoy, Bot, FlaskConical } from 'lucide-react'
 import { api } from '../lib/api'
 import { Card } from '../components/ui'
+import { Progress } from '../components/ui/neu/progress'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import { useApp } from '../App'
 import ClaudeCredit from '../components/ClaudeCredit'
@@ -168,7 +169,8 @@ export default function Whatsapp() {
           <div className="wa-hero-progress">
             <span>Preparación del negocio</span>
             <strong>{readyItems == null ? '…' : `${readyItems}/4`}</strong>
-            <div className="wa-progress-track"><div style={{ width: `${(readyItems || 0) * 25}%` }} /></div>
+            <Progress value={(readyItems || 0) * 25} aria-label="Preparación del negocio"
+              className="wa-progress-slot h-2 [&>[data-slot=progress-indicator]]:bg-[#e4c586]" />
             <small>Ficha, reglas, número y precios</small>
           </div>
           </div>
@@ -294,14 +296,14 @@ function MasterSwitch({ client, mode, loading }) {
   const busy = loading || flip.isPending
   return (
     <button type="button" role="switch" aria-checked={on} disabled={busy || !mode} onClick={toggle}
-      className={'wa-master ' + (on ? 'is-on' : 'is-off')}
+      className={'wa-master neu neu-tile neu-active-sink ' + (on ? 'is-on' : 'is-off')}
       title={on ? 'Apagar el agente (respondes tú)' : 'Encender el agente'}>
       <Power size={18} />
       <span className="wa-master-text">
         <small>Agente de WhatsApp</small>
         <strong>{busy ? 'Cambiando…' : !mode ? 'Sin comprobar' : on ? 'Encendido' : 'Apagado'}</strong>
       </span>
-      <span className="wa-master-track"><span className="wa-master-thumb" /></span>
+      <span className="wa-master-track neu-groove"><span className="wa-master-thumb neu-cap-lift-sm" /></span>
     </button>
   )
 }

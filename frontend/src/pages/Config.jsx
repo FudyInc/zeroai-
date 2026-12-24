@@ -508,7 +508,7 @@ function IntegrationCard({ title, ok, accion, detalles, children }) {
       <CabeceraTarjeta titulo={title} estado={palabraEstado(ok)} accion={accion} />
       {detalles && <MasDetalles>{detalles}</MasDetalles>}
       {ok && !editing ? (
-        <button onClick={() => setEditing(true)} className="text-xs text-gold-deep hover:underline">Reconfigurar</button>
+        <Button variant="link" onClick={() => setEditing(true)} className="h-auto p-0 text-xs">Reconfigurar</Button>
       ) : children}
     </Card>
   )

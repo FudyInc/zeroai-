@@ -71,7 +71,7 @@ export default function Llamadas() {
             ) : <div className="text-sm text-zinc-500 mb-3 break-words">{errorText(agentsQ.error)}</div>}
             <div className="flex gap-3">
               {sinClave && <Link to="/config" className="text-gold-deep text-sm font-medium">Ir a Configuración →</Link>}
-              <button onClick={() => { agentsQ.refetch(); numbersQ.refetch() }} className="text-zinc-500 text-sm hover:text-zinc-700">Reintentar</button>
+              <Button variant="ghost" size="sm" onClick={() => { agentsQ.refetch(); numbersQ.refetch() }} className="text-zinc-500">Reintentar</Button>
             </div>
           </Card>
         </section>
@@ -120,7 +120,7 @@ export default function Llamadas() {
             {numbersQ.isError ? (
               <div role="alert" className="text-sm text-rose-600 break-words">
                 No se pudieron consultar los números: {errorText(numbersQ.error)}{' '}
-                <button className="underline" onClick={() => numbersQ.refetch()}>Reintentar</button>
+                <Button variant="link" className="h-auto p-0 underline" onClick={() => numbersQ.refetch()}>Reintentar</Button>
               </div>
             ) : numbers.length ? (
               <Select className="w-full" value={num} onChange={(e) => setNum(e.target.value)}>
@@ -132,7 +132,7 @@ export default function Llamadas() {
           <div>
             <label className="block text-xs text-zinc-500 mb-1">Llamar a</label>
             <div className="flex flex-wrap sm:flex-nowrap gap-2">
-              <span className="inline-flex items-center gap-1.5 border border-zinc-200 rounded-xl px-3 py-2 text-sm bg-zinc-50 whitespace-nowrap">🇨🇱 +56</span>
+              <span className="neu-pressed neu-control inline-flex items-center gap-1.5 px-3 py-2 text-sm whitespace-nowrap">🇨🇱 +56</span>
               <Input className="min-w-[120px] flex-1" inputMode="numeric" maxLength={11} placeholder="9 1234 5678" value={digits} onChange={(e) => setDigits(e.target.value)} />
               <Button variant="accent" onClick={call} disabled={busy || missingSetup}
                       title={missingSetup ? setupHint : undefined}>

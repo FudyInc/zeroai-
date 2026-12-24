@@ -1,6 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { CircleAlert, CircleHelp, Hand, Search, UserRound, UsersRound } from 'lucide-react'
+import { ToggleGroup, ToggleGroupItem } from '../ui/neu/toggle-group'
 import { openAttentionCases } from '../../lib/whatsapp-attention'
 import { chatLabel, chatStatus, statusLabels } from './presentation'
 import { initials, listTime, previewText } from './web-style'
@@ -112,16 +113,15 @@ export default function ChatList({ chats = EMPTY, selectedId, onSelect, attentio
             onChange={event => { setQuery(event.target.value); resetNavigation() }}
             className="focus-ring h-9 w-full rounded-lg bg-(--wa-bar) pr-3 pl-11 text-sm placeholder:text-(--wa-meta)" />
         </label>
-        <div role="group" aria-label="Filtrar conversaciones por estado" className="flex gap-1.5">
+        <ToggleGroup type="single" size="sm" value={filter} aria-label="Filtrar conversaciones por estado"
+          onValueChange={value => { if (value) setFilter(value); resetNavigation() }}
+          className="w-full justify-between [--neu-surface:var(--wa-panel)]">
           {FILTERS.map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={filter === value}
-              onClick={() => { setFilter(value); resetNavigation() }}
-              className={'focus-ring cursor-pointer rounded-full px-2.5 py-1 text-[12.5px] whitespace-nowrap ' +
-                (filter === value ? 'bg-[color-mix(in_srgb,var(--wa-green)_22%,transparent)] font-medium text-(--wa-green-text)' : 'bg-(--wa-bar) text-(--wa-meta) hover:text-(--text)')}>
+            <ToggleGroupItem key={value} value={value} className="flex-auto cursor-pointer px-1 text-[12.5px]">
               {label}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </header>
       {rows.length === 0 && <p role="status" className="px-4 py-6 text-sm text-(--text-muted)">{chats.length ? 'Ninguna conversación coincide con la búsqueda y el filtro.' : emptyReason || 'Todavía no hay conversaciones.'}</p>}
       <div ref={list} role="listbox" aria-label="Conversaciones" tabIndex={rows.length ? 0 : -1}

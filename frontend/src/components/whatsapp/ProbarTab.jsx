@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Clock, ChevronDown } from 'lucide-react'
-import { Card, Badge, Skeleton } from '../ui'
+import { Card, Button, Badge, Skeleton } from '../ui'
 import { STAGES } from '../../lib/util'
 import AgentTester from '../AgentTester'
 import CasesLab from '../CasesLab'
@@ -45,7 +45,7 @@ function ActivityCard({ leadsQ, client }) {
     return (
       <Card className="p-6">
         <div className="text-sm text-rose-600">
-          No se pudo cargar la actividad. <button className="underline" onClick={() => leadsQ.refetch()}>Reintentar</button>
+          No se pudo cargar la actividad. <Button variant="link" className="p-0 align-baseline underline text-inherit [font-size:inherit]" onClick={() => leadsQ.refetch()}>Reintentar</Button>
         </div>
       </Card>
     )
@@ -74,9 +74,9 @@ function ActivityCard({ leadsQ, client }) {
             const stage = STAGES[r.stage] || { l: r.stage, c: '#71717a' }
             const isOpen = expanded === r.key
             return (
-              <div key={r.key} className="bg-zinc-50 rounded-xl">
+              <div key={r.key}>
                 <button
-                  className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left"
+                  className="neu neu-control neu-active-sink w-full flex items-center justify-between gap-3 px-3 py-2 text-left"
                   onClick={() => setExpanded(isOpen ? null : r.key)}
                 >
                   <div className="min-w-0">
@@ -90,7 +90,7 @@ function ActivityCard({ leadsQ, client }) {
                   </div>
                 </button>
                 {isOpen && (
-                  <div className="px-3 pb-3 pt-1 border-t border-zinc-200/70">
+                  <div className="px-3 pb-3 pt-2">
                     <ConversationThread client={client} leadKey={r.key} />
                   </div>
                 )}

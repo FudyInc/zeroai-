@@ -63,7 +63,7 @@ export default function ChatPhoto({ messageId, label, load }) {
             <img src={photo.url} alt={label} className="size-full object-cover"
               onError={() => setPhoto({ failed: true, reason: 'El archivo recibido está dañado.' })} />
           </DialogTrigger>
-          <DialogContent aria-describedby={undefined} className="w-max max-w-[92vw] gap-3 p-4">
+          <DialogContent aria-describedby={undefined} className="w-max max-w-[92vw] sm:max-w-[92vw] gap-3 p-4">
             <DialogTitle className="pr-10 text-base">{label}</DialogTitle>
             <img src={photo.url} alt={label} className="max-h-[78dvh] max-w-full rounded-control object-contain" />
           </DialogContent>

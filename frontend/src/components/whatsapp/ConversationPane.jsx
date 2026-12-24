@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowDown, Check, CheckCheck, Clock3, File, Hand, Image, MessageCircle, Mic, RotateCcw, Video } from 'lucide-react'
+import { Button } from '../ui'
 import { chatLabel, chatStatus, statusLabels } from './presentation'
 import { Avatar } from './ChatList'
 import ChatPhoto from './ChatPhoto'
@@ -170,10 +171,10 @@ export default function ConversationPane({ chat, messages = [], handoff = chat?.
             <span className={'inline-flex rounded-full px-2 py-px text-[11.5px] font-medium ' + STATUS_STYLE[status]}>{STATUS_TEXT[status]}</span>
           </p>
         </div>
-        {action && <button type="button" onClick={() => action(chat.id)} disabled={Boolean(actionDisabledReason)}
-          className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-full border border-(--wa-divider) bg-(--wa-panel) px-3.5 py-1.5 text-[13px] font-medium hover:bg-(--wa-hover) disabled:text-(--wa-meta)">
+        {action && <Button type="button" variant="soft" size="sm" onClick={() => action(chat.id)} disabled={Boolean(actionDisabledReason)}
+          className="shrink-0 text-[13px] [--neu-surface:var(--wa-bar)]">
           <ActionIcon size={14} aria-hidden="true" /> {!handoff ? 'Tomar chat' : responseMode === 'manual' ? 'Cerrar derivación' : 'Devolver al agente'}
-        </button>}
+        </Button>}
         {actionDisabledReason && <p className="w-full text-xs text-(--wa-meta)">{actionDisabledReason}</p>}
       </header>
       <History key={chat.id} messages={messages} senderById={senderById} loadPhoto={loadPhoto} emptyReason={emptyReason} />

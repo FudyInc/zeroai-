@@ -8,7 +8,7 @@ import { api } from '../lib/api'
 import { useDismiss } from '../hooks/useDismiss'
 import { STAGES, scoreColor } from '../lib/util'
 import { leadIdentity } from '../lib/leadIdentity'
-import { Badge, Skeleton, Button, Input } from './ui'
+import { Badge, Skeleton, Button, Input, Textarea } from './ui'
 import IncomeBadge from './IncomeBadge'
 import ConversationThread from './ConversationThread'
 import LeadRoute from './LeadRoute'
@@ -75,7 +75,7 @@ function LeadBody({ r, client, onClose }) {
           {identity.company && <div className="text-sm text-zinc-500 break-words">{identity.company}</div>}
           <div className="text-sm text-zinc-500">{r.role || '—'}</div>
         </div>
-        <button onClick={onClose} className="text-zinc-400 hover:text-zinc-700 transition"><X size={20} /></button>
+        <Button variant="ghost" size="icon" onClick={onClose} className="shrink-0 text-zinc-400 [&_svg]:size-5"><X size={20} /></Button>
       </div>
 
       <div className="flex items-center gap-2 mt-2">
@@ -179,8 +179,8 @@ function PendingOutreach({ o, r, client }) {
         <Input value={subject} onChange={(e) => setSubject(e.target.value)}
           placeholder="Asunto" className="mb-2 w-full" />
       )}
-      <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5}
-        className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm resize-y" />
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5}
+        className="field-sizing-fixed text-sm resize-y" />
       {problem && <div role="alert" className="text-sm text-rose-600 mt-2">
         {[PROBLEM_TITLE[problem.kind], problem.detail].filter(Boolean).join(': ')}
         {problem.kind === 'unknown' && <p>Revisa en el canal si llegó antes de escribirle otra vez.</p>}

@@ -102,7 +102,7 @@
   .wa-hero { grid-template-columns: 1fr; gap: 20px; padding: 24px 20px; }
   .wa-hero-progress { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; padding: 13px 15px; }
   .wa-hero-progress strong { grid-column: 2; grid-row: 1 / 3; align-self: center; margin: 0; font-size: 26px; }
-  .wa-progress-track { grid-column: 1; }
+  .wa-progress-track, .wa-progress-slot { grid-column: 1; }
   .wa-hero-progress small { display: none; }
 }
 @media (max-width: 480px) {
@@ -127,7 +127,7 @@
 .wa-attn-reason { margin-top: 5px; color: var(--wa-muted); font-size: 12px; }
 .wa-attn-actions { display: grid; gap: 7px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--wa-line); }
 .wa-attn-label { color: var(--wa-muted); font-size: 11px; font-weight: 700; }
-.wa-attn-actions textarea { width: 100%; resize: vertical; padding: 10px 12px; border: 1px solid var(--wa-line); border-radius: 10px; background: var(--wa-soft); color: var(--wa-text); font-size: 13px; line-height: 1.45; }
+.wa-attn-actions textarea:not(.neu-pressed) { width: 100%; resize: vertical; padding: 10px 12px; border: 1px solid var(--wa-line); border-radius: 10px; background: var(--wa-soft); color: var(--wa-text); font-size: 13px; line-height: 1.45; }
 .wa-attn-actions textarea::placeholder { color: var(--wa-muted); }
 .wa-attn-buttons { display: flex; align-items: center; gap: 8px; }
 .wa-attn-alias { margin-top: 8px; padding-top: 12px; border-top: 1px dashed var(--wa-line); display: grid; gap: 7px; }
@@ -150,9 +150,11 @@
 .dark .wa-attn-dot { box-shadow: 0 0 0 2px var(--color-zinc-50); }
 
 /* Interruptor maestro del agente */
+/* La cabecera es verde oscuro: el relieve de lo que va ahí se deriva de ese tono. */
+.wa-hero-side { --neu-surface: #25382d; }
+.dark .wa-hero-side { --neu-surface: oklch(0.245 0.004 286); }
 .wa-hero-side { align-self: center; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.wa-master { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #f1f5ef; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
-.wa-master:hover:not(:disabled) { background: rgba(255,255,255,.13); }
+.wa-master { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid transparent; color: #f1f5ef; text-align: left; cursor: pointer; }
 .wa-master:disabled { opacity: .6; cursor: wait; }
 .wa-master:focus-visible { outline: 3px solid #ead6a8; outline-offset: 2px; }
 .wa-master.is-on { border-color: rgba(103,215,160,.55); }
@@ -162,7 +164,7 @@
 .wa-master-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .wa-master-text small { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #dce5dc; }
 .wa-master-text strong { font-size: 15px; font-weight: 800; }
-.wa-master-track { position: relative; width: 44px; height: 24px; border-radius: 100px; background: rgba(255,255,255,.2); flex: none; transition: background .15s; }
+.wa-master-track { position: relative; width: 44px; height: 24px; border-radius: 100px; flex: none; }
 .wa-master.is-on .wa-master-track { background: #2f9e6a; }
 .wa-master-thumb { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .wa-master.is-on .wa-master-thumb { transform: translateX(20px); }
@@ -170,9 +172,9 @@
 .wa-hero-side .wa-credit { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; }
 .wa-credit strong { grid-column: auto; grid-row: auto; margin: 0; }
 .wa-credit small { display: block; margin: 0; }
-.wa-credit a, .wa-credit button { width: fit-content; font-size: 12px; text-decoration: underline; }
+.wa-credit a, .wa-credit button:not([data-slot]) { width: fit-content; font-size: 12px; text-decoration: underline; }
 .wa-credit label { display: grid; gap: 3px; font-size: 12px; }
-.wa-credit input { width: 100%; padding: 5px 8px; border-radius: 5px; background: white; color: #17251b; }
+.wa-credit input:not(.neu-pressed) { width: 100%; padding: 5px 8px; border-radius: 5px; background: white; color: #17251b; }
 
 /* Pestañas: todas quedan montadas (forceMount) para no perder lo que se edita;
    la inactiva solo se oculta. */
@@ -183,22 +185,20 @@
 .wa-tab-empty { padding: 22px 20px; color: var(--wa-muted); font-size: 13px; }
 
 /* Preparación compacta: una fila de chips sobre las pestañas */
-.wa-ready-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 11px 14px; border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-subtle); }
+.wa-ready-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 11px 14px; border-radius: 14px; }
 .wa-ready-strip.is-ready { padding: 8px 14px; }
 .wa-ready-strip.is-error { color: #be123c; font-size: 12px; }
 .wa-ready-title { display: inline-flex; align-items: center; gap: 8px; color: var(--wa-text); font-size: 12px; font-weight: 800; }
 .wa-ready-title .wa-status-dot:not(.is-ready) { background: #c98a26; }
 .wa-ready-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.wa-ready-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 6px 5px 10px; border: 1px solid var(--wa-line); border-radius: 999px; background: var(--wa-soft); color: var(--wa-text); font-size: 12px; font-weight: 600; }
-.wa-ready-chip.is-done { padding-right: 11px; background: var(--wa-green-soft); border-color: rgba(39, 140, 82, .14); color: var(--wa-green); }
+.wa-ready-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 6px 5px 10px; border-radius: 999px; --neu-depth: .3; color: var(--wa-text); font-size: 12px; font-weight: 600; }
+.wa-ready-chip.is-done { padding-right: 11px; background: var(--wa-green-soft); color: var(--wa-green); }
 .wa-ready-mark { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #c98a26; }
-.wa-ready-action { padding: 3px 9px; border-radius: 999px; background: var(--color-brand-surface, #25382d); color: #fff; font-size: 11px; font-weight: 700; transition: opacity .15s; }
-.wa-ready-action:hover { opacity: .85; }
+.wa-ready-action { height: auto; padding: 3px 9px; font-size: 11px; font-weight: 700; }
 
 /* Opciones avanzadas del agente: plegable, montado aunque esté cerrado */
 .wa-advanced { display: grid; gap: 16px; }
-.wa-advanced-toggle { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-subtle); color: var(--wa-text); text-align: left; transition: background .15s; }
-.wa-advanced-toggle:hover { background: var(--wa-soft); }
+.wa-advanced-toggle { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; color: var(--wa-text); text-align: left; }
 .wa-advanced-toggle > svg:first-child { color: var(--color-gold-deep); flex: none; }
 .wa-advanced-toggle > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .wa-advanced-toggle strong { font-family: var(--font-display); font-size: 14px; font-weight: 800; }
@@ -206,3 +206,10 @@
 .wa-advanced-chevron { flex: none; transition: transform .15s; }
 .wa-advanced-chevron.is-open { transform: rotate(180deg); }
 .wa-advanced-body[hidden] { display: none; }
+
+/* Tarjeta de crédito dentro del hero verde: los controles del pack toman el texto
+   derivado de su superficie oscura (las utilidades text-zinc-* lo dejaban oscuro). */
+.wa-hero-side .wa-credit input,
+.wa-hero-side .wa-credit button.neu { color: var(--neu-text); }
+/* Los enlaces-botón (Cancelar, Actualizar saldo) no tienen cara propia: heredan el claro del hero. */
+.wa-hero-side .wa-credit button:not(.neu) { color: inherit; }

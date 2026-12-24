@@ -4,6 +4,8 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Activity, BrainCircuit, Cpu, Radio, Pause, Play, ArrowUpRight, ArrowRight, ShieldCheck, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api'
 import { architectureActivity } from '../lib/architecture-activity'
+import { Button, Select } from './ui'
+import { Progress } from './ui/neu/progress'
 import { AGENTS, PIPELINE, TECHNOLOGIES, BRAND_MARKS, duration, statusLabel, engineLabel, timeAgo } from './architecture-data'
 import './architecture-brain.css'
 
@@ -54,7 +56,7 @@ export default function ArchitectureBrain() {
     <section className={`architecture-brain ${!animated || reduced ? 'brain-motion-paused' : ''}`} aria-label="Arquitectura de ZEROAI">
       <header className="brain-header">
         <div><div className="brain-brand"><img src="/logo-mark.png" width="30" height="30" alt="" /><span>ZERO<span className="brain-brand-ai">AI</span></span><i /> ARQUITECTURA</div><h2>Inteligencia que trabaja en equipo<span>.</span></h2><p>Explora cómo se conectan los agentes, sus motores y tu operación.</p></div>
-        <div className="brain-header-actions"><div className={`brain-connection ${q.isError ? 'is-error' : ''}`} role="status"><Radio size={14} />{q.isLoading ? 'Conectando' : q.isError ? 'Sin conexión' : 'Telemetría conectada'}</div><button className="brain-control" onClick={() => setAnimated(v => !v)} aria-pressed={!animated} disabled={!!reduced}>{animated && !reduced ? <Pause size={13} /> : <Play size={13} />}{reduced ? 'Movimiento reducido' : animated ? 'Pausar animación' : 'Activar animación'}</button></div>
+        <div className="brain-header-actions"><div className={`brain-connection ${q.isError ? 'is-error' : ''}`} role="status"><Radio size={14} />{q.isLoading ? 'Conectando' : q.isError ? 'Sin conexión' : 'Telemetría conectada'}</div><Button variant="soft" className="brain-control !border-0" onClick={() => setAnimated(v => !v)} aria-pressed={!animated} disabled={!!reduced}>{animated && !reduced ? <Pause size={13} /> : <Play size={13} />}{reduced ? 'Movimiento reducido' : animated ? 'Pausar animación' : 'Activar animación'}</Button></div>
       </header>
       <div className="brain-metrics">
         <div><span>Ejecuciones operativas</span><strong>{q.data ? eventos : '—'}</strong><small>Dentro de los últimos {max_eventos} registros</small></div>
@@ -62,7 +64,7 @@ export default function ArchitectureBrain() {
         <div><span>Motores reportados</span><strong>{q.data ? engines.length : '—'}</strong><small>{engines.length ? engines.map(engineLabel).join(' · ') : 'Aparecen con la primera ejecución'}</small></div>
         <div><span>Estado de la actividad</span><strong className="brain-metric-state"><span className={`brain-dot ${fresh.length ? 'is-active' : ''}`} />{q.isError ? 'Desconectado' : fresh.length ? 'Actividad reciente' : q.isLoading ? 'Conectando…' : 'En espera'}</strong><small>{q.dataUpdatedAt ? `Datos actualizados ${timeAgo(q.dataUpdatedAt / 1000, now)}` : 'Consulta automática cada 5 segundos'}</small></div>
       </div>
-      {q.isError && <div className="brain-error" role="alert">No se pudo actualizar la actividad. {q.data && 'Se conservan los últimos datos recibidos.'} <button onClick={() => q.refetch()}>Reintentar</button></div>}
+      {q.isError && <div className="brain-error" role="alert">No se pudo actualizar la actividad. {q.data && 'Se conservan los últimos datos recibidos.'} <Button variant="link" className="h-auto p-0 text-xs" onClick={() => q.refetch()}>Reintentar</Button></div>}
       <div className="brain-workspace">
         <div className="brain-map-wrap">
           <div className="brain-map-label"><span>EL CEREBRO</span><span>Selecciona un agente <ArrowUpRight size={12} /></span></div>
@@ -98,7 +100,7 @@ export default function ArchitectureBrain() {
       <div className="brain-section brain-pipeline-section">
         <SectionHeading number="02" title="De oportunidad a resultado" detail="Recorre las etapas para explorar quién interviene." />
         <div className="brain-pipeline">{PIPELINE.map(([label, name, description], i) => <div key={label} className={`brain-step ${name === selected ? 'is-selected' : ''}`}>
-          {name ? <button onClick={() => select(name)} aria-pressed={name === selected}><span className="brain-step-number">{String(i + 1).padStart(2, '0')}</span><strong>{label}</strong><small>{name.charAt(0) + name.slice(1).toLowerCase()}</small></button> : <div title={description}><span className="brain-step-number"><ShieldCheck size={16} /></span><strong>{label}</strong><small>Control de ZERO</small></div>}
+          {name ? <button className="neu neu-active-sink" onClick={() => select(name)} aria-pressed={name === selected}><span className="brain-step-number">{String(i + 1).padStart(2, '0')}</span><strong>{label}</strong><small>{name.charAt(0) + name.slice(1).toLowerCase()}</small></button> : <div title={description}><span className="brain-step-number"><ShieldCheck size={16} /></span><strong>{label}</strong><small>Control de ZERO</small></div>}
         </div>)}</div>
         <p className="brain-caption">Ruta de referencia: cada ejecución sigue los pasos que requiere su tarea. Validar es una decisión del orquestador.</p>
       </div>
@@ -110,10 +112,10 @@ export default function ArchitectureBrain() {
 
       <div className="brain-section brain-observability">
         <SectionHeading number="04" title="Pulso de la operación" detail="Resultados reales, sin contenido de conversaciones." />
-        <div className="brain-activity-layout"><aside className="brain-distribution"><h4>Trabajo por agente</h4><p>Distribución de las últimas {eventos} ejecuciones</p>{agentes.length ? agentes.map(a => <div className="brain-distribution-row" key={a.agent}><div><span>{a.agent}</span><b>{a.corridas}</b></div><div className="brain-bar"><span style={{ width: `${a.corridas / maxRuns * 100}%` }} /></div></div>) : <p>{q.isLoading ? 'Cargando métricas…' : 'Sin registros disponibles'}</p>}</aside>
-          <div className="brain-feed"><div className="brain-feed-heading"><label htmlFor="brain-event-filter">Ejecuciones <span>({filtered.length})</span></label><select id="brain-event-filter" value={filter} onChange={e => { setFilter(e.target.value); setExpanded(false) }}><option value="all">Todos los agentes</option><option value="selected">Solo {agent.label}</option><option value="errors">Solo errores</option></select><button className="brain-control brain-refresh" onClick={() => q.refetch()} disabled={q.isFetching} aria-label="Actualizar actividad"><RefreshCw size={14} /></button></div>
+        <div className="brain-activity-layout"><aside className="brain-distribution"><h4>Trabajo por agente</h4><p>Distribución de las últimas {eventos} ejecuciones</p>{agentes.length ? agentes.map(a => <div className="brain-distribution-row" key={a.agent}><div><span>{a.agent}</span><b>{a.corridas}</b></div><Progress value={a.corridas / maxRuns * 100} aria-label={`Ejecuciones de ${a.agent}`} aria-valuenow={Math.round(a.corridas / maxRuns * 100)} className="h-2" /></div>) : <p>{q.isLoading ? 'Cargando métricas…' : 'Sin registros disponibles'}</p>}</aside>
+          <div className="brain-feed"><div className="brain-feed-heading"><label htmlFor="brain-event-filter">Ejecuciones <span>({filtered.length})</span></label><Select id="brain-event-filter" className="!border-0 !pr-8" value={filter} onChange={e => { setFilter(e.target.value); setExpanded(false) }}><option value="all">Todos los agentes</option><option value="selected">Solo {agent.label}</option><option value="errors">Solo errores</option></Select><Button variant="soft" className="brain-control brain-refresh !border-0" onClick={() => q.refetch()} disabled={q.isFetching} aria-label="Actualizar actividad"><RefreshCw size={14} /></Button></div>
             {q.isLoading ? <p className="brain-empty">Cargando actividad…</p> : !filtered.length ? <div className="brain-empty"><Activity size={24} /><p>{q.isError ? 'La actividad no está disponible. Reintenta la conexión.' : recientes.length ? 'No hay ejecuciones que coincidan con este filtro.' : 'Esperando la primera ejecución. El mapa se iluminará al recibir resultados.'}</p></div> : <div className="brain-event-list">{filtered.slice(0, expanded ? 200 : 6).map((e, i) => <button className="brain-event" key={`${e.task_id}-${e.ts}-${i}`} onClick={() => { if (AGENTS.some(a => a.name === e.agent)) setSelected(e.agent) }}><span className={`brain-event-status ${e.status}`}>{statusLabel(e.status)}</span><span className="brain-event-identity"><strong>{e.agent}</strong><span title={e.engine}>{engineLabel(e.engine)}</span></span><span className="brain-event-timing">{duration(e.ms)}<time dateTime={new Date(e.ts * 1000).toISOString()}>{timeAgo(e.ts, now)}</time></span></button>)}</div>}
-            {filtered.length > 6 && <button className="brain-show-more" onClick={() => setExpanded(v => !v)}>{expanded ? 'Ver menos' : `Ver las ${filtered.length} ejecuciones`} <ArrowUpRight size={13} /></button>}
+            {filtered.length > 6 && <Button variant="ghost" className="brain-show-more" onClick={() => setExpanded(v => !v)}>{expanded ? 'Ver menos' : `Ver las ${filtered.length} ejecuciones`} <ArrowUpRight size={13} /></Button>}
           </div>
         </div>
       </div>

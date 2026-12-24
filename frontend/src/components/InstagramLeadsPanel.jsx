@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { RefreshCw } from 'lucide-react'
 import ChannelIcon from './ChannelIcon'
 import { api } from '../lib/api'
-import { Card, Button, Eyebrow, SectionTitle } from './ui'
+import { Card, Button, Eyebrow, SectionTitle, Textarea } from './ui'
 
 /* Importación de leads desde formularios de Instagram (Meta Lead Ads). El
    backend también importa solo cada 5 min; el botón es "importar ahora".
@@ -111,7 +111,7 @@ export default function InstagramLeadsPanel({ client }) {
       {statusQ.isError && (
         <div className="text-sm text-rose-600">
           No se pudo cargar el estado: {statusQ.error.message}{' '}
-          <button className="underline" onClick={() => statusQ.refetch()}>Reintentar</button>
+          <Button variant="link" className="px-0 py-0 underline" onClick={() => statusQ.refetch()}>Reintentar</Button>
         </div>
       )}
 
@@ -126,12 +126,12 @@ export default function InstagramLeadsPanel({ client }) {
                 ))}
               </div>
             ) : <div className="text-sm text-zinc-400">Ninguno todavía.</div>}
-            <textarea
+            <Textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={3}
               placeholder="Pega los IDs de formulario, separados por coma o salto de línea"
-              className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm font-mono placeholder:text-zinc-400 dark:placeholder:text-zinc-600"
+              className="field-sizing-fixed text-sm font-mono"
             />
             <Button variant="soft" onClick={save} disabled={saving || !dirty}>
               {saving ? 'Guardando…' : 'Guardar formularios'}

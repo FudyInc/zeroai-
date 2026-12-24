@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FlaskConical, Play, Plus, Trash2, X, Check, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
-import { Card, Button, Input, Eyebrow, SectionTitle, Spinner, Skeleton } from './ui'
+import { Card, Button, Input, Eyebrow, SectionTitle, Spinner, Skeleton, Textarea } from './ui'
+import { Progress } from './ui/neu/progress'
 import { fade, surface, stagger } from '../lib/motion'
 
 /* El banco de preguntas de una empresa, y la tanda que las corre contra la ficha actual.
@@ -55,12 +56,12 @@ function EditorDeCasos({ casos, onChange, disabled }) {
                 placeholder="La pregunta que haría un cliente. Ej: ¿hacen despacho a regiones?"
                 className="w-full"
               />
-              <textarea
+              <Textarea
                 value={c.respuesta_esperada} disabled={disabled}
                 onChange={(e) => set(i, 'respuesta_esperada', e.target.value)}
                 rows={2}
                 placeholder="Qué debería contestar (opcional) — es una referencia para comparar a ojo, no se evalúa sola."
-                className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm placeholder:text-zinc-400 resize-y"
+                className="field-sizing-fixed text-sm resize-y"
               />
               {(c.nota || !disabled) && (
                 <Input
@@ -71,14 +72,16 @@ function EditorDeCasos({ casos, onChange, disabled }) {
                 />
               )}
             </div>
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => onChange(casos.filter((_, j) => j !== i))}
               disabled={disabled}
               title="Quitar esta pregunta"
-              className="text-zinc-400 hover:text-rose-500 transition-colors mt-2.5 shrink-0 disabled:opacity-40"
+              className="mt-1 h-8 w-8 shrink-0 text-zinc-400 hover:text-rose-500 disabled:opacity-40"
             >
               <Trash2 size={15} />
-            </button>
+            </Button>
           </div>
         </motion.div>
       ))}
@@ -239,10 +242,8 @@ export default function CasesLab({ client, vendorId }) {
             <Spinner />
             caso {Math.min(progreso.hecho + 1, progreso.total)} de {progreso.total}
           </div>
-          <div className="neu-groove w-full h-1.5 mt-2 overflow-hidden">
-            <div className="h-full bg-gold-deep rounded-full transition-all"
-              style={{ width: `${(progreso.hecho / progreso.total) * 100}%` }} />
-          </div>
+          <Progress value={(progreso.hecho / progreso.total) * 100} aria-label="Avance de la tanda"
+            className="mt-2 h-2.5 [--neu-ring:var(--color-gold-deep)]" />
         </motion.div>
       )}
 

@@ -194,20 +194,20 @@ function AdCard({ ad, client, currency, target, campaign }) {
                 </div>
               ))}
             </div>
-            <button className="mt-3 text-xs text-zinc-500 hover:text-gold-deep inline-flex items-center gap-1"
+            <Button variant="ghost" size="sm" className="mt-3 gap-1 text-zinc-500 hover:text-gold-deep"
               onClick={() => setShowMetrics((v) => !v)} aria-expanded={showMetrics}>
               <ChevronDown size={13} className={'transition-transform ' + (showMetrics ? 'rotate-180' : '')} />
               {showMetrics ? 'Ocultar detalle' : 'Ver texto y métricas'}
-            </button>
+            </Button>
             {showMetrics && (
               <div className="mt-3 space-y-3">
                 {body && (
                   <p className="text-sm text-zinc-600 whitespace-pre-line">
                     {long && !open ? body.slice(0, 160).trimEnd() + '…' : body}
                     {long && (
-                      <button className="ml-1.5 text-gold-deep font-medium hover:underline" onClick={() => setOpen((v) => !v)}>
+                      <Button variant="link" className="ml-1.5 inline h-auto p-0 align-baseline" onClick={() => setOpen((v) => !v)}>
                         {open ? 'Ver menos' : 'Ver más'}
-                      </button>
+                      </Button>
                     )}
                   </p>
                 )}
@@ -259,9 +259,9 @@ function Suggestions({ sug, onClose }) {
                   <div className="flex items-center justify-between mb-1">
                     <div className="text-[11px] text-zinc-400">Propuesta</div>
                     {s.propuesta && (
-                      <button className="text-xs text-gold-deep inline-flex items-center gap-1 hover:underline" onClick={() => copy(s.propuesta)}>
+                      <Button variant="link" className="h-auto gap-1 p-0 text-xs" onClick={() => copy(s.propuesta)}>
                         <Copy size={12} /> Copiar
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <p className="text-sm text-zinc-800 whitespace-pre-line">{s.propuesta || '—'}</p>

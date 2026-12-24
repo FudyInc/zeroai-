@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { LANE, leadRoute } from '../lib/util'
 import { rise, fade, stagger, meterFill } from '../lib/motion'
+import { Button } from './ui'
 
 /* Por dónde va un lead en su recorrido, de un vistazo.
  *
@@ -98,10 +99,10 @@ function FullRoute({ route }) {
       </div>
 
       {pendingApproval && (
-        <button type="button" onClick={() => nav('/aprobar')}
-          className="mt-2 text-[11px] text-gold-deep hover:underline">
+        <Button variant="link" type="button" onClick={() => nav('/aprobar')}
+          className="mt-2 px-0 py-0 text-[11px] font-normal">
           Esperando tu visto bueno →
-        </button>
+        </Button>
       )}
 
       {/* La salida es un desvío del camino, no un paso más adelante: cuelga del último

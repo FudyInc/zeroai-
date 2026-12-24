@@ -93,7 +93,7 @@ export default function PricingCard({ client }) {
         <div className="space-y-2"><Skeleton className="h-9" /><Skeleton className="h-9" /></div>
       ) : pricingQ.isError ? (
         <div className="text-sm text-rose-600">
-          No se pudo cargar. <button className="underline" onClick={() => pricingQ.refetch()}>Reintentar</button>
+          No se pudo cargar. <Button variant="link" className="h-auto p-0 underline" onClick={() => pricingQ.refetch()}>Reintentar</Button>
         </div>
       ) : (
         <div className="space-y-2">
@@ -127,11 +127,11 @@ export default function PricingCard({ client }) {
                 inputMode="numeric" placeholder="250000" className="tabular-nums" />
               <Input value={r.unit} onChange={(e) => setRow(i, { unit: e.target.value })}
                 placeholder="unidad" />
-              <button onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
-                className="text-zinc-300 hover:text-rose-500 transition-colors grid place-items-center"
+              <Button variant="ghost" size="icon" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+                className="h-8 w-8 text-zinc-400 hover:text-rose-500"
                 title="Quitar de la lista">
                 <Trash2 size={15} />
-              </button>
+              </Button>
             </div>
           ))}
           {rows.length === 0 && (

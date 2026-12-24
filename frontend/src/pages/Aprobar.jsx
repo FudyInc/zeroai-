@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCheck, ChevronDown, CircleHelp, Copy, Mail, MessageCircle, Send, X } from 'lucide-react'
 import { api } from '../lib/api'
-import { Card, Button, Skeleton, pageState, Eyebrow } from '../components/ui'
+import { Card, Button, Skeleton, pageState, Eyebrow, Input, Textarea } from '../components/ui'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { cn } from '../lib/util'
 import { useApp } from '../App'
@@ -119,26 +119,25 @@ function DraftCard({ item, onDone }) {
       <DraftHeader item={item} />
 
       {o.channel === 'email' && (
-        <input
+        <Input
           value={subject} onChange={(e) => setSubject(e.target.value)}
           placeholder="Asunto"
-          className="neu-pressed neu-field neu-control mt-3 w-full px-3 py-2 text-sm placeholder:text-zinc-400"
+          className="mt-3"
         />
       )}
 
       {/* Colapsado por defecto en pantallas chicas: con 15 borradores, 15
           textos completos abiertos son imposibles de recorrer con el pulgar. */}
-      <button onClick={() => setOpen((v) => !v)}
-        className="mt-3 w-full text-left text-xs text-pewter flex items-center gap-1.5 sm:hidden">
+      <Button variant="ghost" onClick={() => setOpen((v) => !v)}
+        className="mt-3 w-full justify-start gap-1.5 px-2 text-left text-xs font-normal text-pewter sm:hidden">
         <ChevronDown size={13} className={cn('transition-transform', open && 'rotate-180')} />
         {open ? 'Ocultar mensaje' : 'Ver y editar mensaje'}
-      </button>
+      </Button>
 
-      <textarea
+      <Textarea
         value={body} onChange={(e) => setBody(e.target.value)} rows={5}
         className={cn(
-          'neu-pressed neu-field neu-control mt-2 w-full px-3 py-2 text-sm resize-y',
-          '',
+          'field-sizing-fixed mt-2 text-sm resize-y',
           !open && 'max-sm:hidden',
         )}
       />

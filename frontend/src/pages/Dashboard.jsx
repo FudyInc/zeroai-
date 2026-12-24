@@ -8,11 +8,12 @@ import { api } from '../lib/api'
 import { canSeePage } from '../lib/roles'
 import { STAGES, repliedRecently } from '../lib/util'
 import { Card, CountUp, Skeleton, Button, pageState, Eyebrow, SectionTitle } from '../components/ui'
+import { Progress } from '../components/ui/neu/progress'
 import DashboardToday from '../components/DashboardToday'
 import { Segmented } from '../components/Segmented'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { useApp } from '../App'
-import { rise, fade, surface, stagger, meterFill } from '../lib/motion'
+import { rise, fade, surface, stagger } from '../lib/motion'
 import { useClientLabel } from '../lib/clientLabels'
 
 const OPEN = ['new', 'qualified', 'contacted', 'nurturing', 'replied', 'meeting']
@@ -39,11 +40,11 @@ export default function Dashboard() {
       </section>
       <Card className="p-5">
         <h2>
-          <button type="button" className="flex w-full items-center justify-between text-left font-display text-xl font-bold text-brand"
+          <Button variant="ghost" shape="control" type="button" className="w-full justify-between whitespace-normal px-2 text-left font-display text-xl font-bold text-brand hover:text-brand"
             aria-expanded={salesOpen} aria-controls="ventas-y-leads" onClick={() => setSalesOpen(!salesOpen)}>
             Ventas y leads
             <ChevronDown aria-hidden="true" size={20} className={salesOpen ? 'rotate-180' : ''} />
-          </button>
+          </Button>
         </h2>
         <div id="ventas-y-leads" hidden={!salesOpen}>
           {salesOpen && <div className="workspace-page mt-6">
@@ -162,9 +163,7 @@ function SalesMetrics({ client }) {
             <div className="text-[44px] leading-none font-display font-extrabold text-gold-deep text-center mt-5 tabular-nums tracking-tight">
               <CountUp value={pct} />%
             </div>
-            <div className="neu-groove w-full h-2 mt-3 overflow-hidden">
-              <motion.div className="h-full bg-gold rounded-full" {...meterFill(pct)} />
-            </div>
+            <Progress value={pct} aria-label="Salud del embudo" aria-valuenow={pct} className="mt-3 h-2.5" />
             <div className="mt-5 space-y-3 text-sm">
               <Row c="#64748b" l="En proceso" v={openN} />
               <Row c="#16a34a" l="Ganados" v={won} />
@@ -234,7 +233,7 @@ function NeedsAttention({ clients, setClient }) {
         <div className="space-y-1.5">
           {rows.map((r) => (
             <button key={r.client} onClick={() => jump(r.client)}
-              className="w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm bg-zinc-50 hover:bg-zinc-100 transition-colors text-left">
+              className="focus-ring neu neu-tile neu-active-sink w-full flex items-center justify-between gap-3 px-3 py-2 text-sm text-left">
               <span className="font-medium capitalize truncate">{clientLabel(r.client)}</span>
               <span className="text-xs text-gold-deep font-semibold shrink-0">
                 {r.n} {r.n === 1 ? 'lead respondió' : 'leads respondieron'} en 24h

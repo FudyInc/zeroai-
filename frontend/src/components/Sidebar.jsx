@@ -130,9 +130,9 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
             </motion.div>
           </Link>
           {mobileOpen && (
-            <button onClick={onClose} aria-label="Cerrar menú" className="focus-ring md:hidden p-1.5 rounded-control text-zinc-500 hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06]">
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar menú" className="md:hidden h-8 w-8 text-zinc-500">
               <X size={18} />
-            </button>
+            </Button>
           )}
         </div>
 
@@ -212,11 +212,11 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
               </div>
             )
           })()}
-          <button onClick={() => api.logout()} title="Cerrar sesión"
-            className="focus-ring flex items-center gap-3 px-3 py-2 rounded-control text-sm text-zinc-500 hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] hover:text-zinc-800 transition-colors w-full">
+          <Button variant="ghost" size="auto" onClick={() => api.logout()} title="Cerrar sesión"
+            className="w-full justify-start gap-3 px-3 py-2 font-normal text-zinc-500">
             <LogOut size={18} className="shrink-0" />
             {reveal('Cerrar sesión')}
-          </button>
+          </Button>
         </div>
       </motion.aside>
     </>
