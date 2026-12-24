@@ -568,7 +568,7 @@ def _google_key(kid: str) -> Optional[Any]:
         now = time.time()
         vieja = now - _GOOGLE_KEYS["fetched_at"] > GOOGLE_JWKS_TTL_S
         puede = now - _GOOGLE_KEYS["tried_at"] > GOOGLE_JWKS_REINTENTO_S
-        if not _GOOGLE_KEYS["keys"] or ((vieja or kid not in _GOOGLE_KEYS["keys"]) and puede):
+        if (vieja or kid not in _GOOGLE_KEYS["keys"]) and puede:
             _GOOGLE_KEYS["tried_at"] = now
             try:
                 fresh = _fetch_google_keys()

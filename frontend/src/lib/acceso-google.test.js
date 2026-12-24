@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { entrarConGoogle, entrarConSupabase, GOOGLE_CAIDO } from './acceso-google.js'
+import { entrarConGoogle, entrarConSupabase, GOOGLE_CAIDO, GOOGLE_SIN_VINCULO } from './acceso-google.js'
 
 test('Supabase caído: avisa y no redirige', async () => {
   let redirigio = false
@@ -24,4 +24,9 @@ test('cuenta sin vínculo (403) sigue por Supabase; otros errores no', async () 
   const falla = (status) => async () => { throw Object.assign(new Error('e' + status), { status }) }
   assert.equal(await entrarConGoogle('c', { directo: falla(403), supabase: async () => {} }), 'supabase')
   await assert.rejects(entrarConGoogle('c', { directo: falla(503), supabase: async () => assert.fail() }), { message: 'e503' })
+})
+
+test('sin vínculo y con Supabase caído: dice que falta vincular, no que Google falló', async () => {
+  const directo = async () => { throw Object.assign(new Error('x'), { status: 403 }) }
+  await assert.rejects(entrarConGoogle('c', { directo, supabase: async () => { throw new Error(GOOGLE_CAIDO) } }), { message: GOOGLE_SIN_VINCULO })
 })

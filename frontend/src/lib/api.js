@@ -45,6 +45,14 @@ async function request(path, opts = {}) {
 const req = async (path, opts) => (await request(path, opts)).json()
 const q = encodeURIComponent
 
+// Una sesión vieja de Supabase guardada en el navegador se vuelve a emitir al recuperar
+// el foco y pisaría este token: se borra solo de este navegador, sin depender de la red.
+async function abrirSesionLocal(d) {
+  try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* Supabase caído */ }
+  setToken(d.token)
+  return d
+}
+
 export const api = {
   claudeCredit: () => req('/api/pooledge/claude-credit?client=losetaschile'),
   saveClaudeCredit: (body) => req('/api/pooledge/claude-credit?client=losetaschile', {
@@ -198,7 +206,7 @@ export const api = {
   authStatus: () => req('/api/auth/status'),
   login: (username, password) =>
     req('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) })
-      .then((d) => { setToken(d.token); return d }),
+      .then((d) => abrirSesionLocal(d)),
   // Redirige a Google; a la vuelta, App.jsx toma la sesión vía
   // supabase.auth.onAuthStateChange y la guarda con setToken (mismo lugar de
   // verdad que el login local).
@@ -207,7 +215,7 @@ export const api = {
   // Google directo (sin Supabase): el backend valida la credencial y abre la sesión.
   loginGoogle: (credential) =>
     req('/api/login/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential }) })
-      .then((d) => { setToken(d.token); return d }),
+      .then((d) => abrirSesionLocal(d)),
   logout: () => {
     setToken(null)
     supabase.auth.signOut().finally(() => window.location.reload())

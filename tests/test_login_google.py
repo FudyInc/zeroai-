@@ -78,6 +78,13 @@ class LoginGoogleTest(unittest.TestCase):
             auth.verify_google_credential(credencial(kid="zz"))
         self.assertEqual(self.red.call_count, 1)
 
+    def test_sin_claves_y_google_caido_no_encola_bajadas(self):
+        self.red.side_effect = OSError("sin red")
+        for _ in range(5):
+            with self.assertRaises(auth.GoogleUnavailable):
+                auth.verify_google_credential(credencial())
+        self.assertEqual(self.red.call_count, 1)
+
     def test_vinculo(self):
         self.assertIsNone(auth.username_for_google_email("dueno@gmail.com"))
         auth.link_google_email("diego", "Dueno@gmail.com ")

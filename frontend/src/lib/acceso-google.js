@@ -2,6 +2,8 @@
 
 export const GOOGLE_CAIDO = 'El acceso con Google no está disponible en este momento. Entra con tu usuario y contraseña.'
 
+export const GOOGLE_SIN_VINCULO = 'Esta cuenta de Google todavía no tiene acceso. Entra con tu usuario y contraseña, o pide que la vinculen.'
+
 // Camino de siempre (OAuth vía Supabase), pero sin redirigir a un servicio caído.
 export async function entrarConSupabase(disponible, redirigir) {
   if (!(await disponible())) throw new Error(GOOGLE_CAIDO)
@@ -17,7 +19,7 @@ export async function entrarConGoogle(credential, { directo, supabase }) {
     return 'directo'
   } catch (e) {
     if (e.status !== 403) throw e
-    await supabase()
+    try { await supabase() } catch { throw new Error(GOOGLE_SIN_VINCULO) }
     return 'supabase'
   }
 }
