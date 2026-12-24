@@ -138,7 +138,7 @@ function Celda({ lead, ahora }) {
       className={'rounded-xl border p-3 min-w-0 ' +
         (descartada ? 'border-zinc-200 bg-zinc-50/60 opacity-75'
           : estancada ? 'border-champagne bg-champagne/10'
-            : 'border-zinc-200 bg-white dark:bg-zinc-50')}
+            : 'border-transparent neu neu-tile')}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="text-sm font-semibold text-zinc-800 truncate min-w-0">{lead.empresa}</div>

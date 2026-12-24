@@ -162,7 +162,7 @@ function SalesMetrics({ client }) {
             <div className="text-[44px] leading-none font-display font-extrabold text-gold-deep text-center mt-5 tabular-nums tracking-tight">
               <CountUp value={pct} />%
             </div>
-            <div className="w-full h-2 bg-zinc-100 rounded-full mt-3 overflow-hidden">
+            <div className="neu-groove w-full h-2 mt-3 overflow-hidden">
               <motion.div className="h-full bg-gold rounded-full" {...meterFill(pct)} />
             </div>
             <div className="mt-5 space-y-3 text-sm">

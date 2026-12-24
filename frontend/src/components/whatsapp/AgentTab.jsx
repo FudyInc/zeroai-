@@ -114,8 +114,8 @@ function SaveProfileButton({ form, profileQ }) {
   )
 }
 
-const selectClass = 'w-full border border-zinc-200 rounded-xl px-3 py-2.5 text-sm bg-white dark:bg-zinc-100 text-zinc-900'
-const areaClass = 'w-full border border-zinc-200 rounded-xl px-3 py-2 text-sm outline-none transition focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 placeholder:text-zinc-400 resize-y'
+const selectClass = 'neu-pressed neu-field neu-control w-full px-3 py-2.5 text-sm text-zinc-900'
+const areaClass = 'neu-pressed neu-field neu-control w-full px-3 py-2 text-sm placeholder:text-zinc-400 resize-y'
 
 function ResponseModesCard({ form, profileQ }) {
   const { profile, set } = form
@@ -224,7 +224,7 @@ function KnowledgeCard({ client, knowledgeQ }) {
         <textarea
           value={text} onChange={(e) => setText(e.target.value)} rows={7}
           placeholder={'Ej: Vendemos pallets de madera certificados para exportación.\nPrecios desde $8.900 + IVA por unidad, descuento sobre 500 unidades.\nDespacho en RM en 48h. Horario: lunes a viernes 9 a 18h.\nNo vendemos a particulares, solo empresas.'}
-          className="w-full border border-zinc-200 rounded-xl px-3 py-2.5 text-sm outline-none transition focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 placeholder:text-zinc-400 resize-y"
+          className="neu-pressed neu-field neu-control w-full px-3 py-2.5 text-sm placeholder:text-zinc-400 resize-y"
         />
       )}
       {!knowledgeQ.isError && (
@@ -279,10 +279,10 @@ function VendorPicker({ vendorsQ, assignedId, currentId, onPick }) {
             const active = v.id === currentId
             return (
               <button key={v.id} onClick={() => onPick(v.id)} type="button" aria-pressed={active}
-                className={'wa-vendor text-left rounded-xl border p-3.5 transition-all duration-150 ' +
+                className={'wa-vendor neu neu-tile neu-active-sink neu-state-sink text-left border p-3.5 ' +
                   (active
-                    ? 'border-gold/60 ring-2 ring-champagne/40 bg-champagne/10 dark:bg-zinc-100'
-                    : 'border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-100')}>
+                    ? 'border-gold/60 bg-champagne/10'
+                    : 'border-transparent hover:border-zinc-300')}>
                 <div className="flex items-center gap-3">
                   <VendorAvatar vendor={v} />
                   <div className="min-w-0">

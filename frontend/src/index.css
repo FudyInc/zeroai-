@@ -21,40 +21,32 @@
                                      Existe aparte de --color-brand porque en oscuro
                                      los dos roles divergen: el texto tiene que
                                      aclararse para leerse, la superficie no. */
-  --color-pewter: #8C929B;       /* gris secundario */
+  --color-pewter: #5F656E;       /* gris secundario — 4.8:1 sobre el suelo claro */
   --color-gold: #C9A45C;         /* champagne gold rico — acentos grandes */
-  --color-gold-deep: #8A6B2D;    /* dorado legible — links y texto chico */
+  --color-gold-deep: #7A5D24;    /* dorado legible — links y texto chico */
   --color-champagne: #D8CDB0;    /* champagne claro — fondos/tintes/rings */
-  --color-offwhite: #F4F4F4;     /* fondo de marca */
+  --color-offwhite: #E8E8E4;     /* fondo de marca = --neu-surface */
+  /* 50–200 son huecos y bordes: un paso más oscuros que el suelo. 400–500 son texto y
+     se oscurecen porque el suelo ya no es blanco (el zinc-400 de fábrica daba 2:1). */
+  --color-zinc-50: #E0E0DC;
+  --color-zinc-100: #DADAD5;
+  --color-zinc-200: #CFCFC9;
+  --color-zinc-400: #65676E;
+  --color-zinc-500: #56585F;
+  /* Semánticos como texto: los de fábrica daban entre 2:1 y 4:1 sobre el suelo claro. */
+  --color-amber-700: #8F4300;
+  --color-rose-500: #B8143C;  --color-rose-600: #B8143C;
+  --color-emerald-500: #04694A;  --color-emerald-600: #04694A;
   --font-display: 'Montserrat', 'Satoshi', sans-serif;
 }
 
-/* ─── Modo oscuro — negro neutro, no un oliva oscuro ─────────────────────
-   Antes el fondo era #16180F: R=22 G=24 B=15. Con el verde dominando y el azul
-   casi ausente, eso no es un negro, es un oliva muy oscuro — el "ADN de brand"
-   aplicado al fondo terminaba tiñendo toda la pantalla de verde.
-
-   Ahora el fondo es neutro y el color lo pone SOLO el champagne gold. Un panel
-   oscuro se lee premium cuando tiene un único acento sobre un neutro limpio; con
-   el fondo también tintado, el dorado deja de destacar y todo se ve apagado.
-
-   El otro arreglo es de legibilidad, y era medible: zinc-400 daba 3.43:1 sobre el
-   fondo viejo, por debajo del mínimo AA (4.5). Es el token del texto secundario y
-   se usa 112 veces, así que "las letras se ven opacas" no era percepción: era un
-   fallo de contraste repetido por toda la app. Subirlo aquí las arregla las 112 de
-   una vez, sin tocar una sola página.
-
-   Contraste de cada token sobre el fondo (#0B0B0C), verificado:
-     zinc-400  7.53:1 AAA   zinc-700  13.95:1 AAA   pewter     8.60:1 AAA
-     zinc-500  9.28:1 AAA   zinc-800  16.38:1 AAA   gold-deep 10.99:1 AAA
-     zinc-600 11.42:1 AAA   zinc-900  18.07:1 AAA   champagne 12.44:1 AAA
-   Los tonos 50–300 son superficies y bordes, no texto: su contraste bajo es
-   deliberado y correcto.
-
-   --color-gold y --color-champagne NO cambian: son la marca y sobre negro
-   funcionan mejor que antes. Lo que muere es el tinte oliva del gris, no ZEROAI. */
+/* ─── Modo oscuro — gris neutro ─────────────────────────────────────────
+   Ningún canal domina: el color lo pone solo el champagne. Hasta 2026-12-24 el fondo
+   era negro (#0B0B0C); el relieve neumórfico necesita un suelo más claro para que la
+   sombra se distinga. Los tonos 50–300 son superficies y bordes; de 400 en adelante,
+   texto (AA o más sobre el suelo). */
 .dark {
-  --color-offwhite: #0B0B0C;     /* negro neutro — R=11 G=11 B=12, ningún canal domina */
+  --color-offwhite: #212124;     /* gris neutro = --neu-surface */
   --color-gold-deep: #E0BD7A;    /* el claro (#8A6B2D) es ilegible en oscuro */
   --color-pewter: #A6ACB4;       /* texto secundario de marca */
 
@@ -66,11 +58,11 @@
      un botón oscuro con texto blanco sigue leyéndose perfecto sobre negro. */
   --color-brand: #EDEDEF;        /* texto de marca — 16.83:1 sobre el fondo */
 
-  --color-zinc-50: #141416;      /* superficie: tarjetas y paneles */
-  --color-zinc-100: #1A1A1D;     /* superficie elevada / hover */
-  --color-zinc-200: #232326;     /* bordes */
-  --color-zinc-300: #35353A;     /* bordes marcados, separadores */
-  --color-zinc-400: #9EA0A6;     /* texto secundario — antes 3.43:1, ahora 7.53:1 */
+  --color-zinc-50: #1A1A1C;      /* superficie hundida */
+  --color-zinc-100: #2B2B2F;     /* superficie elevada / hover */
+  --color-zinc-200: #37373C;     /* bordes */
+  --color-zinc-300: #48484E;     /* bordes marcados, separadores */
+  --color-zinc-400: #A6A8AE;     /* texto secundario */
   --color-zinc-500: #B0B2B8;
   --color-zinc-600: #C4C5CA;
   --color-zinc-700: #D8D9DD;
@@ -88,65 +80,78 @@
   --color-rose-50: #26151A;   --color-rose-200: #55262F;
   --color-rose-500: #FB8195;  --color-rose-600: #FB8195;  --color-rose-700: #FDA4AF;
   --color-red-700: #F87171;
-  --color-emerald-50: #0F221B; --color-emerald-600: #34D399; --color-emerald-800: #6EE7B7;
+  --color-emerald-50: #0F221B; --color-emerald-500: #34D399; --color-emerald-600: #34D399; --color-emerald-800: #6EE7B7;
   --color-green-700: #4ADE80;
 }
 
-/* ─── FUNDACIÓN GLASS — contrato de diseño compartido (2026-12-03) ────────────
-   Estructura sobria/editorial + capa glass en paneles, modales, barra lateral y
-   encabezados flotantes. Los consumidores usan SOLO estos nombres:
-     variables: --glass-bg --glass-bg-strong --glass-border --glass-highlight
-                --glass-shadow --glass-blur --surface --text --text-muted
-                --accent --accent-fg --ring --radius-panel --radius-control
-     clases:    glass · glass-strong · panel · hairline · focus-ring
-     Tailwind:  bg-accent / text-accent-fg / ring-ring · rounded-panel / rounded-control
-                · animate-fade-in / animate-pop-in / animate-sheet-in-right …
-   Un solo acento (champagne); el resto, neutros slate. No cambiar sin avisar. */
+/* ─── FUNDACIÓN NEUMÓRFICA — contrato de diseño compartido (2026-12-24) ────────
+   Base: pack neu (components/ui/neu + clases .neu-* más abajo). Reemplaza al glass.
+     relieve:   neu (elevado) · neu-pressed (hundido) · neu-groove (riel de progreso)
+                neu-ground neu-overlay (menús y modales) · neu-active-sink (se hunde al pulsar)
+     tamaños:   neu-control (campos y botones) · neu-tile (tarjeta dentro de tarjeta)
+     resto:     panel · hairline · focus-ring · rounded-panel / rounded-control
+   REGLA: nunca shadow-*, ring-* ni transition-* de Tailwind sobre un elemento neu:
+   pisan su box-shadow y su animación. Foco y error van con outline.
+   Un solo acento (champagne); el resto, neutros. */
 
-/* Grano: ruido fractal en SVG inline (sin imágenes externas). Negro en claro,
-   blanco en oscuro; la opacidad vive en la matriz de color (≈4-5%). */
 :root {
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-
-  --surface:
-    var(--grain) repeat,
-    radial-gradient(1100px 720px at 100% -12%, rgba(201, 164, 92, 0.10), transparent 62%),
-    radial-gradient(900px 680px at -12% 108%, rgba(140, 146, 155, 0.14), transparent 60%),
-    linear-gradient(180deg, #F7F6F2 0%, #F2F2EF 100%);
-
-  --glass-bg: rgba(255, 255, 255, 0.66);
-  --glass-bg-strong: rgba(255, 255, 255, 0.9);
+  /* Alias que usan los CSS de página (whatsapp.css, workspace.css): derivan del suelo. */
+  --surface: var(--neu-surface);
+  --glass-bg: var(--neu-surface);
+  --glass-bg-strong: color-mix(in oklab, var(--neu-surface) 60%, white);
   --glass-border: rgba(44, 53, 41, 0.10);
-  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
-  --glass-shadow: 0 1px 2px rgba(28, 32, 27, 0.04), 0 10px 28px -16px rgba(28, 32, 27, 0.14);
-  --glass-blur: 18px;
+  --glass-highlight: 0 0 #0000;
+  --glass-shadow: 6px 6px 14px rgba(70, 72, 62, 0.20), -6px -6px 14px rgba(255, 255, 255, 0.75);
 
-  --text: #1B1F1A;          /* 16.4:1 sobre glass claro */
-  --text-muted: #5C626B;    /* 5.9:1 sobre blanco — AA en texto chico */
+  --text: #1B1F1A;          /* 13:1 sobre el suelo claro */
+  --text-muted: #565B64;    /* 5.5:1 sobre el suelo — AA en texto chico */
   --accent: #C9A45C;        /* champagne gold — el único acento */
   --accent-fg: #222923;     /* 7.4:1 sobre --accent */
-  --ring: #8A6B2D;          /* gold-deep: 3:1+ sobre claro, anillo visible */
+  --ring: #7A5D24;          /* gold-deep: 3:1+ sobre claro, anillo visible */
+
+  /* Pack neumórfico (neu.beyondtheinnovation.com): el relieve sale de estos
+     escalares. Valores del pack salvo superficie, distancia, blur y sombra, que van
+     más contenidos: con los originales (12/24 px) un tablero denso se empasta. */
+  --neu-surface: oklch(0.925 0.005 106);
+  --neu-distance: 6px;
+  --neu-blur: 14px;
+  --neu-depth: 1;
+  --neu-shade: 0.09;
+  --neu-face: 0.02;
+  --neu-light-angle: 315deg;
+  --neu-radius: 18px;
+  --neu-corner: round;
+  --neu-alpha: 0.55;
+  --neu-dir: 1;
+  --neu-resize-start: w-resize;
+  --neu-resize-end: e-resize;
+  --neu-glint: 0.25;
+  --neu-highlight: 0.9;
+  --neu-ring-width: 2px;
+  --neu-ring-offset: 2px;
+  --neu-ease-press: 100ms cubic-bezier(0.55, 0.055, 0.675, 0.19);
+  --neu-ease-release: 250ms cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 .dark {
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-
-  --surface:
-    var(--grain) repeat,
-    radial-gradient(1100px 720px at 100% -12%, rgba(201, 164, 92, 0.07), transparent 62%),
-    radial-gradient(900px 680px at -12% 108%, rgba(120, 128, 140, 0.08), transparent 60%),
-    linear-gradient(180deg, #0E0E10 0%, #0A0A0B 100%);
-
-  --glass-bg: rgba(24, 24, 27, 0.62);
-  --glass-bg-strong: rgba(22, 22, 25, 0.92);
+  /* Alias que usan los CSS de página (whatsapp.css, workspace.css): derivan del suelo. */
+  --surface: var(--neu-surface);
+  --glass-bg: var(--neu-surface);
+  --glass-bg-strong: color-mix(in oklab, var(--neu-surface) 60%, #3a3a40);
   --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
-  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.30), 0 14px 32px -18px rgba(0, 0, 0, 0.60);
+  --glass-highlight: 0 0 #0000;
+  --glass-shadow: 6px 6px 14px rgba(0, 0, 0, 0.45), -6px -6px 14px rgba(255, 255, 255, 0.035);
 
   --text: #F5F5F7;
   --text-muted: #A3A6AD;    /* 7.6:1 sobre el fondo oscuro */
   --accent: #C9A45C;
   --accent-fg: #17140D;
   --ring: #E0BD7A;
+
+  /* Gris neutro y no negro: sobre #0B0B0C la sombra no se ve y el relieve muere. */
+  --neu-surface: oklch(0.245 0.004 286);
+  --neu-shade: 0.07;
+  --neu-highlight: 0.45;
+  --neu-knob: oklch(0.36 0.006 286);   /* tecla activa de las pestañas: el pack la pone casi blanca */
 }
 
 /* Puente a Tailwind: `bg-accent`, `text-accent-fg`, `ring-ring`, `text-fg`,
@@ -155,8 +160,22 @@
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
   --color-ring: var(--ring);
+  --color-destructive: var(--neu-destructive, #be123c);
   --color-fg: var(--text);
   --color-fg-muted: var(--text-muted);
+  --color-neu-surface: var(--neu-surface);
+  @keyframes neu-overlay-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--_tx), var(--_ty));
+    }
+  }
+  @keyframes neu-overlay-out {
+  to {
+    opacity: 0;
+    transform: translate(var(--_tx), var(--_ty));
+    }
+  }
 }
 
 /* ─── WHATSAPP — tokens de la bandeja estilo WhatsApp Web (2026-12-19) ─────────
@@ -236,22 +255,8 @@
 /* Las 5 clases del contrato viven en @layer components y NO como @utility a
    propósito: así cualquier utilidad de Tailwind les gana sin pelear por el orden
    (<Card className="p-4 bg-amber-50/60 border-amber-200"> se sigue viendo como antes:
-   el padding de `panel` y el fondo de `glass` ceden). Hay ~120 Card con overrides así. */
+   el padding de `panel` y el fondo de `neu` ceden). Hay ~120 Card con overrides así. */
 @layer components {
-  .glass {
-    background-color: var(--glass-bg);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
-    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-highlight), var(--glass-shadow);
-  }
-  .glass-strong {
-    background-color: var(--glass-bg-strong);
-    -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(150%);
-    backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(150%);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-highlight), 0 1px 2px rgba(0, 0, 0, 0.06), 0 24px 48px -24px rgba(0, 0, 0, 0.28);
-  }
   .panel {
     border-radius: var(--radius-panel);
     padding: 1.25rem;
@@ -263,13 +268,236 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-}
-
-/* Sin backdrop-filter (navegador viejo o ahorro de energía) el glass necesita
-   un fondo casi opaco para que el texto nunca quede sobre algo ilegible. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root { --glass-bg: rgba(255, 255, 255, 0.94); }
-  .dark { --glass-bg: rgba(22, 22, 25, 0.96); }
+  .neu-ground, .neu, .neu-pressed, .neu-concave, .neu-convex, .neu-realism {
+    --_luma: (0.2126 * r + 0.7152 * g + 0.0722 * b);
+    --_flip: clamp(0, 1, (0.1791 - var(--_luma)) * 1000000);
+    --_text-alpha: clamp(0, 1, var(--_flip) * ((7.2 * (var(--_luma) + 0.05) - 0.05 - var(--_luma)) / max(1 - var(--_luma), 0.0001)) + (1 - var(--_flip)) * (1 - ((var(--_luma) + 0.05) / 7.2 - 0.05) / max(var(--_luma), 0.0001)));
+    --_muted-alpha: clamp(0, 1, var(--_flip) * ((4.6 * (var(--_luma) + 0.05) - 0.05 - var(--_luma)) / max(1 - var(--_luma), 0.0001)) + (1 - var(--_flip)) * (1 - ((var(--_luma) + 0.05) / 4.6 - 0.05) / max(var(--_luma), 0.0001)));
+    --neu-text: color(from var(--neu-surface) srgb-linear calc(var(--_text-alpha) * var(--_flip) + (1 - var(--_text-alpha)) * r) calc(var(--_text-alpha) * var(--_flip) + (1 - var(--_text-alpha)) * g) calc(var(--_text-alpha) * var(--_flip) + (1 - var(--_text-alpha)) * b));
+    --neu-text-muted: color(from var(--neu-surface) srgb-linear calc(var(--_muted-alpha) * var(--_flip) + (1 - var(--_muted-alpha)) * r) calc(var(--_muted-alpha) * var(--_flip) + (1 - var(--_muted-alpha)) * g) calc(var(--_muted-alpha) * var(--_flip) + (1 - var(--_muted-alpha)) * b));
+    --_l3: (l * l * l);
+    --_lflip: clamp(0, (0.5637 - l) * 1000000, 1);
+    --_ring-l: calc(var(--_lflip) * max(0.55, pow(min(3.6 * (var(--_l3) + 0.05) - 0.05, 1), 1 / 3)) + (1 - var(--_lflip)) * min(0.55, pow(max((var(--_l3) + 0.05) / 3.6 - 0.05, 0), 1 / 3)));
+    --_ink-l: calc(var(--_lflip) * max(0.6, pow(min(5.2 * (var(--_l3) + 0.05) - 0.05, 1), 1 / 3)) + (1 - var(--_lflip)) * min(0.5, pow(max((var(--_l3) + 0.05) / 5.2 - 0.05, 0), 1 / 3)));
+    --_destructive-l: calc(var(--_lflip) * max(0.65, pow(min(5.4 * (var(--_l3) + 0.05) - 0.05, 1), 1 / 3)) + (1 - var(--_lflip)) * min(0.52, pow(max((var(--_l3) + 0.05) / 5.4 - 0.05, 0), 1 / 3)));
+    --_edge-l: calc(var(--_lflip) * pow(min(3.4 * (var(--_l3) + 0.05) - 0.05, 1), 1 / 3) + (1 - var(--_lflip)) * pow(max((var(--_l3) + 0.05) / 3.4 - 0.05, 0), 1 / 3));
+    --neu-ring: oklch(from var(--neu-surface) var(--_ring-l) calc(0.17 * min(1, (1 - var(--_ring-l)) * 4)) h);
+    --neu-knob-ink: oklch(from var(--neu-surface) var(--_ink-l) calc(0.15 * min(1, (1 - var(--_ink-l)) * 4)) h);
+    --neu-destructive: oklch(from var(--neu-surface) var(--_destructive-l) calc(0.2 * min(1, (1 - var(--_destructive-l)) * 4)) 25);
+    --neu-edge: oklch(from var(--neu-surface) var(--_edge-l) c h);
+    --destructive: var(--neu-destructive);
+    color: var(--neu-text);
+  }
+  .neu-ground {
+    background: var(--neu-surface);
+  }
+  .neu, .neu-pressed, .neu-concave, .neu-convex, .neu-realism, .neu-text-emboss, .neu-lift, .neu-lift-sm, .neu-engrave, .neu-glyph-lift, .neu-overlay, .neu-overlay-scrim {
+    --_dark: oklch(from var(--neu-surface) calc(l - var(--neu-shade-dark, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6)) c h / var(--neu-alpha));
+    --_light: oklch(from var(--neu-surface) calc(l + var(--neu-shade-light, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6)) calc(c * clamp(0, (1 - (l + var(--neu-shade-light, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6))) * 1000, 1)) h / var(--neu-alpha));
+    --_drop: var(--neu-drop, oklch(from var(--neu-surface) calc(l * 0.15) c h / min(1, var(--neu-alpha) * var(--neu-shade-dark, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6) / max(l * 0.85, 0.01))));
+    --_face-dark: oklch(from var(--neu-surface) calc(l - var(--neu-face)) c h);
+    --_face-light: oklch(from var(--neu-surface) calc(l + var(--neu-face)) c h);
+    --_x: calc(var(--neu-distance) * var(--neu-depth) * var(--_lift, 1) * -1 * sin(var(--neu-light-angle)));
+    --_y: calc(var(--neu-distance) * var(--neu-depth) * var(--_lift, 1) * cos(var(--neu-light-angle)));
+    --_blur: calc(var(--neu-blur) * var(--neu-depth) * var(--_lift, 1));
+    --_gx: calc(1px * sin(var(--neu-light-angle)));
+    --_gy: calc(-1px * cos(var(--neu-light-angle)));
+    --_glint: oklch(from var(--neu-surface) 0.97 c h / calc(clamp(0, (0.62 - l) * 3, 1) * 0.3 * var(--neu-glint) * min(1, var(--neu-alpha) * 1000)));
+  }
+  .neu, .neu-pressed, .neu-concave, .neu-convex, .neu-realism {
+    border-radius: var(--neu-radius);
+    corner-shape: var(--neu-corner);
+    background: var(--neu-surface);
+    box-shadow: var(--_x) var(--_y) var(--_blur) var(--_dark), calc(var(--_x) * -1) calc(var(--_y) * -1) var(--_blur) oklch(from var(--_light) l c h / calc(alpha * var(--neu-highlight))), inset var(--_gx) var(--_gy) 0 var(--_glint);
+  }
+  .neu-pressed {
+    box-shadow: inset var(--_x) var(--_y) var(--_blur) var(--_dark), inset calc(var(--_x) * -1) calc(var(--_y) * -1) var(--_blur) var(--_light), inset calc(var(--_gx) * -1) calc(var(--_gy) * -1) 0 var(--_glint);
+  }
+  .neu-field {
+    border: 1px solid color-mix(in oklch, var(--neu-edge) 30%, var(--neu-surface));
+  }
+  .neu-line, .neu-line-b, .neu-line-t {
+    --_line-dark: oklch(from var(--neu-surface) calc(l - var(--neu-shade-dark, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6)) c h / 0.7);
+    --_line-light: oklch(from var(--neu-surface) calc(l + var(--neu-shade-light, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6)) calc(c * clamp(0, (1 - (l + var(--neu-shade-light, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6))) * 1000, 1)) h / 0.3);
+    --_line-w: clamp(1px, calc(var(--neu-distance) / 6), 4px);
+  }
+  .neu-line {
+    height: var(--_line-w);
+    background: linear-gradient(var(--_line-dark) 15%, var(--_line-light) 85%);
+    border-radius: calc(infinity * 1px);
+    corner-shape: var(--neu-corner);
+  }
+  .neu-line[data-orientation="vertical"], .neu-line[aria-orientation="vertical"] {
+    width: var(--_line-w);
+    height: auto;
+    background: linear-gradient(to right, var(--_line-dark) 15%, var(--_line-light) 85%);
+  }
+  .neu-line-b, .neu-line-t {
+    background-image: linear-gradient(var(--_line-dark) 15%, var(--_line-light) 85%);
+    background-size: 100% var(--_line-w);
+    background-repeat: no-repeat;
+  }
+  .neu-line-b {
+    background-position: 0 100%;
+  }
+  .neu-line-t {
+    background-position: 0 0;
+  }
+  .neu-concave {
+    background: linear-gradient(var(--neu-light-angle), var(--_face-light), var(--_face-dark));
+  }
+  .neu-convex {
+    background: linear-gradient(var(--neu-light-angle), var(--_face-dark), var(--_face-light));
+  }
+  .neu-convex:is(.neu-active-sink:active, .neu-state-sink:is([data-state="checked"], [data-state="on"], [data-state="open"], [aria-pressed="true"], [aria-current="page"])) {
+    background: linear-gradient(var(--neu-light-angle), var(--_face-light), var(--_face-dark));
+  }
+  .neu-realism {
+    box-shadow: calc(var(--_x) * 0.08) calc(var(--_y) * 0.08) calc(var(--_blur) * 0.06) calc(var(--_blur) * -0.03) oklch(from var(--_dark) l c h / calc(alpha * 0.5)), calc(var(--_x) * 0.16) calc(var(--_y) * 0.16) calc(var(--_blur) * 0.12) calc(var(--_blur) * -0.05) oklch(from var(--_dark) l c h / calc(alpha * 0.48)), calc(var(--_x) * 0.3) calc(var(--_y) * 0.3) calc(var(--_blur) * 0.24) calc(var(--_blur) * -0.08) oklch(from var(--_dark) l c h / calc(alpha * 0.44)), calc(var(--_x) * 0.55) calc(var(--_y) * 0.55) calc(var(--_blur) * 0.46) calc(var(--_blur) * -0.1) oklch(from var(--_dark) l c h / calc(alpha * 0.36)), var(--_x) var(--_y) var(--_blur) calc(var(--_blur) * -0.13) oklch(from var(--_dark) l c h / calc(alpha * 0.18)), inset var(--_gx) var(--_gy) 0 oklch(from var(--_light) l c h / calc(alpha * 0.9)), inset calc(var(--_gx) * -1) calc(var(--_gy) * -1) 0 oklch(from var(--_dark) l c h / calc(alpha * 0.5));
+  }
+  .neu-text-emboss {
+    color: var(--neu-surface);
+    text-shadow: calc(var(--_x) * -1) calc(var(--_y) * -1) var(--_blur) var(--_light), var(--_x) var(--_y) var(--_blur) var(--_dark);
+  }
+  .neu-knob, .neu-lift, .neu-lift-sm {
+    --_kx: calc(var(--neu-distance) * var(--neu-depth) * var(--_k, 0.25) * -1 * sin(var(--neu-light-angle)));
+    --_ky: calc(var(--neu-distance) * var(--neu-depth) * var(--_k, 0.25) * cos(var(--neu-light-angle)));
+    --_kblur: calc(var(--neu-blur) * var(--neu-depth) * var(--_k, 0.25));
+  }
+  .neu-knob {
+    --_kf: var(--neu-knob, var(--neu-surface));
+    border: 1px solid transparent;
+    border-radius: calc(infinity * 1px);
+    background: linear-gradient(var(--neu-light-angle), oklch(from var(--_kf) calc(l - 0.03) c h), var(--_kf)) padding-box, linear-gradient(var(--neu-light-angle), oklch(from var(--_kf) calc(l - 0.09) c h), oklch(from var(--_kf) calc(l - 0.02) c h)) border-box;
+  }
+  .neu-lift {
+    --_k: 0.34;
+  }
+  .neu-lift-sm {
+    --_k: 0.22;
+  }
+  .neu-lift, .neu-lift-sm {
+    box-shadow: calc(var(--_kx) * 0.3) calc(var(--_ky) * 0.3) calc(var(--_kblur) * 0.25) oklch(from var(--_drop) l c h / calc(alpha * 0.9)), var(--_kx) var(--_ky) var(--_kblur) var(--_drop);
+  }
+  .neu-cap, .neu-cap-lift, .neu-cap-lift-sm, .neu-groove, .neu-state-cap {
+    --_lx: calc(sin(var(--neu-light-angle)) * -1.41421356);
+    --_ly: calc(cos(var(--neu-light-angle)) * 1.41421356);
+    --_u: calc(var(--neu-distance) / 12);
+    --neu-knob-ink: oklch(from var(--neu-ring) min(l, 0.42) c h);
+  }
+  .neu-cap, .neu-state-cap[data-state='on'], .neu-state-cap[data-state='active'], .neu-state-cap[aria-pressed='true'] {
+    --_kb: var(--neu-knob, oklch(from var(--neu-surface) max(calc(l + 0.08), 0.84) calc(c * 0.5) h));
+    border: 1px solid transparent;
+    border-radius: calc(infinity * 1px);
+    background: linear-gradient(oklch(from var(--_kb) calc(l - 0.01) c h), oklch(from var(--_kb) calc(l - 0.035) c h)) padding-box, linear-gradient(calc(var(--neu-light-angle) - 180deg), oklch(from var(--_kb) calc(l + 0.04) c h), oklch(from var(--_kb) calc(l - 0.05) c h)) border-box;
+  }
+  .neu-cap-lift {
+    box-shadow: calc(var(--_lx) * var(--_u) * 0.59) calc(var(--_ly) * var(--_u) * 0.59) calc(var(--_u) * 1.16) calc(var(--_u) * -0.47) oklch(0 0 0 / 0.26), calc(var(--_lx) * var(--_u) * 1.39) calc(var(--_ly) * var(--_u) * 1.39) calc(var(--_u) * 2.76) calc(var(--_u) * -0.94) oklch(0 0 0 / 0.26), calc(var(--_lx) * var(--_u) * 2.54) calc(var(--_ly) * var(--_u) * 2.54) calc(var(--_u) * 5.03) calc(var(--_u) * -1.41) oklch(0 0 0 / 0.25), calc(var(--_lx) * var(--_u) * 4.23) calc(var(--_ly) * var(--_u) * 4.23) calc(var(--_u) * 8.37) calc(var(--_u) * -1.88) oklch(0 0 0 / 0.24), calc(var(--_lx) * var(--_u) * 6.82) calc(var(--_ly) * var(--_u) * 6.82) calc(var(--_u) * 13.51) calc(var(--_u) * -2.34) oklch(0 0 0 / 0.23), calc(var(--_lx) * var(--_u) * 11.17) calc(var(--_ly) * var(--_u) * 11.17) calc(var(--_u) * 22.11) calc(var(--_u) * -2.81) oklch(0 0 0 / 0.21), calc(var(--_lx) * var(--_u) * 19.23) calc(var(--_ly) * var(--_u) * 19.23) calc(var(--_u) * 38.08) calc(var(--_u) * -3.28) oklch(0 0 0 / 0.17), calc(var(--_lx) * var(--_u) * 35) calc(var(--_ly) * var(--_u) * 35) calc(var(--_u) * 69.3) calc(var(--_u) * -3.75) oklch(0 0 0 / 0.09);
+  }
+  .neu-cap-lift-sm, .neu-state-cap[data-state='on'], .neu-state-cap[data-state='active'], .neu-state-cap[aria-pressed='true'] {
+    box-shadow: calc(var(--_lx) * var(--_u) * 0.35) calc(var(--_ly) * var(--_u) * 0.35) calc(var(--_u) * 0.7) calc(var(--_u) * -0.28) oklch(0 0 0 / 0.26), calc(var(--_lx) * var(--_u) * 0.83) calc(var(--_ly) * var(--_u) * 0.83) calc(var(--_u) * 1.66) calc(var(--_u) * -0.56) oklch(0 0 0 / 0.26), calc(var(--_lx) * var(--_u) * 1.52) calc(var(--_ly) * var(--_u) * 1.52) calc(var(--_u) * 3.02) calc(var(--_u) * -0.85) oklch(0 0 0 / 0.25), calc(var(--_lx) * var(--_u) * 2.54) calc(var(--_ly) * var(--_u) * 2.54) calc(var(--_u) * 5.02) calc(var(--_u) * -1.13) oklch(0 0 0 / 0.24), calc(var(--_lx) * var(--_u) * 4.09) calc(var(--_ly) * var(--_u) * 4.09) calc(var(--_u) * 8.11) calc(var(--_u) * -1.4) oklch(0 0 0 / 0.23), calc(var(--_lx) * var(--_u) * 6.7) calc(var(--_ly) * var(--_u) * 6.7) calc(var(--_u) * 13.27) calc(var(--_u) * -1.69) oklch(0 0 0 / 0.21), calc(var(--_lx) * var(--_u) * 11.54) calc(var(--_ly) * var(--_u) * 11.54) calc(var(--_u) * 22.85) calc(var(--_u) * -1.97) oklch(0 0 0 / 0.17), calc(var(--_lx) * var(--_u) * 21) calc(var(--_ly) * var(--_u) * 21) calc(var(--_u) * 41.58) calc(var(--_u) * -2.25) oklch(0 0 0 / 0.09);
+  }
+  .neu-groove {
+    border-radius: calc(infinity * 1px);
+    background: oklch(from var(--neu-surface) calc(l - var(--neu-shade) * 0.45 * clamp(1, 1.9 - l * 1.5, 1.6)) c h);
+    box-shadow: inset calc(var(--_lx) * var(--_u)) calc(var(--_ly) * var(--_u)) calc(var(--_u) * 2) 0 oklch(0 0 0 / 0.25);
+  }
+  .neu-rise {
+    transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 280ms cubic-bezier(0.23, 1, 0.32, 1), filter 280ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .neu-rise[data-state="unchecked"] {
+    opacity: 0;
+    box-shadow: none;
+    filter: none;
+    transition-duration: 140ms;
+  }
+  .neu-glyph-lift {
+    --_ex: calc(var(--neu-distance) * var(--neu-depth) * -0.4 * sin(var(--neu-light-angle)));
+    --_ey: calc(var(--neu-distance) * var(--neu-depth) * 0.4 * cos(var(--neu-light-angle)));
+    filter: drop-shadow(calc(var(--_ex) * 0.4) calc(var(--_ey) * 0.4) 0.4px oklch(from var(--_drop) l c h / max(calc(alpha * 1.2), 0.35))) drop-shadow(var(--_ex) var(--_ey) calc(var(--neu-distance) * var(--neu-depth) * 0.5) oklch(from var(--_drop) l c h / max(alpha, 0.18)));
+  }
+  .neu-engrave {
+    box-shadow: inset calc(var(--_gx) * -1) calc(var(--_gy) * -1) 0 oklch(from var(--_dark) l c h / calc(alpha * 1.1)), inset var(--_gx) var(--_gy) 0 oklch(from var(--_light) l c h / calc(alpha * 1.3)), inset calc(var(--_gx) * -2) calc(var(--_gy) * -2) 2px oklch(from var(--_dark) l c h / calc(alpha * 0.4)), inset calc(var(--_gx) * 2) calc(var(--_gy) * 2) 2px oklch(from var(--_light) l c h / calc(alpha * 0.5));
+  }
+  .neu-overlay, .neu-overlay-scrim {
+    --_ox: calc(var(--neu-distance) * var(--neu-depth) * -0.5 * sin(var(--neu-light-angle)));
+    --_oy: calc(var(--neu-distance) * var(--neu-depth) * 0.5 * cos(var(--neu-light-angle)));
+    border: 1px solid var(--neu-edge);
+    background: var(--neu-surface);
+    color: var(--neu-text);
+  }
+  .neu-overlay {
+    box-shadow: var(--_ox) var(--_oy) calc(var(--neu-blur) * var(--neu-depth) * 0.6) oklch(from var(--_drop) l c h / calc(alpha * 1.2));
+  }
+  .neu-overlay-scrim {
+    box-shadow: calc(var(--_ox) * 1.5) calc(var(--_oy) * 1.5) calc(var(--neu-blur) * var(--neu-depth)) oklch(from var(--neu-surface) 0.12 c h / calc(var(--neu-alpha) * 0.7));
+  }
+  .neu-overlay-motion {
+    --_tx: 0px;
+    --_ty: 0px;
+  }
+  .neu-overlay-motion[data-side='bottom'] {
+    --_ty: -4px;
+  }
+  .neu-overlay-motion[data-side='top'] {
+    --_ty: 4px;
+  }
+  .neu-overlay-motion[data-side='left'] {
+    --_tx: 4px;
+  }
+  .neu-overlay-motion[data-side='right'] {
+    --_tx: -4px;
+  }
+  .neu-overlay-motion.neu-overlay-scrim {
+    --_ty: 8px;
+  }
+  .neu-overlay-motion:is([data-state='open'], [data-state='delayed-open']) {
+    animation: neu-overlay-in 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .neu-overlay-motion.neu-overlay-scrim[data-state='open'] {
+    animation-duration: 240ms;
+  }
+  .neu-overlay-motion[data-state='closed'] {
+    animation: neu-overlay-out 120ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  }
+  .neu-preset-flat {
+    --neu-distance: 5px;
+    --neu-blur: 10px;
+    --neu-shade: 0.05;
+    --neu-face: 0.015;
+  }
+  .neu-preset-soft {
+    --neu-distance: 9px;
+    --neu-blur: 22px;
+    --neu-shade: 0.08;
+    --neu-face: 0.025;
+  }
+  .neu-preset-deep {
+    --neu-distance: 16px;
+    --neu-blur: 30px;
+    --neu-shade: 0.13;
+    --neu-face: 0.045;
+  }
+  .neu-preset-dramatic {
+    --neu-distance: 22px;
+    --neu-blur: 36px;
+    --neu-shade-light: 0.2;
+    --neu-shade-dark: 0.15;
+    --neu-face: 0.06;
+    --neu-alpha: 0.7;
+  }
+  .neu-active-sink, .neu-state-sink {
+    transition: box-shadow var(--neu-ease-release);
+  }
+  .neu-active-sink:active, .neu-state-sink[data-state="checked"], .neu-state-sink[data-state="on"], .neu-state-sink[data-state="open"], .neu-state-sink[aria-pressed="true"], .neu-state-sink[aria-current="page"] {
+    --_lift: 0.75;
+    transition: box-shadow var(--neu-ease-press);
+    box-shadow: inset var(--_x) var(--_y) var(--_blur) var(--_dark), inset calc(var(--_x) * -1) calc(var(--_y) * -1) var(--_blur) var(--_light), inset calc(var(--_gx) * -1) calc(var(--_gy) * -1) 0 var(--_glint);
+  }
+  :where(.neu, .neu-pressed, .neu-concave, .neu-convex, .neu-realism, .neu-knob, .neu-groove, .neu-engrave):focus-visible {
+    outline: var(--neu-ring-width) solid var(--neu-ring);
+    outline-offset: var(--neu-ring-offset);
+  }
 }
 
 :root { --brand: #2C3529; --brand-accent: #C9A45C; }
@@ -305,9 +533,8 @@
 }
 
 html { font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background-color: var(--color-offwhite); }
-/* Fondo base de toda la app: --surface (degradado suave + grano). Fijo, para que
-   el glass de paneles y barra lateral tenga algo que difuminar al hacer scroll. */
-body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; min-height: 100vh; background: var(--surface); background-attachment: fixed; color: var(--text); }
+/* Suelo de toda la app: liso y del mismo color que las tarjetas, o no hay relieve. */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; min-height: 100vh; background: var(--surface); color: var(--text); }
 
 /* paleta de marca — oscura y sobria (negro → slate), botones/píldoras/scrollbars */
 .bg-brand-grad { background-image: linear-gradient(135deg, #222923, #2C3529 60%, #3a4536); }
@@ -347,4 +574,195 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 /* respect cuando el usuario prefiere menos movimiento */
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+  .neu-overlay-motion {
+    --_tx: 0px !important;
+    --_ty: 0px !important;
+  }
+  .neu-overlay-scrim[data-vaul-drawer] {
+    animation-duration: 0s !important;
+  }
+  .neu-rise, .neu-active-sink, .neu-state-sink, .neu-active-sink:active, .neu-state-sink[data-state="checked"], .neu-state-sink[data-state="on"], .neu-state-sink[data-state="open"], .neu-state-sink[aria-pressed="true"], .neu-state-sink[aria-current="page"] {
+    transition: none;
+  }
+}
+  @property --neu-surface {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: oklch(0.92 0.005 250);
+}
+  @property --neu-distance {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 12px;
+}
+  @property --neu-blur {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 24px;
+}
+  @property --neu-depth {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+  @property --neu-shade {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.1;
+}
+  @property --neu-face {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.03;
+}
+  @property --neu-light-angle {
+    syntax: '<angle>';
+    inherits: true;
+    initial-value: 315deg;
+}
+  @property --neu-radius {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 16px;
+}
+  @property --neu-alpha {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.55;
+}
+  @property --neu-dir {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+  @property --neu-glint {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.25;
+}
+  @property --neu-highlight {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.3;
+}
+  [dir='rtl'] {
+    --neu-dir: -1;
+    --neu-resize-start: e-resize;
+    --neu-resize-end: w-resize;
+}
+  [dir='ltr'] {
+    --neu-dir: 1;
+    --neu-resize-start: w-resize;
+    --neu-resize-end: e-resize;
+}
+
+@media (prefers-contrast: more) {
+  .neu, .neu-pressed, .neu-concave, .neu-convex, .neu-realism, .neu-overlay, .neu-overlay-scrim, .neu-groove {
+    border: 1px solid var(--neu-text);
+  }
+  .neu-cap[data-slot='sliding-key'], .neu-state-cap:is([data-state='on'], [data-state='active'], [aria-pressed='true']) {
+    border-color: var(--neu-text);
+  }
+  .neu-field[aria-invalid='true'] {
+    border-color: var(--destructive);
+  }
+}
+
+@media (forced-colors: active) {
+  .neu, .neu-pressed, .neu-concave, .neu-convex, .neu-realism, .neu-overlay, .neu-overlay-scrim, .neu-groove {
+    border: 1px solid ButtonText;
+  }
+  .neu-cap[data-slot='sliding-key'], .neu-state-cap:is([data-state='on'], [data-state='active'], [aria-pressed='true']), .neu-state-sink:is([data-state='on'], [data-state='open'], [aria-pressed='true'], [data-active='true']) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  [data-slot='slider-range'], [data-slot='progress-indicator'], [data-slot='radio-group-indicator'] {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  [data-slot="checkbox-indicator"] {
+    forced-color-adjust: none;
+    color: Highlight;
+  }
+}
+  @property --neu-surface {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: oklch(0.92 0.005 250);
+}
+  @property --neu-distance {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 12px;
+}
+  @property --neu-blur {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 24px;
+}
+  @property --neu-depth {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+  @property --neu-shade {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.1;
+}
+  @property --neu-face {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.03;
+}
+  @property --neu-light-angle {
+    syntax: '<angle>';
+    inherits: true;
+    initial-value: 315deg;
+}
+  @property --neu-radius {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 16px;
+}
+  @property --neu-alpha {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.55;
+}
+  @property --neu-dir {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+  @property --neu-glint {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.25;
+}
+  @property --neu-highlight {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.3;
+}
+
+/* Ajustes ZEROAI sobre el pack (van después para ganarle en la misma capa). */
+@layer components {
+  .neu-ground, .neu, .neu-pressed, .neu-concave, .neu-convex, .neu-realism { --neu-ring: var(--ring); }
+  .neu-overlay, .neu-overlay-scrim { border-color: var(--glass-border); }
+  .neu-control { --neu-depth: 0.45; --neu-radius: var(--radius-control); }
+  .neu-tile { --neu-depth: 0.55; --neu-radius: 14px; }
+  /* Tecla de color: el pack saca la sombra de la cara, y una cara verde oscuro proyectaba
+     una mancha verde. La sombra la pone el suelo; al hundirse, la propia tecla. */
+  .neu-tint { --_dark: rgba(50, 52, 44, 0.34); --_light: rgba(255, 255, 255, 0.8); }
+  .dark .neu-tint { --_dark: rgba(0, 0, 0, 0.5); --_light: rgba(255, 255, 255, 0.05); }
+  .neu-tint:active, .dark .neu-tint:active { --_dark: rgba(0, 0, 0, 0.4); --_light: rgba(255, 255, 255, 0.08); }
+  /* Sobre las cabeceras oscuras el brillo blanco del suelo claro se vería como un halo. */
+  :is(.workspace-hero, .wa-hero) .neu { --_dark: rgba(0, 0, 0, 0.35); --_light: rgba(255, 255, 255, 0.07); }
+  /* Tecla activa de pestañas y Segmented: sombra corta en vez de las 8 capas negras del pack. */
+  .neu-cap-lift-sm, .neu-state-cap[data-state='active'] {
+    box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.14), 3px 3px 8px rgba(0, 0, 0, 0.12);
+  }
 }

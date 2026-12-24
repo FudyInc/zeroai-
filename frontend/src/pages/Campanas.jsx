@@ -363,7 +363,7 @@ function MonthSummary({ summary, onSetBudget }) {
           </div>
           {pace ? (
             <>
-              <div className="mt-4 h-2.5 rounded-full bg-zinc-100 overflow-hidden" role="progressbar" aria-valuenow={Math.min(pace.pct, 100)} aria-valuemin={0} aria-valuemax={100}
+              <div className="neu-groove mt-4 h-2.5 overflow-hidden" role="progressbar" aria-valuenow={Math.min(pace.pct, 100)} aria-valuemin={0} aria-valuemax={100}
                 aria-label="Presupuesto del mes usado">
                 <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(pace.pct, 100)}%`, background: p.bar }} />
               </div>
@@ -440,7 +440,7 @@ function OptimizePanel({ opt, onClose }) {
         {opt.recommendations.map((r, i) => {
           const a = ACTIONS[r.action] || ACTIONS.keep
           return (
-            <div key={i} className="flex items-start gap-3 bg-white dark:bg-zinc-50 rounded-xl border border-zinc-200 p-3">
+            <div key={i} className="neu neu-tile flex items-start gap-3 p-3">
               <Badge color={a.c} className="shrink-0">{a.l}</Badge>
               <div>
                 <div className="text-sm font-medium">{r.name}</div>

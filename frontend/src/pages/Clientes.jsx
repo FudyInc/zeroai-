@@ -153,7 +153,7 @@ function ClienteCard({ cuenta: a, plans, nombre, veOnboarding, onPlan, onAbrir }
               <span className="tabular-nums">{cargando ? 'Leyendo pasos…' : textoPasos(resumen)}</span>
               <span className="inline-flex items-center gap-1 font-medium">{resumen.estado === 'listo' ? 'Ver alta' : 'Continuar alta'} <ArrowRight size={12} /></span>
             </div>
-            <div className="mt-1.5 h-1 rounded-full bg-zinc-900/[0.06] dark:bg-white/[0.08] overflow-hidden" aria-hidden>
+            <div className="neu-groove mt-1.5 h-1 overflow-hidden" aria-hidden>
               <div className="h-full rounded-full bg-gold-deep/70 transition-[width] duration-500" style={{ width: `${pct}%` }} />
             </div>
           </Link>
@@ -217,7 +217,7 @@ export function NewClientModal({ plans, existingClients = [], onClose, onCreated
         onClick={onClose}
       >
         <motion.div
-          className="bg-white dark:bg-zinc-50 rounded-2xl max-w-sm w-full p-6"
+          className="neu-ground neu-overlay rounded-panel max-w-sm w-full p-6"
           {...dialog}
           onClick={(e) => e.stopPropagation()}
         >

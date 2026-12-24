@@ -82,7 +82,7 @@ function Entregar({ client, ocupado, onLeer }) {
         <label htmlFor="entrada-pegado" className="block text-sm font-semibold text-zinc-800">O pega el enlace de tu Google Sheets</label>
         <textarea id="entrada-pegado" value={pegado} onChange={(e) => setPegado(e.target.value)} rows={3}
           placeholder="https://docs.google.com/spreadsheets/…  También puedes pegar el texto de tu página web o de un PDF."
-          className="focus-ring w-full rounded-control border border-zinc-200 bg-transparent px-3 py-2 text-sm text-zinc-800 placeholder:text-zinc-400" />
+          className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm text-zinc-800 placeholder:text-zinc-400" />
         <CompartirHoja client={client} />
       </div>
 
@@ -121,7 +121,7 @@ function Hoja({ h, fuente, onResponder }) {
 function Fuente({ f, onResponder }) {
   const Icono = f.origen === 'texto' ? FileText : FileSpreadsheet
   return (
-    <div className="rounded-xl border border-zinc-200 px-4 py-3">
+    <div className="neu neu-tile px-4 py-3">
       <div className="flex items-center gap-2 text-sm font-semibold text-zinc-800"><Icono size={15} aria-hidden="true" /> {f.nombre}</div>
       {f.error && <p className="mt-1 text-sm text-red-700">No se pudo usar: {f.error}</p>}
       {f.hojas.map((h) => <Hoja key={h.id} h={h} fuente={f.nombre} onResponder={onResponder} />)}
@@ -134,7 +134,7 @@ function Pregunta({ p, onResponder }) {
   const [precio, setPrecio] = useState(esOpcion ? '' : p.respuesta)
   const guardar = () => { if (precio.trim() && precio.trim() !== p.respuesta) onResponder({ [p.id]: precio.trim() }) }
   return (
-    <fieldset className={cn('rounded-xl border px-4 py-3', p.respuesta ? 'border-zinc-200' : 'border-amber-300/70')}>
+    <fieldset className={cn('neu neu-tile border px-4 py-3', p.respuesta ? 'border-transparent' : 'border-amber-300/70')}>
       <legend className="sr-only">{p.texto}</legend>
       <div className="flex items-start gap-2">
         {p.respuesta ? <Check size={15} className="mt-0.5 shrink-0 text-gold-deep" aria-label="Respondida" />
@@ -243,7 +243,7 @@ function Faltantes({ faltan, onResponder }) {
 function NoEntran({ lista, total }) {
   if (!total) return null
   return (
-    <details className="rounded-xl border border-zinc-200 px-4 py-3 text-sm" open={total <= 5}>
+    <details className="neu neu-tile px-4 py-3 text-sm" open={total <= 5}>
       <summary className="cursor-pointer font-semibold text-zinc-800">{contar(total, 'línea no entra', 'líneas no entran')}</summary>
       <ul className="mt-2 space-y-2">
         {lista.map((n, i) => (

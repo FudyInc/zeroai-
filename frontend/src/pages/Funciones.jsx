@@ -205,7 +205,7 @@ export default function Funciones() {
       <AnimatePresence>
         {form && (
           <motion.div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" {...overlay} onClick={closeForm}>
-            <motion.div className="bg-white dark:bg-zinc-50 rounded-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto" {...dialog} onClick={(e) => e.stopPropagation()}>
+            <motion.div className="neu-ground neu-overlay rounded-panel max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto" {...dialog} onClick={(e) => e.stopPropagation()}>
             <div className="text-lg font-bold">{form.id ? 'Editar función' : 'Nueva función'}</div>
 
             {/* El texto va envuelto en <span>: si queda suelto dentro del flex,
@@ -236,7 +236,7 @@ export default function Funciones() {
                 rows={12}
                 spellCheck={false}
                 placeholder={'# ctx trae {"leads": [...], "client_id": "..."}\nresult = [l for l in ctx["leads"] if l["score"] >= 80]'}
-                className="w-full border border-zinc-200 rounded-xl px-3 py-2 text-sm font-mono outline-none transition focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 bg-zinc-50"
+                className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm font-mono"
               />
             </div>
             <label className="flex items-center gap-2 text-sm text-zinc-600 cursor-pointer">

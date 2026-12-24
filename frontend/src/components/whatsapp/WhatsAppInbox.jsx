@@ -107,23 +107,23 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-fg-muted">
         <p>Bandeja del número asignado a {clientLabel(client)}{ready && <> · <span className="tabular-nums">{allChats.length}</span> conversaciones · <span className="tabular-nums">{unread}</span> sin leer</>}</p>
-        <button type="button" className="focus-ring hairline inline-flex items-center gap-2 rounded-control px-3 py-1.5 text-xs font-semibold text-fg hover:bg-(--glass-bg-strong) disabled:opacity-60"
+        <button type="button" className="neu neu-control neu-active-sink inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-fg disabled:opacity-60"
           title="Actualizar chats" disabled={busy}
           onClick={() => { status.refetch(); if (ready) chats.refetch(); if (selected && ready) messages.refetch() }}>
           <RefreshCw size={14} aria-hidden="true" className={busy ? 'animate-spin' : ''} /> Actualizar
         </button>
       </div>
 
-      {status.isError && <p role="alert" className="glass rounded-panel px-4 py-3 text-sm text-fg">{status.error.message}. Revisa la conexión de WhatsApp Web.</p>}
-      {status.data?.state === 'ready' && !ready && <p role="alert" className="glass rounded-panel px-4 py-3 text-sm text-fg">El número conectado no coincide con el asignado a {clientLabel(client)}. La bandeja queda bloqueada para evitar responder desde otra empresa.</p>}
+      {status.isError && <p role="alert" className="neu rounded-panel px-4 py-3 text-sm text-fg">{status.error.message}. Revisa la conexión de WhatsApp Web.</p>}
+      {status.data?.state === 'ready' && !ready && <p role="alert" className="neu rounded-panel px-4 py-3 text-sm text-fg">El número conectado no coincide con el asignado a {clientLabel(client)}. La bandeja queda bloqueada para evitar responder desde otra empresa.</p>}
       {status.data?.state === 'scan_qr' && status.data.qr && (
-        <div className="glass panel flex flex-wrap items-center gap-5 text-sm text-fg-muted">
+        <div className="neu panel flex flex-wrap items-center gap-5 text-sm text-fg-muted">
           <img src={status.data.qr} alt="Código QR para vincular WhatsApp Web" className="size-44 rounded-control bg-white p-2" />
           <p className="max-w-sm">En el teléfono, abre WhatsApp → Dispositivos vinculados → Vincular dispositivo y escanea el código.</p>
         </div>
       )}
       {!status.isError && !ready && status.data?.state !== 'scan_qr' && status.data?.state !== 'ready' && (
-        <p className="glass rounded-panel px-4 py-3 text-sm text-fg-muted">Estado de conexión: {status.data?.state || 'consultando…'}{status.data?.error ? ` · ${status.data.error}` : ''}</p>
+        <p className="neu rounded-panel px-4 py-3 text-sm text-fg-muted">Estado de conexión: {status.data?.state || 'consultando…'}{status.data?.error ? ` · ${status.data.error}` : ''}</p>
       )}
 
       {ready && (

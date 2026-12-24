@@ -170,11 +170,11 @@ export default function App() {
 
   return (
     <AppCtx.Provider value={{ client, setClient, clients, openLead: setLeadKey, openRun: () => setRunOpen(true), runId, setRunId, scoped, role }}>
-      {/* Fondo: --surface en <body> (index.css): degradado suave + grano. */}
+      {/* Fondo: --surface en <body> (index.css): suelo neumórfico, liso. */}
       <div className="min-h-screen flex text-zinc-900">
         <Sidebar client={client} mobileOpen={navOpen} onClose={() => setNavOpen(false)} username={username} fullName={fullName} role={role} authEnabled={authEnabled} />
         <div className="flex-1 min-w-0">
-          <header className="glass h-[68px] sticky top-0 z-20 rounded-none border-0 border-b flex items-center px-4 md:px-8 gap-3">
+          <header className="neu h-[68px] sticky top-0 z-20 rounded-none flex items-center px-4 md:px-8 gap-3">
             <button onClick={() => setNavOpen(true)} aria-label="Abrir menú"
               className="focus-ring md:hidden p-2 -ml-1 rounded-control text-zinc-600 hover:bg-zinc-900/[0.05] dark:hover:bg-white/[0.06]">
               <Menu size={20} />
@@ -196,7 +196,7 @@ export default function App() {
             <div className="ml-auto flex items-center gap-2">
               <ThemeToggle />
               <button onClick={() => setPaletteOpen(true)} title="Buscar (⌘K)"
-                className="focus-ring hairline hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-500 rounded-control px-2.5 py-1.5 hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.05] hover:text-zinc-700 transition-colors">
+                className="neu neu-control neu-active-sink hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-500 px-2.5 py-2 hover:text-zinc-700">
                 <Search size={13} /> <kbd className="font-sans">⌘K</kbd>
               </button>
               {(scoped ? clients.length > 1 : (clients.length > 0 || canAddBusiness)) && (
@@ -265,7 +265,7 @@ export default function App() {
             }} />
         ) : (
           <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[3px] grid place-items-center p-4" onClick={() => setNewBusinessOpen(false)}>
-            <Card className="glass-strong w-full max-w-sm p-6 text-center" onClick={(e) => e.stopPropagation()}>
+            <Card className="neu-overlay w-full max-w-sm p-6 text-center" onClick={(e) => e.stopPropagation()}>
               {businessAccountsError ? <>
                 <p className="text-sm font-medium">No se pudieron cargar los planes.</p>
                 <Button variant="soft" className="mt-4" onClick={() => retryBusinessAccounts()}>Reintentar</Button>
@@ -316,11 +316,11 @@ function BusinessSwitcher({ clients, client, onSelect, canAdd, onAdd }) {
     <div className="relative shrink-0" ref={root}>
       <button type="button" aria-label="Seleccionar negocio" aria-expanded={open} aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
-        className="focus-ring hairline inline-flex max-w-[10rem] max-sm:max-w-[7rem] items-center gap-1.5 rounded-control bg-white/70 dark:bg-white/[0.04] px-3 max-sm:px-2 py-2 text-sm text-zinc-900 hover:bg-white dark:hover:bg-white/[0.07] transition-colors">
+        className="neu neu-control neu-active-sink inline-flex max-w-[10rem] max-sm:max-w-[7rem] items-center gap-1.5 px-3 max-sm:px-2 py-1.5 text-sm text-zinc-900">
         <span className="truncate">{client ? clientLabel(client) : 'Negocios'}</span><ChevronDown size={14} className="shrink-0 text-zinc-500" />
       </button>
       {open && (
-        <div role="menu" aria-label="Negocios" className="glass-strong animate-pop-in absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-[14px] p-1.5 z-30 max-h-[min(70vh,22rem)] overflow-y-auto">
+        <div role="menu" aria-label="Negocios" className="neu-ground neu-overlay animate-pop-in absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-[14px] p-1.5 z-30 max-h-[min(70vh,22rem)] overflow-y-auto">
           {clients.map((name) => (
             <button key={name} type="button" role="menuitemradio" aria-checked={name === client}
               onClick={() => { onSelect(name); setOpen(false) }}
@@ -461,7 +461,7 @@ function RunModal({ open, onClose, onStarted }) {
       {open && (
         <motion.div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[3px] flex items-center justify-center p-4"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { if (!starting) onClose() }}>
-          <motion.div className="glass-strong panel max-w-md w-full p-6 space-y-4 max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-label="Buscar leads"
+          <motion.div className="neu-ground neu-overlay panel max-w-md w-full p-6 space-y-4 max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-label="Buscar leads"
             initial={{ opacity: 0, scale: 0.98, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 6 }} transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
             onClick={(e) => e.stopPropagation()}>

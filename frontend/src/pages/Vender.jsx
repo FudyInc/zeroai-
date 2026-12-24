@@ -113,7 +113,7 @@ export default function Vender() {
                   <label className="block text-xs text-zinc-500 mb-1">Qué sabes de la persona y con qué tono escribirle (opcional)</label>
                   <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
                     placeholder="Ej: agencia de marketing en Providencia, vi su web nueva; tono cercano y directo."
-                    className="w-full rounded-xl border border-zinc-200 bg-white dark:bg-zinc-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gold/40" />
+                    className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm" />
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -142,7 +142,7 @@ export default function Vender() {
               <label className="block text-xs text-zinc-500 mb-1">Mensaje</label>
               <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={14}
                 placeholder="Pulsa «Escribir con IA» o escribe aquí…"
-                className="w-full rounded-xl border border-zinc-200 bg-white dark:bg-zinc-50 px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-gold/40" />
+                className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm leading-relaxed" />
             </div>
             <div className="flex justify-end">
               <Glow>

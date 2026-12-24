@@ -3,7 +3,7 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronRight, Circle } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
-/* Menú contextual: glass-strong, ítems con foco/teclado de Radix. */
+/* Menú contextual: superficie flotante neu, ítems con foco/teclado de Radix. */
 export const DropdownMenu = DropdownMenuPrimitive.Root
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group
@@ -11,7 +11,7 @@ export const DropdownMenuPortal = DropdownMenuPrimitive.Portal
 export const DropdownMenuSub = DropdownMenuPrimitive.Sub
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 
-export const menuSurface = 'glass-strong z-50 min-w-[10rem] overflow-hidden rounded-[14px] p-1.5 text-sm text-zinc-900 outline-none data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out'
+export const menuSurface = 'neu-ground neu-overlay z-50 min-w-[10rem] overflow-hidden rounded-[14px] p-1.5 text-sm text-zinc-900 outline-none data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out'
 export const menuItem = 'relative flex cursor-default select-none items-center gap-2 rounded-[8px] px-2.5 py-2 text-sm text-zinc-700 outline-none transition-colors data-[highlighted]:bg-accent/15 data-[highlighted]:text-zinc-900 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0'
 
 export const DropdownMenuContent = forwardRef(function DropdownMenuContent({ className, sideOffset = 6, ...props }, ref) {

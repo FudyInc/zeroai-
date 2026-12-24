@@ -10,7 +10,7 @@ const DEBOUNCE_MS = 300
 /* Buscador rápido (Cmd/Ctrl+K): salta entre páginas, cambia de cliente, y —si
    el texto no matchea ninguna página/cliente conocido— busca leads del
    cliente seleccionado vía GET /api/leads/search (debounced). La cáscara es
-   CommandDialog (components/ui/command: Radix Dialog + glass-strong, con foco
+   CommandDialog (components/ui/command: Radix Dialog + superficie neu, con foco
    atrapado y Esc); la lógica de filtrado y teclado sigue siendo la de aquí. */
 export default function CommandPalette({ open, onClose, pages, clients, currentClient, onNavigate, onSelectClient, onOpenLead, scoped = false }) {
   const clientLabel = useClientLabel()

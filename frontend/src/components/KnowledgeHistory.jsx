@@ -129,7 +129,7 @@ export default function KnowledgeHistory({ client }) {
             className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
             {...overlay} onClick={() => !restaurando && setConfirmar(null)}
           >
-            <motion.div className="bg-white dark:bg-zinc-50 rounded-2xl max-w-md w-full p-6 space-y-3"
+            <motion.div className="neu-ground neu-overlay rounded-panel max-w-md w-full p-6 space-y-3"
               {...dialog} onClick={(e) => e.stopPropagation()}>
               <div className="text-lg font-bold">¿Volver a la versión {confirmar.version}?</div>
               <p className="text-sm text-zinc-500">

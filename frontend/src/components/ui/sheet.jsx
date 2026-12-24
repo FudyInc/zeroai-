@@ -19,7 +19,7 @@ export const SheetContent = forwardRef(function SheetContent({ side = 'right', c
     <SheetPortal>
       <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px] data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
       <SheetPrimitive.Content ref={ref}
-        className={cn('glass-strong fixed z-50 flex flex-col gap-4 overflow-y-auto p-6 text-zinc-900 outline-none', SIDES[side], className)}
+        className={cn('neu-ground neu-overlay fixed z-50 flex flex-col gap-4 overflow-y-auto p-6 text-zinc-900 outline-none', SIDES[side], className)}
         {...props}>
         {children}
         <SheetPrimitive.Close className="focus-ring absolute right-4 top-4 rounded-control p-1.5 text-zinc-500 transition-colors hover:bg-zinc-900/[0.05] hover:text-zinc-900 dark:hover:bg-white/[0.06]">

@@ -2,18 +2,18 @@ import { forwardRef, useEffect, useRef, useState } from 'react'
 import { cn, STAGES, ORDER } from '../lib/util'
 import { useIsDark } from '../lib/theme'
 import { Button as UIButton } from './ui/button'
-import { controlClass } from './ui/input'
+import { controlClass, triggerClass } from './ui/input'
 
-/* Superficie base: `glass panel` del contrato (translúcida + blur + borde fino +
-   highlight, radio 18px, padding estándar). Toda clase que pase la página gana
-   (p-6, bg-amber-50/60, border-champagne…): `glass`/`panel` viven en
-   @layer components justo para eso. `interactive` agrega un lift sutil al hover. */
+/* Superficie base: `neu panel` del contrato (elevada, radio 18px, padding estándar).
+   Toda clase que pase la página gana (p-6, bg-amber-50/60, border-champagne…):
+   `neu`/`panel` viven en @layer components justo para eso. El borde transparente deja
+   que un border-amber-200 se vea. `interactive` agrega un lift sutil al hover. */
 export function Card({ className, interactive, ...p }) {
   return (
     <div
       className={cn(
-        'glass panel text-zinc-900',
-        interactive && 'transition-[translate,box-shadow,border-color] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] motion-safe:hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[var(--glass-highlight),0_16px_34px_-20px_rgba(28,32,27,0.28)]',
+        'neu panel border border-transparent text-zinc-900',
+        interactive && '[transition:translate_.2s_ease,box-shadow_.2s_ease] motion-safe:hover:-translate-y-0.5 hover:[--neu-depth:1.35]',
         className,
       )}
       {...p}
@@ -21,8 +21,8 @@ export function Card({ className, interactive, ...p }) {
   )
 }
 
-/* Botones: forma píldora (la API de siempre). Por dentro es el Button de
-   components/ui/button (cva + Radix Slot), con las mismas variantes
+/* Botones: forma píldora (la API de siempre). Por dentro es el Button del
+   pack neu vía components/ui/button, con las mismas variantes
    primary/accent/soft/ghost — más outline/destructive/link y size/asChild. */
 export const Button = forwardRef(function Button({ shape = 'pill', size = 'auto', ...p }, ref) {
   return <UIButton ref={ref} shape={shape} size={size} {...p} />
@@ -39,8 +39,8 @@ export function Badge({ color = '#71717a', children, className }) {
       style={{ background: color + (dark ? '33' : '1a'),
         // Los hex de estado son tonos para fondo claro: en oscuro, como texto, varios
         // quedaban bajo 3:1 (el violeta, el verde de "aprobada"). Se aclaran mezclando
-        // con blanco; el fondo conserva el tono original para que el estado se reconozca.
-        color: dark ? `color-mix(in srgb, ${color} 55%, white)` : color }}>
+        // con blanco (en claro, con negro: el suelo ya no es blanco); el fondo conserva el tono original para que el estado se reconozca.
+        color: dark ? `color-mix(in srgb, ${color} 55%, white)` : `color-mix(in srgb, ${color} 62%, black)` }}>
       {children}
     </span>
   )
@@ -76,7 +76,7 @@ export const Select = forwardRef(function Select({ className, ...p }, ref) {
   return (
     <select
       ref={ref}
-      className={cn(controlClass, 'select-chevron appearance-none cursor-pointer w-auto pl-3 pr-9', className)}
+      className={cn(triggerClass, 'select-chevron appearance-none cursor-pointer w-auto pl-3 pr-9', className)}
       {...p}
     />
   )
@@ -94,7 +94,7 @@ export function StageSelect({ value, onChange, className, ...p }) {
       value={value}
       onChange={onChange}
       className={cn(
-        'select-chevron appearance-none cursor-pointer rounded-full border pl-3 pr-8 py-1 text-xs font-semibold outline-none transition',
+        'select-chevron appearance-none cursor-pointer rounded-full border pl-3 pr-8 py-1 text-xs font-semibold outline-none',
         'focus-ring hover:brightness-95 dark:hover:brightness-125',
         className,
       )}
@@ -179,7 +179,8 @@ export function DropdownSelect({ value, onChange, options, className, 'aria-labe
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={cn(controlClass, 'text-xs px-2.5 py-1.5 text-zinc-700 font-medium flex items-center justify-between gap-2')}
+        data-state={open ? 'open' : 'closed'}
+        className={cn(triggerClass, 'text-xs px-2.5 py-1.5 text-zinc-700 font-medium flex items-center justify-between gap-2')}
       >
         <span className="truncate">{selected?.label || 'Seleccionar'}</span>
         <svg className={cn('w-4 h-4 shrink-0 transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -188,7 +189,7 @@ export function DropdownSelect({ value, onChange, options, className, 'aria-labe
       </button>
 
       {open && (
-        <div role="listbox" className="glass-strong absolute top-full left-0 right-0 mt-1 rounded-control p-1 z-10 overflow-hidden">
+        <div role="listbox" className="neu-ground neu-overlay absolute top-full left-0 right-0 mt-1 rounded-control p-1 z-10 overflow-hidden">
           {options.map((o) => (
             <button
               key={o.value}

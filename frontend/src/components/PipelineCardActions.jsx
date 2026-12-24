@@ -37,7 +37,7 @@ export default function PipelineCardActions({ lead, nombre, ocupado, onChat, onM
       role="toolbar"
       aria-label={`Acciones de ${nombre}`}
       onClick={cortar}
-      className="glass-strong absolute right-2 -top-4 z-10 flex items-center gap-0.5 rounded-full border border-champagne/60 p-0.5 shadow-[0_8px_22px_-12px_rgba(44,53,41,0.35)] opacity-0 pointer-events-none translate-y-0.5 transition-[opacity,transform] duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0"
+      className="neu-ground neu-overlay absolute right-2 -top-4 z-10 flex items-center gap-0.5 rounded-full  p-0.5 opacity-0 pointer-events-none translate-y-0.5 [transition:opacity_.15s,translate_.15s] group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0"
     >
       {acciones.map(({ key, icon: Icon, label, run, mueve, peligro }) => (
         <Tooltip key={key}>

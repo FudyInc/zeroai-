@@ -55,7 +55,7 @@ function BarraDeSalud({ informe }) {
   return (
     <div className="flex items-center gap-2.5 text-xs" title={`${informe.hallazgos} hallazgos, ${informe.altos} altos`}>
       <span className="tabular-nums text-pewter w-20 shrink-0">{informe.fecha}</span>
-      <div className="flex-1 h-1.5 rounded-full bg-zinc-100 overflow-hidden">
+      <div className="neu-groove flex-1 h-1.5 overflow-hidden">
         <div
           className={alto ? 'h-full bg-red-700' : informe.hallazgos ? 'h-full bg-amber-500' : 'h-full bg-emerald-600'}
           style={{ width: informe.hallazgos ? `${Math.min(100, informe.hallazgos * 20)}%` : '3px' }}

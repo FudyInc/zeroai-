@@ -93,7 +93,7 @@ function Progreso({ pasos, activo, onIr }) {
           ? <Button variant="accent" onClick={() => onIr(siguiente.clave)}>Siguiente paso: {siguiente.titulo} <ArrowRight size={14} /></Button>
           : <Button variant="accent" onClick={() => onIr('activar')}>Listo para activar <ArrowRight size={14} /></Button>}
       </div>
-      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/70" role="progressbar"
+      <div className="neu-groove mt-4 h-1.5 w-full overflow-hidden" role="progressbar"
         aria-valuemin={0} aria-valuemax={total} aria-valuenow={listos} aria-valuetext={`${listos} de ${total} listos`} aria-label="Pasos listos">
         <div className="h-full rounded-full bg-gold-deep transition-[width] duration-500" style={{ width: `${(listos / total) * 100}%` }} />
       </div>
@@ -195,7 +195,7 @@ function Importar({ client, kind, nombre, onApplied }) {
           <div className="grid grid-cols-3 lg:grid-cols-6 gap-3">
             {[['Válidas', s.validas], ['Con error', s.con_error], ['Nuevas', s.nuevas],
               ['Cambian', s.cambian], ['Sin cambio', s.sin_cambio], ['Se eliminan', s.se_eliminan]].map(([k, v]) => (
-              <div key={k} className="rounded-xl border border-zinc-200 px-3 py-2">
+              <div key={k} className="neu neu-tile px-3 py-2">
                 <div className="text-[11px] uppercase tracking-wide text-pewter">{k}</div>
                 <div className="text-lg font-bold tabular-nums">{v}</div>
               </div>

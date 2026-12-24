@@ -131,7 +131,7 @@ export default function InstagramLeadsPanel({ client }) {
               onChange={(e) => setText(e.target.value)}
               rows={3}
               placeholder="Pega los IDs de formulario, separados por coma o salto de línea"
-              className="w-full border border-zinc-200 dark:border-zinc-700/50 bg-white dark:bg-zinc-50 rounded-xl px-3 py-2 text-sm font-mono outline-none transition focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 placeholder:text-zinc-400 dark:placeholder:text-zinc-600"
+              className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm font-mono placeholder:text-zinc-400 dark:placeholder:text-zinc-600"
             />
             <Button variant="soft" onClick={save} disabled={saving || !dirty}>
               {saving ? 'Guardando…' : 'Guardar formularios'}
