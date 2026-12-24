@@ -70,16 +70,20 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from zero.config import LOCAL_LOGIN_MIN_PASSWORD_LEN
+from zero.config import (
+    GOOGLE_CREDENTIAL_MAX_LEN, GOOGLE_ISSUERS, GOOGLE_JWKS_REINTENTO_S, GOOGLE_JWKS_TTL_S,
+    GOOGLE_JWKS_URL, LOCAL_LOGIN_MIN_PASSWORD_LEN,
+)
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 TTL = 7 * 24 * 3600   # a week
@@ -175,6 +179,8 @@ def add_user(username: str, password: str, iterations: int = PBKDF2_ITERATIONS,
     if not (role or "").strip():
         raise ValueError("rol vacío")
     users = _read_users()
+    previo = users.get(username)
+    google_email = previo.get("google_email") if isinstance(previo, dict) else None
     salt = secrets.token_bytes(16)
     users[username] = {
         "salt": salt.hex(),
@@ -185,6 +191,8 @@ def add_user(username: str, password: str, iterations: int = PBKDF2_ITERATIONS,
     limpios = [c for c in (clients or []) if isinstance(c, str) and c]
     if limpios:
         users[username]["clients"] = limpios
+    if google_email:   # cambiar la contraseña no desvincula la cuenta de Google
+        users[username]["google_email"] = google_email
     _save_users(users)
 
 
@@ -198,6 +206,36 @@ def remove_user(username: str) -> bool:
     del users[username]
     _save_users(users)
     return True
+
+
+def link_google_email(username: str, email: str) -> None:
+    """Deja que `email` entre con Google como `username` (hereda su rol y clientes).
+    Un correo pertenece a un solo usuario. ValueError si algo no calza."""
+    username, email = (username or "").strip(), _norm_email(email)
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise ValueError("correo inválido")
+    users = _read_users()
+    if not isinstance(users.get(username), dict):
+        raise ValueError(f"no existe el usuario {username!r}")
+    for otro, rec in users.items():
+        if otro != username and isinstance(rec, dict) and _norm_email(rec.get("google_email")) == email:
+            raise ValueError(f"ese correo ya está vinculado a {otro!r}")
+    users[username]["google_email"] = email
+    _save_users(users)
+
+
+def _norm_email(email: object) -> str:
+    return email.strip().lower() if isinstance(email, str) else ""
+
+
+def username_for_google_email(email: str) -> Optional[str]:
+    """Usuario local vinculado a ese correo; None si no hay o si es ambiguo."""
+    email = _norm_email(email)
+    if not email:
+        return None
+    hits = [u for u, rec in _load_users().items()
+            if isinstance(rec, dict) and _norm_email(rec.get("google_email")) == email]
+    return hits[0] if len(hits) == 1 else None
 
 
 def list_users() -> list:
@@ -496,6 +534,81 @@ def token_identity(token: str) -> Optional[Dict[str, Any]]:
         return {"email": None, "username": username, "role": role,
                 "full_name": None, "clients": clients, "source": "local"}
     return None
+
+
+# --- Google directo (sin Supabase), 2026-12-24 ----------------------------------
+class GoogleUnavailable(RuntimeError):
+    """No se pudieron traer las claves públicas de Google: no es culpa del usuario."""
+
+
+_GOOGLE_KEYS: Dict[str, Any] = {"keys": {}, "fetched_at": 0.0, "tried_at": 0.0}
+_google_lock = threading.Lock()
+
+
+def google_client_id() -> Optional[str]:
+    """Client ID de OAuth (público, no es un secreto). None = Google directo apagado."""
+    return (os.environ.get("GOOGLE_CLIENT_ID") or "").strip() or None
+
+
+def _fetch_google_keys() -> Dict[str, Any]:
+    with urllib.request.urlopen(GOOGLE_JWKS_URL, timeout=5) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    keys = {}
+    for jwk in data.get("keys") or []:
+        if jwk.get("kty") == "RSA" and jwk.get("kid"):
+            n = int.from_bytes(_b64url_decode(jwk["n"]), "big")
+            e = int.from_bytes(_b64url_decode(jwk["e"]), "big")
+            keys[jwk["kid"]] = rsa.RSAPublicNumbers(e, n).public_key()
+    return keys
+
+
+def _google_key(kid: str) -> Optional[Any]:
+    """Clave pública de Google por `kid`. GoogleUnavailable si no hay ninguna."""
+    with _google_lock:
+        now = time.time()
+        vieja = now - _GOOGLE_KEYS["fetched_at"] > GOOGLE_JWKS_TTL_S
+        puede = now - _GOOGLE_KEYS["tried_at"] > GOOGLE_JWKS_REINTENTO_S
+        if (vieja or kid not in _GOOGLE_KEYS["keys"]) and puede:
+            _GOOGLE_KEYS["tried_at"] = now
+            try:
+                fresh = _fetch_google_keys()
+            except Exception:
+                fresh = {}
+            if fresh:
+                _GOOGLE_KEYS.update(keys=fresh, fetched_at=now)
+        if not _GOOGLE_KEYS["keys"]:
+            raise GoogleUnavailable("no se pudo contactar a Google")
+        return _GOOGLE_KEYS["keys"].get(kid)
+
+
+def verify_google_credential(token: str) -> Optional[str]:
+    """Correo verificado de un ID token de Google emitido PARA esta app; None si algo no
+    calza (firma, `aud`, `iss`, vencimiento, correo sin verificar)."""
+    client_id = google_client_id()
+    if not client_id or not isinstance(token, str) or len(token) > GOOGLE_CREDENTIAL_MAX_LEN:
+        return None
+    try:
+        header_b64, payload_b64, sig_b64 = token.split(".")
+        header = json.loads(_b64url_decode(header_b64))
+        payload = json.loads(_b64url_decode(payload_b64))
+        firma = _b64url_decode(sig_b64)
+        firmado = f"{header_b64}.{payload_b64}".encode("ascii")
+        if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
+            return None
+        if (payload.get("aud") != client_id or payload.get("iss") not in GOOGLE_ISSUERS
+                or payload.get("email_verified") is not True
+                or float(payload.get("exp")) <= time.time()):
+            return None
+    except Exception:
+        return None
+    key = _google_key(header["kid"])
+    if key is None:
+        return None
+    try:
+        key.verify(firma, firmado, padding.PKCS1v15(), hashes.SHA256())
+    except InvalidSignature:
+        return None
+    return _norm_email(payload.get("email")) or None
 
 
 # --- Panel de equipo (admin-only), 2026-07-20 -----------------------------------

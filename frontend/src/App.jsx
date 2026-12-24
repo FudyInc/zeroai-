@@ -92,6 +92,7 @@ export default function App() {
   const [newBusinessOpen, setNewBusinessOpen] = useState(false)
   const canAddBusiness = !authEnabled || role === 'admin' || role === 'cro'
   const [authClients, setAuthClients] = useState([]) // client_ids del alcance (rol operador)
+  const [googleClientId, setGoogleClientId] = useState(null)
   const scoped = isScoped(role)
 
   // Cmd/Ctrl+K en cualquier parte de la app abre el buscador de páginas/clientes.
@@ -113,6 +114,7 @@ export default function App() {
       setFullName(s.full_name || null)
       setRole(s.role || null); setAuthEnabled(!!s.enabled)
       setAuthClients(s.clients || [])
+      setGoogleClientId(s.google_client_id || null)
     })
     .catch((error) => setAuthError(error))
 
@@ -160,7 +162,7 @@ export default function App() {
     </div>
   )
   if (authed === null) return <div className="min-h-screen grid place-items-center text-zinc-400">Cargando…</div>
-  if (authed === false) return <Login onSuccess={refreshAuth} />
+  if (authed === false) return <Login onSuccess={refreshAuth} googleClientId={googleClientId} />
   // Login válido (Google u otro) pero sin app_metadata.role asignado todavía
   // en Supabase — el backend ya bloquea todo con 403 (fail closed); acá se
   // corta ANTES de intentar cargar páginas, para no mostrar una app rota.
