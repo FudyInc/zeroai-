@@ -71,13 +71,13 @@ function AgentesGeneral({ client }) {
 
   const agents = [
     {
-      key: 'ig', name: 'Formularios de Instagram', branded: true, chip: 'bg-white border border-zinc-200',
+      key: 'ig', name: 'Formularios de Instagram', branded: true, chip: 'neu neu-control',
       desc: 'Trae a las personas que dejaron sus datos en tus anuncios.',
       status: igStatus,
       onClick: () => setIgOpen((o) => !o), activity: null,
     },
     {
-      key: 'email', name: 'Correo', branded: true, chip: 'bg-white border border-zinc-200',
+      key: 'email', name: 'Correo', branded: true, chip: 'neu neu-control',
       desc: 'Escribe a posibles clientes y les hace seguimiento.',
       status: channelStatus([integrationsQ], integrations?.email, 'Conectado', 'Falta conectar'),
       onClick: () => nav(integrations && !integrations.email ? '/config?tab=conexiones' : '/vender'),
@@ -91,7 +91,7 @@ function AgentesGeneral({ client }) {
       activity: null,
     },
     {
-      key: 'wa', name: 'WhatsApp', branded: true, chip: 'bg-white border border-zinc-200',
+      key: 'wa', name: 'WhatsApp', branded: true, chip: 'neu neu-control',
       desc: 'Responde a los clientes y deriva a una persona cuando hace falta.',
       status: channelStatus([integrationsQ, cfgQ, readinessQ],
         (integrations?.whatsapp_provider === 'web' && cfg?.whatsapp && whatsappAssigned) ||

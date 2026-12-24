@@ -11,7 +11,7 @@ export const PopoverContent = forwardRef(function PopoverContent({ className, al
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content ref={ref} align={align} sideOffset={sideOffset}
-        className={cn('glass-strong z-50 w-72 rounded-panel p-4 text-sm text-zinc-900 outline-none data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out', className)}
+        className={cn('neu-ground neu-overlay z-50 w-72 rounded-panel p-4 text-sm text-zinc-900 outline-none data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out', className)}
         {...props} />
     </PopoverPrimitive.Portal>
   )

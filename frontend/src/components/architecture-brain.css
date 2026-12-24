@@ -1,6 +1,6 @@
 /* ZEROAI surfaces and type inherit the dashboard palette in both themes. */
 .architecture-brain {
-  --brain-surface: #fff;
+  --brain-surface: var(--neu-surface);
   --brain-raised: var(--color-zinc-50);
   --brain-text: var(--color-brand);
   --brain-muted: var(--color-zinc-500);
@@ -10,12 +10,11 @@
   container-type: inline-size;
   color: var(--brain-text);
   background: var(--brain-surface);
-  border: 1px solid color-mix(in srgb, var(--color-champagne) 55%, var(--brain-line));
   border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-brand-surface) 4%, transparent);
+  box-shadow: var(--glass-shadow);
 }
-.dark .architecture-brain { --brain-surface: var(--color-zinc-50); --brain-raised: var(--color-zinc-100); }
+.dark .architecture-brain { --brain-raised: var(--color-zinc-100); }
 .architecture-brain button, .architecture-brain select { cursor: pointer; }
 .architecture-brain button:disabled { opacity: .5; cursor: default; }
 .architecture-brain button:focus-visible, .architecture-brain select:focus-visible { outline: 2px solid var(--brain-accent); outline-offset: 4px; }
@@ -57,7 +56,7 @@
 .brain-orbit { position: absolute; inset: -12px; border: 1px solid color-mix(in srgb, var(--brain-gold) 25%, transparent); border-radius: 50%; pointer-events: none; }
 .brain-orbit.second { inset: -25px; border-style: dashed; opacity: .6; }
 .brain-core.is-active .brain-orbit { animation: brain-pulse 2.4s ease-out infinite; }
-.brain-node { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 142px; min-height: 104px; padding: 12px 13px 10px; border: 1px solid var(--brain-line); border-radius: 13px; background: var(--brain-surface); display: flex; flex-direction: column; gap: 5px; text-align: left; box-shadow: 0 3px 12px color-mix(in srgb, var(--color-brand-surface) 4%, transparent); transition: background .2s, border-color .2s, box-shadow .2s; }
+.brain-node { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 142px; min-height: 104px; padding: 12px 13px 10px; border: 1px solid var(--brain-line); border-radius: 13px; background: var(--brain-surface); display: flex; flex-direction: column; gap: 5px; text-align: left; box-shadow: var(--glass-shadow); transition: background .2s, border-color .2s, box-shadow .2s; }
 .brain-node:hover, .brain-node.is-selected { border-color: var(--brain-gold); background: color-mix(in srgb, var(--brain-surface) 95%, var(--brain-gold)); box-shadow: 0 4px 22px color-mix(in srgb, var(--brain-gold) 13%, transparent); }
 .brain-node-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 3px; }
 .brain-node-icon { color: var(--brain-accent); }

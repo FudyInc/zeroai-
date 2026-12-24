@@ -43,7 +43,7 @@ function EditorDeCasos({ casos, onChange, disabled }) {
     <motion.div className="space-y-2.5" variants={stagger()} initial="hidden" animate="show">
       {casos.map((c, i) => (
         <motion.div key={c.id || i} variants={surface}
-          className="rounded-xl border border-zinc-200 p-3 space-y-2">
+          className="neu neu-tile p-3 space-y-2">
           <div className="flex items-start gap-2">
             <span className="text-[11px] font-semibold text-zinc-400 tabular-nums mt-2.5 w-5 shrink-0">
               {i + 1}
@@ -60,7 +60,7 @@ function EditorDeCasos({ casos, onChange, disabled }) {
                 onChange={(e) => set(i, 'respuesta_esperada', e.target.value)}
                 rows={2}
                 placeholder="Qué debería contestar (opcional) — es una referencia para comparar a ojo, no se evalúa sola."
-                className="w-full border border-zinc-200 rounded-xl px-3 py-2 text-sm outline-none transition focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 placeholder:text-zinc-400 resize-y"
+                className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm placeholder:text-zinc-400 resize-y"
               />
               {(c.nota || !disabled) && (
                 <Input
@@ -91,7 +91,7 @@ function EditorDeCasos({ casos, onChange, disabled }) {
    últimas; la esperada es la vara. */
 function Comparacion({ caso, antes, ahora, corriendo }) {
   return (
-    <motion.div variants={surface} className="rounded-xl border border-zinc-200 p-3.5">
+    <motion.div variants={surface} className="neu neu-tile p-3.5">
       <div className="text-sm font-semibold text-zinc-800">{caso.pregunta}</div>
       {caso.nota && <div className="text-[11px] text-zinc-400 mt-0.5">{caso.nota}</div>}
 
@@ -239,7 +239,7 @@ export default function CasesLab({ client, vendorId }) {
             <Spinner />
             caso {Math.min(progreso.hecho + 1, progreso.total)} de {progreso.total}
           </div>
-          <div className="w-full h-1.5 bg-zinc-100 rounded-full mt-2 overflow-hidden">
+          <div className="neu-groove w-full h-1.5 mt-2 overflow-hidden">
             <div className="h-full bg-gold-deep rounded-full transition-all"
               style={{ width: `${(progreso.hecho / progreso.total) * 100}%` }} />
           </div>

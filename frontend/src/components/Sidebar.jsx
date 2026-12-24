@@ -111,9 +111,8 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
         animate={{ width: open ? 240 : 76 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
         className={cn(
-          /* Glass del contrato, pegado al borde: solo la línea derecha; el fondo --surface
-             se difumina detrás. */
-          'glass h-screen shrink-0 z-50 rounded-none border-0 border-r flex flex-col overflow-hidden',
+          /* Superficie neu pegada al borde, sin esquinas. */
+          'neu h-screen shrink-0 z-50 rounded-none flex flex-col overflow-hidden',
           'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:transition-transform max-md:duration-300',
           mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
           'md:sticky md:top-0 md:translate-x-0',
@@ -169,12 +168,12 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
                     <NavLink key={path} to={to} end={end} title={text} onClick={onClose}
                       aria-label={count > 0 ? `${text}, ${count} ${count === 1 ? 'pendiente' : 'pendientes'}` : text}
                       className={({ isActive }) => cn(
-                        // Activo: superficie más opaca + una raya fina de acento a la izquierda.
+                        // Activo: ítem hundido + una raya fina de acento a la izquierda.
                         // Un solo acento, sin pastillas de color por ítem.
-                        'focus-ring relative flex items-center gap-3 px-3 py-1.5 rounded-control text-sm transition-colors duration-150',
+                        'focus-ring relative flex items-center gap-3 px-3 py-1.5 rounded-control text-sm',
                         isActive
-                          ? "bg-white/80 dark:bg-white/[0.07] text-zinc-900 font-semibold shadow-[inset_0_0_0_1px_var(--glass-border)] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:rounded-full before:bg-accent before:content-['']"
-                          : 'text-zinc-500 hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] hover:text-zinc-800',
+                          ? "neu-pressed neu-control text-zinc-900 font-semibold before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:rounded-full before:bg-accent before:content-['']"
+                          : 'transition-colors duration-150 text-zinc-500 hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] hover:text-zinc-800',
                       )}>
                       {/* Cerrado, el menú mide 76 px y el número no cabe junto al ícono: quedaba
                           cortado en el borde. Ahí basta un punto; el número va con el menú abierto. */}

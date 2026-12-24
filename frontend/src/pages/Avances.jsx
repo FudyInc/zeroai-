@@ -38,16 +38,16 @@ export default function Avances() {
     <section className="workspace-section max-w-4xl">
       <WorkspaceSectionHeading eyebrow="Historial" title="Pedidos y decisiones"
         description="Filtra las entradas para seguir el trabajo realizado.">
-        <Button variant="secondary" onClick={() => refetch()} disabled={isFetching}>
+        <Button variant="soft" onClick={() => refetch()} disabled={isFetching}>
           <RefreshCw size={15} className={isFetching ? 'animate-spin' : ''} /> Actualizar
         </Button>
       </WorkspaceSectionHeading>
     <div className="flex gap-2 flex-wrap" role="group" aria-label="Filtrar avances">
       {FILTERS.map(([value, label]) => <button key={value} type="button" onClick={() => setFilter(value)}
         aria-pressed={filter === value}
-        className={`rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${filter === value
-          ? 'bg-zinc-900 text-white dark:text-zinc-50 border-zinc-900'
-          : 'bg-white dark:bg-zinc-50 text-zinc-600 border-zinc-200 hover:border-zinc-400'}`}>
+        className={`neu neu-control neu-active-sink neu-state-sink [--neu-radius:999px] px-3 py-1.5 text-xs font-semibold ${filter === value
+          ? 'text-zinc-900'
+          : 'text-zinc-600 hover:text-zinc-900'}`}>
         {label}
       </button>)}
     </div>

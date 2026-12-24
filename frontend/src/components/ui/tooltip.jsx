@@ -17,7 +17,7 @@ export const TooltipContent = forwardRef(function TooltipContent({ className, si
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content ref={ref} sideOffset={sideOffset}
-        className={cn('z-50 max-w-xs rounded-control bg-brand-ink px-2.5 py-1.5 text-xs font-medium text-white shadow-md data-[state=delayed-open]:animate-fade-in data-[state=instant-open]:animate-fade-in data-[state=closed]:animate-fade-out dark:bg-zinc-800 dark:text-[#0B0B0C]', className)}
+        className={cn('neu-ground neu-overlay z-50 max-w-xs rounded-control px-2.5 py-1.5 text-xs font-medium data-[state=delayed-open]:animate-fade-in data-[state=instant-open]:animate-fade-in data-[state=closed]:animate-fade-out', className)}
         {...props} />
     </TooltipPrimitive.Portal>
   )

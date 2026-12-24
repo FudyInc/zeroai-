@@ -248,7 +248,7 @@ function Suggestions({ sug, onClose }) {
         <>
           {sug.ok.diagnostico && <p className="text-sm text-zinc-700">{sug.ok.diagnostico}</p>}
           {sug.ok.sugerencias.map((s, i) => (
-            <div key={i} className="bg-white dark:bg-zinc-50 rounded-xl border border-zinc-200 p-3">
+            <div key={i} className="neu neu-tile p-3">
               <Eyebrow>{s.campo}</Eyebrow>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
                 <div>

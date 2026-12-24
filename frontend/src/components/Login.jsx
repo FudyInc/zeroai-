@@ -56,7 +56,7 @@ export default function Login({ onSuccess }) {
         <div className="text-sm text-zinc-500 mb-5">Ingresa con tu cuenta de Google, o con usuario y contraseña.</div>
 
         <button type="button" onClick={submitGoogle} disabled={busyGoogle}
-          className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-zinc-200 bg-white dark:bg-[#232427] px-4 py-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-all hover:bg-zinc-50 active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none">
+          className="w-full inline-flex items-center justify-center gap-2.5 neu neu-control neu-active-sink px-4 py-2.5 text-sm font-medium text-zinc-700 disabled:opacity-50 disabled:pointer-events-none">
           <GoogleMark /> {busyGoogle ? 'Redirigiendo…' : 'Continuar con Google'}
         </button>
 

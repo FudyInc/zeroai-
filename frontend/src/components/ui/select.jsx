@@ -2,10 +2,10 @@ import { forwardRef } from 'react'
 import * as SelectPrimitive from '@radix-ui/react-select'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { controlClass } from './input'
+import { triggerClass } from './input'
 import { menuSurface, menuItem } from './dropdown-menu'
 
-/* Select de Radix (menú propio, glass). Ojo: el <Select> de components/ui.jsx es el
+/* Select de Radix (menú propio, relieve neu). Ojo: el <Select> de components/ui.jsx es el
    <select> NATIVO con otra API (value/onChange); este es el compuesto de shadcn.
    Dentro de tablas con overflow, preferir el nativo (ver StageSelect). */
 export const Select = SelectPrimitive.Root
@@ -15,7 +15,7 @@ export const SelectValue = SelectPrimitive.Value
 export const SelectTrigger = forwardRef(function SelectTrigger({ className, children, ...props }, ref) {
   return (
     <SelectPrimitive.Trigger ref={ref}
-      className={cn(controlClass, 'flex h-9 items-center justify-between gap-2 text-left data-[placeholder]:text-zinc-400 [&>span]:truncate', className)}
+      className={cn(triggerClass, 'flex h-9 items-center justify-between gap-2 text-left data-[placeholder]:text-zinc-400 [&>span]:truncate', className)}
       {...props}>
       {children}
       <SelectPrimitive.Icon asChild><ChevronDown size={14} className="shrink-0 text-pewter" /></SelectPrimitive.Icon>

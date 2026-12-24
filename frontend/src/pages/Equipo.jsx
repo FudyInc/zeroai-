@@ -148,7 +148,7 @@ export default function Equipo() {
                     )}
                     {u.week_goal_hours != null && (
                       <div className="flex items-center gap-2 flex-1 max-w-[220px]">
-                        <div className="flex-1 h-1.5 rounded-full bg-zinc-100 overflow-hidden">
+                        <div className="neu-groove flex-1 h-1.5 overflow-hidden">
                           <div
                             className="h-full rounded-full bg-gold-deep transition-all"
                             style={{ width: `${Math.min(100, (u.week_hours / u.week_goal_hours) * 100)}%` }}

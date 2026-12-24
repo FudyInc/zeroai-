@@ -3,8 +3,8 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
-/* Modal: Radix (foco atrapado, Esc, aria) + glass-strong. El velo difumina poco
-   a propósito: el contenido del modal ya es casi opaco y legible. */
+/* Modal: Radix (foco atrapado, Esc, aria) + superficie flotante
+   del pack neu. El velo difumina poco a propósito. */
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
 export const DialogPortal = DialogPrimitive.Portal
@@ -24,7 +24,7 @@ export const DialogContent = forwardRef(function DialogContent({ className, chil
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content ref={ref}
         className={cn(
-          'glass-strong panel fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 p-6 text-zinc-900 outline-none max-h-[90dvh] overflow-y-auto',
+          'neu-ground neu-overlay panel fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 p-6 text-zinc-900 outline-none max-h-[90dvh] overflow-y-auto',
           'data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out',
           className,
         )}

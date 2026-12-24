@@ -34,7 +34,7 @@ export default function LeadModal({ client, leadKey, onClose }) {
           onClick={onClose}
         >
           <motion.div
-            className="bg-white dark:bg-zinc-50 rounded-2xl max-w-lg w-full max-h-[85vh] overflow-auto p-6"
+            className="neu-ground neu-overlay rounded-panel max-w-lg w-full max-h-[85vh] overflow-auto p-6"
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -92,7 +92,7 @@ function LeadBody({ r, client, onClose }) {
       </div>
 
       {r.source === 'instagram_ads' && (
-        <div className="mt-3 rounded-xl border border-zinc-200 bg-white dark:bg-zinc-50 p-3 space-y-1">
+        <div className="neu neu-tile mt-3 p-3 space-y-1">
           <div className="text-xs uppercase tracking-wide text-zinc-400">Instagram Ads</div>
           {r.income_range && (
             <div className="text-sm text-zinc-700 flex items-center gap-2 flex-wrap">
@@ -180,7 +180,7 @@ function PendingOutreach({ o, r, client }) {
           placeholder="Asunto" className="mb-2 w-full" />
       )}
       <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5}
-        className="w-full border border-zinc-200 rounded-xl px-3 py-2 text-sm outline-none transition focus:ring-4 focus:ring-champagne/40 focus:border-gold/60 resize-y" />
+        className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm resize-y" />
       {problem && <div role="alert" className="text-sm text-rose-600 mt-2">
         {[PROBLEM_TITLE[problem.kind], problem.detail].filter(Boolean).join(': ')}
         {problem.kind === 'unknown' && <p>Revisa en el canal si llegó antes de escribirle otra vez.</p>}

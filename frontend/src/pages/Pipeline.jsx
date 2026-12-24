@@ -236,10 +236,10 @@ export default function Pipeline() {
             onClick={() => set({ soloEstancados: !filtros.soloEstancados })}
             title={`Leads abiertos sin movimiento hace más de ${DIAS_ESTANCADO} días`}
             className={
-              'focus-ring inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ' +
+              'neu neu-control neu-active-sink neu-state-sink [--neu-radius:999px] inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium ' +
               (filtros.soloEstancados
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100/70')
+                ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                : 'text-zinc-600 hover:text-zinc-900')
             }
           >
             <Clock size={14} aria-hidden="true" />
@@ -262,7 +262,7 @@ export default function Pipeline() {
           )}
         </div>
 
-        <motion.div className="flex min-w-0 w-full gap-3 overflow-x-auto rounded-2xl border border-zinc-200/70 bg-zinc-50/60 dark:bg-zinc-100/30 p-2 sm:p-3 pb-3" variants={stagger()} initial="hidden" animate="show">
+        <motion.div className="flex min-w-0 w-full gap-3 overflow-x-auto rounded-2xl p-2 sm:p-3 pb-3" variants={stagger()} initial="hidden" animate="show">
         {cols.map(({ stage, leads, total, estancados, cierre }) => {
           const m = STAGES[stage] || { l: stage, c: '#94a3b8' }
           const isOver = over === stage
@@ -272,7 +272,7 @@ export default function Pipeline() {
             onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver((s) => (s === stage ? null : s)) },
             onDrop: (e) => { e.preventDefault(); onDrop(stage) },
           }
-          const fondo = isOver ? 'bg-champagne/20 ring-2 ring-gold/40' : 'bg-zinc-100/70 dark:bg-zinc-50/70'
+          const fondo = isOver ? 'neu-pressed neu-tile bg-champagne/30 outline-2 outline-gold/50' : 'neu-pressed neu-tile'
 
           if (plegada) {
             return (
@@ -286,7 +286,7 @@ export default function Pipeline() {
                 aria-expanded={false}
                 aria-label={`${m.l}: ${filtrando && leads.length !== total ? `${leads.length} de ${total}` : leads.length} leads. Desplegar columna`}
                 title={`Desplegar ${m.l}`}
-                className={'focus-ring shrink-0 w-12 rounded-xl py-3 flex flex-col items-center gap-3 transition-colors hover:bg-zinc-200/60 ' + fondo}
+                className={'focus-ring shrink-0 w-12 rounded-xl py-3 flex flex-col items-center gap-3 ' + fondo}
               >
                 <span className="w-2 h-2 rounded-full" style={{ background: m.c }} />
                 <span className="bg-white dark:bg-zinc-100 text-zinc-500 rounded-full px-1.5 py-0.5 text-[11px] tabular-nums">{leads.length}</span>
@@ -351,7 +351,7 @@ export default function Pipeline() {
                     onDragStart={() => { drag.current = { key: r.key, from: stage }; setArrastrando(true) }}
                     onDragEnd={() => { drag.current = null; setOver(null); setArrastrando(false) }}
                     onClick={() => openLead(r.key)}
-                    className={'group relative cursor-grab active:cursor-grabbing bg-white dark:bg-zinc-50 border border-champagne/50 dark:border-zinc-700/40 rounded-xl shadow-[0_1px_2px_rgba(44,53,41,0.04)] hover:shadow-[0_14px_34px_-18px_rgba(44,53,41,0.20)] hover:-translate-y-0.5 dark:hover:border-zinc-600/60 transition-all ' + (compact ? 'p-3' : 'p-3.5')}
+                    className={'group relative cursor-grab active:cursor-grabbing neu neu-tile [transition:translate_.2s_ease,box-shadow_.2s_ease] hover:-translate-y-0.5 hover:[--neu-depth:0.8] ' + (compact ? 'p-3' : 'p-3.5')}
                   >
                     <PipelineCardActions
                       lead={r}
