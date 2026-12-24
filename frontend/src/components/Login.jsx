@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { api } from '../lib/api'
+import { entrarConGoogle } from '../lib/acceso-google'
 import { Card, Button, Input } from './ui'
 
 function Mark() {
@@ -20,13 +21,40 @@ function GoogleMark() {
   )
 }
 
-export default function Login({ onSuccess }) {
+const GSI = 'https://accounts.google.com/gsi/client'
+
+// Botón oficial de Google: entrega una credencial que valida nuestro backend.
+function GoogleDirecto({ clientId, onCredential, onFail }) {
+  const box = useRef(null)
+  const cb = useRef({})
+  cb.current = { onCredential, onFail }
+  useEffect(() => {
+    let vivo = true
+    const pintar = () => {
+      if (!vivo || !box.current) return
+      if (!window.google?.accounts?.id) { cb.current.onFail(); return }
+      window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => cb.current.onCredential(r.credential) })
+      window.google.accounts.id.renderButton(box.current, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'es', width: box.current.offsetWidth || 318 })
+    }
+    if (window.google?.accounts?.id) { pintar(); return () => { vivo = false } }
+    const s = document.createElement('script')
+    s.src = GSI; s.async = true
+    s.onload = pintar
+    s.onerror = () => { if (vivo) cb.current.onFail() }
+    document.head.appendChild(s)
+    return () => { vivo = false }
+  }, [clientId])
+  return <div ref={box} className="w-full min-h-[44px] flex justify-center" />
+}
+
+export default function Login({ onSuccess, googleClientId = null }) {
   const [user, setUser] = useState('')
   const [pw, setPw] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [busyGoogle, setBusyGoogle] = useState(false)
   const [err, setErr] = useState('')
+  const [directoCaido, setDirectoCaido] = useState(false)
 
   const submit = async (e) => {
     e.preventDefault()
@@ -38,10 +66,17 @@ export default function Login({ onSuccess }) {
   const submitGoogle = async () => {
     setBusyGoogle(true); setErr('')
     try {
-      const { error } = await api.signInWithGoogle()
-      if (error) throw error
+      await api.signInWithGoogle()
       // Éxito: el navegador redirige a Google acá — no queda nada más por hacer.
     } catch (e) { setErr(e.message); setBusyGoogle(false) }
+  }
+
+  const credencialGoogle = async (credential) => {
+    setErr('')
+    try {
+      const via = await entrarConGoogle(credential, { directo: api.loginGoogle, supabase: api.signInWithGoogle })
+      if (via === 'directo') onSuccess()
+    } catch (e) { setErr(e.message) }
   }
 
   return (
@@ -55,10 +90,14 @@ export default function Login({ onSuccess }) {
         </div>
         <div className="text-sm text-zinc-500 mb-5">Ingresa con tu cuenta de Google, o con usuario y contraseña.</div>
 
-        <button type="button" onClick={submitGoogle} disabled={busyGoogle}
-          className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-zinc-200 bg-white dark:bg-[#232427] px-4 py-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-all hover:bg-zinc-50 active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none">
-          <GoogleMark /> {busyGoogle ? 'Redirigiendo…' : 'Continuar con Google'}
-        </button>
+        {googleClientId && !directoCaido ? (
+          <GoogleDirecto clientId={googleClientId} onCredential={credencialGoogle} onFail={() => setDirectoCaido(true)} />
+        ) : (
+          <button type="button" onClick={submitGoogle} disabled={busyGoogle}
+            className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-zinc-200 bg-white dark:bg-[#232427] px-4 py-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-all hover:bg-zinc-50 active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none">
+            <GoogleMark /> {busyGoogle ? 'Redirigiendo…' : 'Continuar con Google'}
+          </button>
+        )}
 
         <div className="flex items-center gap-3 my-4">
           <div className="h-px flex-1 bg-zinc-100" />

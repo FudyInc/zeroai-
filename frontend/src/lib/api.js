@@ -1,4 +1,5 @@
-import { supabase } from './supabase'
+import { supabase, supabaseAuthDisponible } from './supabase'
+import { entrarConSupabase } from './acceso-google'
 import { setClientLabels } from './clientLabels'
 
 // En dev: '' → el proxy de Vite manda /api a localhost:8800.
@@ -201,7 +202,12 @@ export const api = {
   // Redirige a Google; a la vuelta, App.jsx toma la sesión vía
   // supabase.auth.onAuthStateChange y la guarda con setToken (mismo lugar de
   // verdad que el login local).
-  signInWithGoogle: () => supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }),
+  signInWithGoogle: () => entrarConSupabase(supabaseAuthDisponible,
+    () => supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })),
+  // Google directo (sin Supabase): el backend valida la credencial y abre la sesión.
+  loginGoogle: (credential) =>
+    req('/api/login/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential }) })
+      .then((d) => { setToken(d.token); return d }),
   logout: () => {
     setToken(null)
     supabase.auth.signOut().finally(() => window.location.reload())
