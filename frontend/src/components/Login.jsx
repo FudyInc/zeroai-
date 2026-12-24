@@ -93,10 +93,10 @@ export default function Login({ onSuccess, googleClientId = null }) {
         {googleClientId && !directoCaido ? (
           <GoogleDirecto clientId={googleClientId} onCredential={credencialGoogle} onFail={() => setDirectoCaido(true)} />
         ) : (
-          <button type="button" onClick={submitGoogle} disabled={busyGoogle}
-            className="w-full inline-flex items-center justify-center gap-2.5 neu neu-control neu-active-sink px-4 py-2.5 text-sm font-medium text-zinc-700 disabled:opacity-50 disabled:pointer-events-none">
+          <Button variant="soft" shape="control" type="button" onClick={submitGoogle} disabled={busyGoogle}
+            className="w-full gap-2.5 py-2.5">
             <GoogleMark /> {busyGoogle ? 'Redirigiendo…' : 'Continuar con Google'}
-          </button>
+          </Button>
         )}
 
         <div className="flex items-center gap-3 my-4">
@@ -109,10 +109,10 @@ export default function Login({ onSuccess, googleClientId = null }) {
           <Input value={user} onChange={(e) => setUser(e.target.value)} placeholder="Usuario" autoFocus className="w-full" />
           <div className="relative">
             <Input type={show ? 'text' : 'password'} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Contraseña" className="w-full pr-10" />
-            <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600">
+            <Button variant="ghost" size="icon" type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-zinc-400 hover:text-zinc-600">
               {show ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
+            </Button>
           </div>
           {err && <div className="text-sm text-rose-600">{err}</div>}
           <Button variant="accent" type="submit" disabled={busy} className="w-full">

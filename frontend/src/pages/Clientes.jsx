@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { useDismiss } from '../hooks/useDismiss'
 import { Card, Skeleton, Select, Input, Button, Badge, CountUp, pageState, SectionTitle } from '../components/ui'
+import { Progress } from '../components/ui/neu/progress'
 import { useApp } from '../App'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { canSeePage } from '../lib/roles'
@@ -153,9 +154,7 @@ function ClienteCard({ cuenta: a, plans, nombre, veOnboarding, onPlan, onAbrir }
               <span className="tabular-nums">{cargando ? 'Leyendo pasos…' : textoPasos(resumen)}</span>
               <span className="inline-flex items-center gap-1 font-medium">{resumen.estado === 'listo' ? 'Ver alta' : 'Continuar alta'} <ArrowRight size={12} /></span>
             </div>
-            <div className="neu-groove mt-1.5 h-1 overflow-hidden" aria-hidden>
-              <div className="h-full rounded-full bg-gold-deep/70 transition-[width] duration-500" style={{ width: `${pct}%` }} />
-            </div>
+            <Progress value={pct} aria-hidden className="mt-1.5 h-1.5" />
           </Link>
         </div>
       )}
@@ -175,10 +174,10 @@ function ClienteCard({ cuenta: a, plans, nombre, veOnboarding, onPlan, onAbrir }
               <option key={k} value={k}>{v.segment} · {v.price_clp ? clp(v.price_clp) : 'Custom'}</option>
             ))}
           </Select>
-          <button onClick={() => onAbrir('/')}
-            className="w-full text-xs text-zinc-500 hover:text-gold-deep font-medium flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg transition">
+          <Button variant="ghost" size="sm" onClick={() => onAbrir('/')}
+            className="w-full gap-1 text-zinc-500 hover:text-gold-deep">
             Ver dashboard del negocio <ArrowRight size={12} />
-          </button>
+          </Button>
         </div>
       </div>
     </Card>

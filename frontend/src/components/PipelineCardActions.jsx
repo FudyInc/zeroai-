@@ -1,4 +1,5 @@
 import { ArrowRight, Ban, Maximize2, MessageCircle } from 'lucide-react'
+import { Button } from './ui'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { STAGES } from '../lib/util'
 import { chatDeLead, etapaDescarte, siguienteEtapa } from '../lib/pipeline-vista'
@@ -42,19 +43,21 @@ export default function PipelineCardActions({ lead, nombre, ocupado, onChat, onM
       {acciones.map(({ key, icon: Icon, label, run, mueve, peligro }) => (
         <Tooltip key={key}>
           <TooltipTrigger asChild>
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
               onPointerDown={cortar}
               onClick={(e) => { e.stopPropagation(); run() }}
               disabled={mueve && ocupado}
               aria-label={`${label}: ${nombre}`}
               className={
-                'focus-ring grid h-6 w-6 place-items-center rounded-full text-zinc-500 transition-colors disabled:opacity-40 disabled:cursor-wait ' +
-                (peligro ? 'hover:bg-rose-500/10 hover:text-rose-600' : 'hover:bg-zinc-900/5 hover:text-zinc-900 dark:hover:bg-white/10 dark:hover:text-zinc-900')
+                'h-6 w-6 text-zinc-500 disabled:opacity-40 disabled:pointer-events-auto disabled:cursor-wait ' +
+                (peligro ? 'hover:text-rose-600' : 'hover:text-zinc-900 dark:hover:text-zinc-900')
               }
             >
               <Icon size={13} aria-hidden="true" />
-            </button>
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="top">{label}</TooltipContent>
         </Tooltip>

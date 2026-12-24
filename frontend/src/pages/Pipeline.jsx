@@ -9,6 +9,7 @@ import { STAGES, scoreColor } from '../lib/util'
 import { Button, Input, Select, Skeleton, pageState, StageSelect } from '../components/ui'
 import { leadIdentity } from '../lib/leadIdentity'
 import { Segmented } from '../components/Segmented'
+import { Toggle } from '../components/ui/neu/toggle'
 import { useApp } from '../App'
 import { NoClient } from './Dashboard'
 import { rise, fade, surface, stagger, staggerDense } from '../lib/motion'
@@ -230,34 +231,31 @@ export default function Pipeline() {
               <option key={o.value} value={o.value}>{o.label} ({o.n})</option>
             ))}
           </Select>
-          <button
+          <Toggle
             type="button"
-            aria-pressed={filtros.soloEstancados}
-            onClick={() => set({ soloEstancados: !filtros.soloEstancados })}
+            pressed={filtros.soloEstancados}
+            onPressedChange={(v) => set({ soloEstancados: v })}
             title={`Leads abiertos sin movimiento hace más de ${DIAS_ESTANCADO} días`}
-            className={
-              'neu neu-control neu-active-sink neu-state-sink [--neu-radius:999px] inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium ' +
-              (filtros.soloEstancados
-                ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                : 'text-zinc-600 hover:text-zinc-900')
-            }
+            className="h-auto gap-1.5 px-3 py-2 [--neu-radius:999px] data-[state=on]:bg-amber-500/10 data-[state=on]:text-amber-800 dark:data-[state=on]:text-amber-300"
           >
             <Clock size={14} aria-hidden="true" />
             Solo estancados
             <span className="tabular-nums text-xs opacity-70">{estancadosTotal}</span>
-          </button>
+          </Toggle>
           {filtrando && (
             <>
               <span className="text-xs text-zinc-500 tabular-nums" aria-live="polite">
                 {visibles.toLocaleString('es-CL')} de {totalLeads.toLocaleString('es-CL')}
               </span>
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 onClick={() => setFiltros(FILTROS_VACIOS)}
-                className="focus-ring inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-zinc-500 hover:text-zinc-800"
+                className="gap-1 px-2 text-zinc-500"
               >
                 <X size={12} aria-hidden="true" /> Limpiar
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -322,17 +320,19 @@ export default function Pipeline() {
                     {filtrando && leads.length !== total ? `${leads.length}/${total}` : leads.length}
                   </span>
                   {cierre && (
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       type="button"
                       ref={(el) => { plegables.current[stage] = el }}
                       onClick={() => alternar(stage)}
                       aria-expanded
                       aria-label={`Plegar ${m.l}`}
                       title={`Plegar ${m.l}`}
-                      className="focus-ring rounded-full p-0.5 text-zinc-400 hover:text-zinc-700"
+                      className="h-5 w-5 text-zinc-400"
                     >
                       <ChevronsLeftRight size={13} aria-hidden="true" />
-                    </button>
+                    </Button>
                   )}
                 </span>
               </div>

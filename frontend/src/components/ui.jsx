@@ -3,6 +3,9 @@ import { cn, STAGES, ORDER } from '../lib/util'
 import { useIsDark } from '../lib/theme'
 import { Button as UIButton } from './ui/button'
 import { controlClass, triggerClass } from './ui/input'
+import { Spinner as NeuSpinner } from './ui/neu/spinner'
+import { Skeleton as NeuSkeleton } from './ui/neu/skeleton'
+import { Textarea as NeuTextarea } from './ui/neu/textarea'
 
 /* Superficie base: `neu panel` del contrato (elevada, radio 18px, padding estándar).
    Toda clase que pase la página gana (p-6, bg-amber-50/60, border-champagne…):
@@ -35,7 +38,8 @@ export const Button = forwardRef(function Button({ shape = 'pill', size = 'auto'
 export function Badge({ color = '#71717a', children, className }) {
   const dark = useIsDark()
   return (
-    <span className={cn('px-2 py-0.5 rounded-full text-xs font-semibold', className)}
+    /* Insignia del pack neu (hueco hundido, neu-pressed) teñida con el color del dato. */
+    <span className={cn('neu-pressed inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold [--neu-depth:0.25]', className)}
       style={{ background: color + (dark ? '33' : '1a'),
         // Los hex de estado son tonos para fondo claro: en oscuro, como texto, varios
         // quedaban bajo 3:1 (el violeta, el verde de "aprobada"). Se aclaran mezclando
@@ -108,13 +112,19 @@ export function StageSelect({ value, onChange, className, ...p }) {
   )
 }
 
-export function Spinner({ className }) {
-  return <span className={cn('inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin', className)} />
+/* Carga y esqueleto: los del pack neu (rueda y pozo con barra que recorre). */
+export function Spinner({ className, ...p }) {
+  return <NeuSpinner aria-label="Cargando" className={cn('text-current', className)} {...p} />
 }
 
 export function Skeleton({ className }) {
-  return <div className={cn('animate-pulse rounded-control bg-zinc-900/[0.06] dark:bg-white/[0.06]', className)} />
+  return <NeuSkeleton className={className} />
 }
+
+/* Área de texto del pack neu (hueco cóncavo). */
+export const Textarea = forwardRef(function Textarea({ className, ...p }, ref) {
+  return <NeuTextarea ref={ref} className={cn('text-zinc-900', className)} {...p} />
+})
 
 /* Número que sube suavemente (easeOutCubic). */
 export function CountUp({ value, prefix = '', duration = 850 }) {

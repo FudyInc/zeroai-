@@ -6,7 +6,7 @@ import { MessageSquareText, CheckCheck, ExternalLink, ChevronDown, Send, Lightbu
 import { api } from '../lib/api'
 import { attentionGroups, timeAgo } from '../lib/whatsapp-attention'
 import { errorText } from '../lib/util'
-import { Card, Button, Badge, Select, Skeleton } from './ui'
+import { Card, Button, Badge, Select, Skeleton, Textarea } from './ui'
 
 /* Módulo «Atención»: lo que el agente no pudo resolver. Solo lo ve el equipo.
    Un caso se cierra de tres maneras: respondiendo (se envía al cliente y el agente
@@ -81,9 +81,9 @@ export default function AttentionCard({ client }) {
 
       {learned.length > 0 && (
         <div className="wa-attn-learned">
-          <button type="button" className="wa-attn-learned-toggle" aria-expanded={showLearned} onClick={() => setShowLearned((v) => !v)}>
+          <Button variant="ghost" type="button" className="wa-attn-learned-toggle" aria-expanded={showLearned} onClick={() => setShowLearned((v) => !v)}>
             <ChevronDown size={15} className={showLearned ? 'is-open' : ''} /> Resueltas y cerradas ({learned.length})
-          </button>
+          </Button>
           {showLearned && (
             <ul>
               {learned.map((item) => (
@@ -175,7 +175,7 @@ function CaseRow({ item, client, options, linear, onDone, onOpenChat }) {
         <label className="wa-attn-label" htmlFor={`wa-attn-r-${item.clave}`}>
           {item.chat_id ? `Respuesta para ${who}` : 'Respuesta (este caso no tiene chat asociado)'}
         </label>
-        <textarea id={`wa-attn-r-${item.clave}`} rows={3} value={text} onChange={(e) => setText(e.target.value)}
+        <Textarea className="field-sizing-fixed resize-y" id={`wa-attn-r-${item.clave}`} rows={3} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="Escribe cómo debería responder el agente…" disabled={busy} />
         <div className="wa-attn-buttons">
           <Button disabled={!text.trim() || busy} onClick={() => answer.mutate()}>

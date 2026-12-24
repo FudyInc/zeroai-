@@ -5,6 +5,9 @@ import { ShieldCheck, AlertTriangle, Circle } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { Card, Skeleton, Select, pageState } from '../components/ui'
+import { Checkbox } from '../components/ui/neu/checkbox'
+import { Progress } from '../components/ui/neu/progress'
+import { Avatar, AvatarFallback } from '../components/ui/neu/avatar'
 import { SECTIONS } from '../components/Sidebar'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { canSeePage, ROLE_LABELS } from '../lib/roles'
@@ -119,9 +122,11 @@ export default function Equipo() {
           <motion.div key={u.id} variants={surface}>
             <Card className={'p-5 ' + (!u.role ? 'bg-amber-50/40 border-amber-200' : '')}>
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-4">
-              <div className="w-10 h-10 rounded-full bg-champagne/40 text-gold-deep grid place-items-center shrink-0 font-bold text-sm">
-                {(u.full_name || u.email || '?').trim().charAt(0).toUpperCase()}
-              </div>
+              <Avatar size="lg">
+                <AvatarFallback className="font-bold text-gold-deep">
+                  {(u.full_name || u.email || '?').trim().charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-zinc-800 truncate">{u.full_name || u.email || '—'}</span>
@@ -148,12 +153,10 @@ export default function Equipo() {
                     )}
                     {u.week_goal_hours != null && (
                       <div className="flex items-center gap-2 flex-1 max-w-[220px]">
-                        <div className="neu-groove flex-1 h-1.5 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gold-deep transition-all"
-                            style={{ width: `${Math.min(100, (u.week_hours / u.week_goal_hours) * 100)}%` }}
-                          />
-                        </div>
+                        <Progress value={Math.min(100, (u.week_hours / u.week_goal_hours) * 100)}
+                          aria-label="Horas activas de la semana"
+                          aria-valuenow={Math.round(Math.min(100, (u.week_hours / u.week_goal_hours) * 100) || 0)}
+                          className="flex-1 h-2" />
                         <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
                           {u.week_hours.toFixed(1)}/{u.week_goal_hours}h esta semana
                         </span>
@@ -186,8 +189,8 @@ export default function Equipo() {
                       const assigned = (u.clients || []).includes(c)
                       return (
                         <label key={c} className="flex items-center gap-1.5 text-sm text-zinc-700 cursor-pointer">
-                          <input type="checkbox" className="accent-gold" checked={assigned}
-                            onChange={() => setCambio({ user: u, client: c, quitar: assigned })} />
+                          <Checkbox className="size-5" checked={assigned}
+                            onCheckedChange={() => setCambio({ user: u, client: c, quitar: assigned })} />
                           {clientLabel(c)}
                         </label>
                       )

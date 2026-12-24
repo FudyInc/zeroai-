@@ -6,7 +6,8 @@ import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { useDismiss } from '../hooks/useDismiss'
 import { useApp } from '../App'
-import { Card, Button, Input, Skeleton, pageState } from '../components/ui'
+import { Card, Button, Input, Textarea, Badge, Skeleton, pageState } from '../components/ui'
+import { Switch } from '../components/ui/neu/switch'
 import { rise, fade, surface, staggerDense, overlay, dialog } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { useClientLabel } from '../lib/clientLabels'
@@ -162,12 +163,12 @@ export default function Funciones() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-zinc-800 truncate">{fn.name}</span>
                       {!fn.enabled && (
-                        <span className="text-[11px] font-medium text-zinc-400 bg-zinc-100 rounded-full px-2 py-0.5">deshabilitada</span>
+                        <Badge className="text-[11px] font-medium">deshabilitada</Badge>
                       )}
                       {fn.schedule && (
-                        <span className="text-[11px] font-semibold text-gold-deep bg-champagne/40 rounded-full px-2 py-0.5 inline-flex items-center gap-1 shrink-0">
+                        <Badge color="#a8842f" className="gap-1 text-[11px] shrink-0">
                           <Repeat size={11} /> automática · cada {fn.schedule.interval_minutes} min
-                        </span>
+                        </Badge>
                       )}
                     </div>
                     <div className="text-xs text-zinc-400 mt-0.5">
@@ -230,24 +231,24 @@ export default function Funciones() {
             </div>
             <div>
               <label className="block text-xs text-zinc-500 mb-1">Código (Python)</label>
-              <textarea
+              <Textarea
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value })}
                 rows={12}
                 spellCheck={false}
                 placeholder={'# ctx trae {"leads": [...], "client_id": "..."}\nresult = [l for l in ctx["leads"] if l["score"] >= 80]'}
-                className="neu-pressed neu-field neu-control w-full px-3 py-2 text-sm font-mono"
+                className="font-mono"
               />
             </div>
             <label className="flex items-center gap-2 text-sm text-zinc-600 cursor-pointer">
-              <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="accent-gold" />
+              <Switch size="sm" checked={form.enabled} onCheckedChange={(v) => setForm({ ...form, enabled: v })} />
               Habilitada
             </label>
 
             <div>
               <label className="flex items-center gap-2 text-sm text-zinc-600 cursor-pointer">
-                <input type="checkbox" checked={form.scheduleEnabled}
-                  onChange={(e) => setForm({ ...form, scheduleEnabled: e.target.checked })} className="accent-gold" />
+                <Switch size="sm" checked={form.scheduleEnabled}
+                  onCheckedChange={(v) => setForm({ ...form, scheduleEnabled: v })} />
                 Disparo automático
               </label>
               {form.scheduleEnabled && (

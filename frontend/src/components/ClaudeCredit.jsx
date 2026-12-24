@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { Button, Input } from './ui'
+import { Progress } from './ui/neu/progress'
 
 const format = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: 2 })
 const date = (value) => new Date(value).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })
@@ -27,10 +29,9 @@ export default function ClaudeCredit() {
     {query.isLoading ? <p>Consultando saldo…</p> : query.isError ? <p role="alert">No se pudo consultar el saldo.</p> :
       hasBalance ? <>
         <strong>{format.format(data.available)}</strong>
-        <div role="meter" aria-label="Saldo respecto al cupo" aria-valuemin={0} aria-valuemax={100}
-          aria-valuenow={Math.min(100, Math.round(percent))} className="wa-progress-track">
-          <div style={{ width: Math.min(percent, 100) + '%', background: color }} />
-        </div>
+        <Progress role="meter" aria-label="Saldo respecto al cupo" aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={Math.min(100, Math.round(percent))} value={Math.min(percent, 100)}
+          className="wa-progress-track [&>div]:!bg-(--credit-color)" style={{ '--credit-color': color }} />
         <p>{level} · {Math.round(percent)} % del cupo de {format.format(data.capacity)}</p>
         <small>{data.state === 'estimated' ? 'Estimado al ' + date(data.through) :
           data.state === 'billing_local'
@@ -44,18 +45,18 @@ export default function ClaudeCredit() {
         {data.state === 'recorded' && <small>Actualización manual.</small>}
       </> : <p>Saldo pendiente de registrar.</p>}
     <a href="https://platform.claude.com/spending/billing" target="_blank" rel="noreferrer">Ver saldo en Claude ↗</a>
-    {!editing && !query.isLoading && !query.isError && <button type="button" onClick={() => setEditing(true)}>
-      {hasBalance ? 'Actualizar saldo' : 'Registrar saldo'}</button>}
+    {!editing && !query.isLoading && !query.isError && <Button variant="link" type="button" className="h-auto justify-start p-0 text-inherit underline" onClick={() => setEditing(true)}>
+      {hasBalance ? 'Actualizar saldo' : 'Registrar saldo'}</Button>}
     {editing && <form className="grid gap-2" onSubmit={event => {
       event.preventDefault()
       const values = new FormData(event.currentTarget)
       save.mutate({ available: Number(values.get('available')), capacity: Number(values.get('capacity')) })
     }}>
-      <label>Saldo actual (USD)<input type="number" name="available" min="0" step=".01" required defaultValue={data?.available} /></label>
-      <label>Cupo de referencia (USD)<input type="number" name="capacity" min=".01" step=".01" required defaultValue={data?.capacity} /></label>
+      <label>Saldo actual (USD)<Input type="number" name="available" min="0" step=".01" required defaultValue={data?.available} /></label>
+      <label>Cupo de referencia (USD)<Input type="number" name="capacity" min=".01" step=".01" required defaultValue={data?.capacity} /></label>
       {save.isError && <p role="alert">{save.error.message}</p>}
-      <button type="submit" disabled={save.isPending}>Guardar saldo</button>
-      <button type="button" onClick={() => setEditing(false)}>Cancelar</button>
+      <Button variant="soft" size="sm" type="submit" className="!no-underline" disabled={save.isPending}>Guardar saldo</Button>
+      <Button variant="link" type="button" className="h-auto p-0 text-inherit" onClick={() => setEditing(false)}>Cancelar</Button>
     </form>}
   </section>
 }

@@ -9,6 +9,8 @@ import { api } from '../lib/api'
 import { errorText } from '../lib/util'
 import { Card, CountUp, Skeleton, Button, Badge, Input, Spinner, pageState, Eyebrow, SectionTitle } from '../components/ui'
 import { Segmented } from '../components/Segmented'
+import { Progress } from '../components/ui/neu/progress'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/neu/table'
 import { useApp } from '../App'
 import { NoClient } from './Dashboard'
 import { rise, fade, surface, stagger, staggerDense } from '../lib/motion'
@@ -35,6 +37,8 @@ const CAMPAIGN_STATUS = {
 }
 // [encabezado, ¿numérica?] — las numéricas se alinean a la derecha para leer en columna.
 const COLS = [['Campaña'], ['Objetivo'], ['Zona'], ['Estado'], ['Presupuesto', 1], ['Gastado', 1], ['Personas alcanzadas', 1], ['Veces por persona', 1], ['Consultas', 1], ['Costo/consulta', 1], ['Creada']]
+const MotionTableBody = motion(TableBody)
+const MotionTableRow = motion(TableRow)
 const clp = (n) => '$' + Math.round(n || 0).toLocaleString('es-CL')
 const PACE = {
   ok: { c: '#16a34a', bar: 'var(--color-gold-deep)' },
@@ -264,13 +268,13 @@ export default function Campanas() {
       </section>
 
       <section className="workspace-section">
-        <button className="w-full flex items-center justify-between gap-3 text-left group" onClick={() => setShowDetail((v) => !v)} aria-expanded={showDetail}>
+        <Button variant="ghost" shape="control" className="w-full justify-between gap-3 px-3 py-2 text-left font-normal whitespace-normal group" onClick={() => setShowDetail((v) => !v)} aria-expanded={showDetail}>
           <div>
             <h2 className="font-display font-bold text-brand text-lg">Campañas y herramientas</h2>
             <p className="text-sm text-zinc-500">Todas las campañas, y la importación de quienes llenaron un formulario.</p>
           </div>
           <ChevronDown size={20} className={'text-zinc-400 group-hover:text-gold-deep transition-transform shrink-0 ' + (showDetail ? 'rotate-180' : '')} />
-        </button>
+        </Button>
         {showDetail && (
           <div className="space-y-5 mt-4 min-w-0 max-w-full">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -301,31 +305,31 @@ export default function Campanas() {
               </Card>
             ) : (
               <Card className="overflow-x-auto">
-                <table className="w-full text-sm min-w-[820px]">
-                  <thead className="bg-zinc-50 text-zinc-500 text-left text-xs uppercase tracking-wide">
-                    <tr>{COLS.map(([h, num]) => <th key={h} className={'px-5 py-3 font-medium' + (num ? ' text-right' : '')}>{h}</th>)}</tr>
-                  </thead>
-                  <motion.tbody variants={staggerDense()} initial="hidden" animate="show">
+                <Table className="min-w-[820px]">
+                  <TableHeader className="text-left text-xs uppercase tracking-wide">
+                    <TableRow className="hover:bg-transparent">{COLS.map(([h, num]) => <TableHead key={h} className={'px-5 py-3 font-medium whitespace-normal' + (num ? ' text-right' : '')}>{h}</TableHead>)}</TableRow>
+                  </TableHeader>
+                  <MotionTableBody variants={staggerDense()} initial="hidden" animate="show">
                     {rows.map((c) => (
-                      <motion.tr key={c.id} variants={fade} className="border-t border-zinc-100 hover:bg-zinc-50 transition-colors">
-                        <td className="px-5 py-3 font-medium">{c.name}</td>
-                        <td className="px-5 py-3 text-zinc-500">{OBJ[c.objective] || c.objective}</td>
-                        <td className="px-5 py-3 text-zinc-500"><span className="inline-flex items-center gap-1"><MapPin size={12} />{c.region || '—'}</span></td>
-                        <td className="px-5 py-3"><Badge color={CAMPAIGN_STATUS[c.status]?.color || '#64748b'}>{CAMPAIGN_STATUS[c.status]?.label || 'Estado no disponible'}</Badge></td>
-                        <td className="px-5 py-3 tabular-nums text-right text-zinc-500">{c.budget_clp == null ? '—' : `${clp(c.budget_clp)}${c.budget_period === 'daily' ? '/día' : c.budget_period === 'lifetime' ? ' total' : ''}`}</td>
-                        <td className="px-5 py-3 tabular-nums text-right">{clp(c.spent_clp)}</td>
-                        <td className="px-5 py-3 tabular-nums text-right">{c.reach?.toLocaleString('es-CL') ?? '—'}</td>
-                        <td className="px-5 py-3 tabular-nums text-right">{c.frequency?.toLocaleString('es-CL', { maximumFractionDigits: 2 }) ?? '—'}</td>
-                        <td className="px-5 py-3 tabular-nums text-right font-semibold">{c.leads}</td>
-                        <td className="px-5 py-3 tabular-nums text-right font-semibold" style={{ color: c.cpl_clp ? (c.cpl_clp <= summary.good_cpl_clp ? '#16a34a' : '#d97706') : undefined }}>
+                      <MotionTableRow key={c.id} variants={fade}>
+                        <TableCell className="px-5 py-3 whitespace-normal font-medium">{c.name}</TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal text-zinc-500">{OBJ[c.objective] || c.objective}</TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal text-zinc-500"><span className="inline-flex items-center gap-1"><MapPin size={12} />{c.region || '—'}</span></TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal"><Badge color={CAMPAIGN_STATUS[c.status]?.color || '#64748b'}>{CAMPAIGN_STATUS[c.status]?.label || 'Estado no disponible'}</Badge></TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal tabular-nums text-right text-zinc-500">{c.budget_clp == null ? '—' : `${clp(c.budget_clp)}${c.budget_period === 'daily' ? '/día' : c.budget_period === 'lifetime' ? ' total' : ''}`}</TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal tabular-nums text-right">{clp(c.spent_clp)}</TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal tabular-nums text-right">{c.reach?.toLocaleString('es-CL') ?? '—'}</TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal tabular-nums text-right">{c.frequency?.toLocaleString('es-CL', { maximumFractionDigits: 2 }) ?? '—'}</TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal tabular-nums text-right font-semibold">{c.leads}</TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal tabular-nums text-right font-semibold" style={{ color: c.cpl_clp ? (c.cpl_clp <= summary.good_cpl_clp ? '#16a34a' : '#d97706') : undefined }}>
                           {c.cpl_clp ? clp(c.cpl_clp) : '—'}
-                        </td>
-                        <td className="px-5 py-3 text-zinc-400">{timeAgo(c.created_at)}</td>
-                      </motion.tr>
+                        </TableCell>
+                        <TableCell className="px-5 py-3 whitespace-normal text-zinc-400">{timeAgo(c.created_at)}</TableCell>
+                      </MotionTableRow>
                     ))}
-                    {rows.length === 0 && <tr><td colSpan={COLS.length} className="px-5 py-10 text-center text-zinc-400">No hay campañas con este estado. Prueba «Todas».</td></tr>}
-                  </motion.tbody>
-                </table>
+                    {rows.length === 0 && <TableRow><TableCell colSpan={COLS.length} className="px-5 py-10 text-center whitespace-normal text-zinc-400">No hay campañas con este estado. Prueba «Todas».</TableCell></TableRow>}
+                  </MotionTableBody>
+                </Table>
               </Card>
             )}
           </div>
@@ -363,10 +367,8 @@ function MonthSummary({ summary, onSetBudget }) {
           </div>
           {pace ? (
             <>
-              <div className="neu-groove mt-4 h-2.5 overflow-hidden" role="progressbar" aria-valuenow={Math.min(pace.pct, 100)} aria-valuemin={0} aria-valuemax={100}
-                aria-label="Presupuesto del mes usado">
-                <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(pace.pct, 100)}%`, background: p.bar }} />
-              </div>
+              <Progress value={Math.min(pace.pct, 100)} className="mt-4 h-2.5" style={{ '--neu-ring': p.bar }}
+                aria-valuenow={Math.min(pace.pct, 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Presupuesto del mes usado" />
               <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-zinc-500">
                 <span>{pace.pct}% usado · día {pace.day} de {pace.daysInMonth}</span>
                 <span className="font-semibold text-brand">Te quedan {clp(pace.left)}</span>
@@ -378,7 +380,7 @@ function MonthSummary({ summary, onSetBudget }) {
           ) : (
             <div className="mt-4 text-sm text-zinc-500">
               Aún no fijas cuánto quieres invertir al mes.{' '}
-              <button className="text-gold-deep font-medium hover:underline" onClick={onSetBudget}>Fijar presupuesto</button>
+              <Button variant="link" className="px-0 py-0" onClick={onSetBudget}>Fijar presupuesto</Button>
               {' '}para ver cuánto te queda.
             </div>
           )}

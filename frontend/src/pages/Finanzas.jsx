@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, DollarSign, TrendingDown, TrendingUp, PiggyBank, Percent } from 'lucide-react'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip } from 'recharts'
 import { api } from '../lib/api'
-import { Card, Skeleton, Badge, pageState, Eyebrow, SectionTitle } from '../components/ui'
+import { Card, Button, Skeleton, Badge, pageState, Eyebrow, SectionTitle } from '../components/ui'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
 import { rise, fade, surface, stagger } from '../lib/motion'
 import { hasCosts, marginTrend } from '../lib/finanzas'
@@ -81,15 +81,15 @@ export default function Finanzas() {
           title="Panorama mensual"
           description="Ingresos, costos y margen del periodo seleccionado."
         >
-          <div className="inline-flex items-center gap-1 bg-zinc-100 rounded-full p-1">
-            <button onClick={() => shiftMonth(-1)} className="p-1.5 rounded-full hover:bg-white dark:hover:bg-zinc-200 transition-colors" aria-label="Mes anterior">
+          <div className="neu-pressed neu-control inline-flex items-center gap-1 p-1 [--neu-radius:999px]">
+            <Button variant="soft" size="icon" shape="pill" onClick={() => shiftMonth(-1)} className="h-7 w-7" aria-label="Mes anterior">
               <ChevronLeft size={15} />
-            </button>
+            </Button>
             <span className="text-sm font-semibold capitalize px-2 min-w-[92px] text-center tabular-nums">{monthLabel(data.month)}</span>
-            <button onClick={() => shiftMonth(1)} disabled={atCurrentMonth}
-              className="p-1.5 rounded-full hover:bg-white dark:hover:bg-zinc-200 transition-colors disabled:opacity-30 disabled:hover:bg-transparent" aria-label="Mes siguiente">
+            <Button variant="soft" size="icon" shape="pill" onClick={() => shiftMonth(1)} disabled={atCurrentMonth}
+              className="h-7 w-7 disabled:opacity-30" aria-label="Mes siguiente">
               <ChevronRight size={15} />
-            </button>
+            </Button>
           </div>
           {!costed && <Badge color="#8C929B">Faltan los costos del mes</Badge>}
         </WorkspaceSectionHeading>
