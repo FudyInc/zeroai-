@@ -292,6 +292,66 @@ class MetaAds:
         out.sort(key=lambda a: a["spend"], reverse=True)
         return out
 
+    def review_data(self, since: str) -> Dict[str, Any]:
+        """Todo lo que necesita `campaign_review`: anuncios, retención, desgloses y la
+        publicación original. Solo lectura. Lo que Meta no entregue queda en `missing`."""
+        ads = self.ads("", since=since, fill_posts=False)
+        out: Dict[str, Any] = {"ads": ads, "breakdowns": {}, "missing": []}
+        if not ads:
+            return out
+        period = json.dumps({"since": since, "until": today_chile().isoformat()})
+        extra = {str(r.get("ad_id")): r for r in _graph_pages(f"{self.account}/insights", self.token, {
+            "level": "ad", "time_range": period, "limit": 100,
+            "fields": "ad_id,actions,video_p50_watched_actions,quality_ranking,"
+                      "engagement_rate_ranking,date_start,date_stop"}, strict=True)}
+        media = {str(r.get("id")): r.get("creative") or {} for r in _graph_pages(
+            f"{self.account}/ads", self.token, {
+                "fields": "id,creative.thumbnail_width(512).thumbnail_height(512)"
+                          "{thumbnail_url,effective_instagram_media_id}",
+                "filtering": json.dumps([{"field": "id", "operator": "IN",
+                                          "value": [a["ad_id"] for a in ads]},
+                                         {"field": "effective_status", "operator": "IN",
+                                          "value": _AD_STATUSES}]),
+                "limit": 100}, strict=True)}
+        posts: Dict[str, Dict[str, Any]] = {}
+        for ad in ads:
+            row, creative = extra.get(ad["ad_id"], {}), media.get(ad["ad_id"], {})
+            actions = {a.get("action_type"): _amount(a.get("value"))
+                       for a in row.get("actions") or [] if isinstance(a, dict)}
+            ad["deep_leads"] = actions.get("onsite_conversion.messaging_user_depth_3_message_send", 0)
+            ad["views_3s"] = actions.get("video_view", 0)
+            ad["views_half"] = sum(_amount(a.get("value")) for a in row.get("video_p50_watched_actions") or []
+                                   if isinstance(a, dict))
+            ad["quality"] = row.get("quality_ranking")
+            ad["engagement"] = row.get("engagement_rate_ranking")
+            ad["thumb"] = creative.get("thumbnail_url")
+            key, ig = ad["post_id"] or ad["ad_id"], creative.get("effective_instagram_media_id")
+            # El token no lee posts de la página, pero sí su copia en Instagram.
+            if ig and key not in posts:
+                try:
+                    posts[key] = _graph(str(ig), self.token, {"fields": "caption,media_type"})
+                except RuntimeError:
+                    pass    # queda como texto no leído, nunca como «sin texto»
+            ad["post"] = posts.get(key)
+        for name, dims in (("ubicacion", ("publisher_platform", "platform_position")),
+                           ("edad_genero", ("age", "gender")), ("region", ("region",))):
+            try:
+                rows = _graph_pages(f"{self.account}/insights", self.token, {
+                    "level": "account", "time_range": period, "limit": 200, "fields": "spend,actions",
+                    "breakdowns": ",".join(dims)}, strict=True)
+            except RuntimeError:
+                out["missing"].append(name)
+                continue
+            parsed = [{"segmento": " · ".join(str(r.get(d) or "") for d in dims),
+                       "spend": _amount(r.get("spend")), "leads": _lead_count(r.get("actions"))}
+                      for r in rows if _amount(r.get("spend")) > 0]
+            # Por región Meta omite las conversaciones: es «sin dato», no cero.
+            if not any(r["leads"] for r in parsed):
+                for r in parsed:
+                    r["leads"] = None
+            out["breakdowns"][name] = sorted(parsed, key=lambda r: r["spend"], reverse=True)
+        return out
+
     def daily_spend(self) -> List[Dict[str, Any]]:
         rows = _graph_pages(f"{self.account}/insights", self.token, {
             "fields": "date_start,spend", "level": "account",

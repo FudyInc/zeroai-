@@ -1052,6 +1052,28 @@ MAX_INBOUND_MESSAGE_CHARS = 2000
 # falta una decisión explícita de Diego.
 ANTHROPIC_KEY_WHATSAPP_ONLY = True
 
+# Excepción acotada: Campañas analiza con Claude (Diego, 2026-12-24). Gasta del mismo saldo
+# que el agente de WhatsApp, por eso solo corre a pedido y tiene su propio tope diario.
+# Prospección, seguimientos y scheduler siguen sin usar la clave.
+CAMPAIGNS_ENGINE = {
+    "model": "claude-opus-5-6",
+    "base_url": "https://api.anthropic.com",   # explícito: el entorno puede apuntar a un proxy
+    "effort": "medium",
+    "max_tokens": 12000,
+    "timeout": 80,         # segundos; el proxy de Vercel corta a los 120, contando a Meta
+    # Un corte por tiempo puede cobrarse igual y no trae consumo: se anota esta salida estimada.
+    "timeout_output_tokens": 5000,
+    "max_retries": 0,      # reintentar solo podría cobrar dos veces y pasarse del proxy
+}
+CAMPAIGNS_DAILY_CAP_USD = 0.60          # por cliente y día de Chile
+# El gasto se anota aparte (`<cliente>:campanas`): no descuenta del cupo de WhatsApp del plan.
+CAMPAIGNS_CONSUMO_SUFIJO = ":campanas"
+CAMPAIGN_REVIEW_DAYS = 120              # ventana de anuncios que mira el análisis
+CAMPAIGN_REVIEW_MAX_PIECES = 8          # piezas (posts) con más gasto que se envían a Claude
+CAMPAIGN_REVIEW_CLEAR_Z = 2.0           # desde aquí una diferencia de costo se llama «clara»
+CAMPAIGN_REVIEW_MIN_SEGMENT_SHARE = 0.01  # segmentos con menos de este gasto se omiten
+CAMPAIGN_REVIEW_MIN_CONVERSATIONS = 10  # con menos, la pieza o el segmento son «pocos datos»
+
 # --- Motor de WhatsApp (actualizado 2026-10-08) -------------------------------
 # QUÉ CEREBRO contesta un WhatsApp entrante. Es el único frente del producto que
 # corre con modelo LOCAL a propósito; el resto (dashboard, scheduler, funciones)

@@ -10,11 +10,13 @@ Three paths share one contract:
 """
 from __future__ import annotations
 
+import threading
 import http.client
 import json
 import re
 import urllib.error
 import urllib.request
+from types import SimpleNamespace
 from typing import Any, Dict, Optional
 
 from . import consumo
@@ -107,6 +109,42 @@ class AnthropicBackend:
         return text
 
 
+_campaign_locks: Dict[str, threading.Lock] = {}
+_campaign_locks_guard = threading.Lock()
+
+
+class CampaignsBackend(AnthropicBackend):
+    """Claude para Campañas (`config.CAMPAIGNS_ENGINE`), con tope diario por cliente y
+    los fallos convertidos en `MotorCaido` para que la pantalla diga el motivo real."""
+
+    def __init__(self, api_key: str, client_id: str):
+        from . import config
+        cfg = config.CAMPAIGNS_ENGINE
+        super().__init__(api_key, model=cfg["model"], base_url=cfg["base_url"],
+                         timeout=cfg["timeout"], max_retries=cfg["max_retries"],
+                         effort=cfg["effort"], require_text=True,
+                         consumo_cliente=client_id + config.CAMPAIGNS_CONSUMO_SUFIJO)
+        self.max_tokens = cfg["max_tokens"]
+
+    def complete(self, system: str, user: Any, model: str = "", max_tokens: int = 0) -> str:
+        import anthropic
+        from . import config
+        # Tope y llamada van juntos: sin el candado, varios clics a la vez pasarían el tope
+        # antes de que se anote el primero.
+        with _campaign_locks_guard:
+            lock = _campaign_locks.setdefault(self.consumo_cliente, threading.Lock())
+        with lock:
+            if consumo.gasto_hoy(self.consumo_cliente) >= config.CAMPAIGNS_DAILY_CAP_USD:
+                raise MotorCaido("claude_cap")
+            try:
+                return super().complete(system, user, model, max_tokens or self.max_tokens)
+            except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+                if isinstance(exc, anthropic.APITimeoutError):
+                    consumo.registrar(self.consumo_cliente, self.model, SimpleNamespace(
+                        output_tokens=config.CAMPAIGNS_ENGINE["timeout_output_tokens"]))
+                raise MotorCaido.from_anthropic(exc) from exc
+
+
 USER_AGENT = "zero/1.0"
 
 
@@ -131,6 +169,14 @@ class MotorCaido(RuntimeError):
         "rejected": "OpenAI rechazó la solicitud. Pide al administrador que revise el modelo configurado.",
         "engine_down": "El motor de IA configurado no responde. Pide al administrador que revise que esté encendido y accesible.",
         "engine_error": "El motor de IA configurado devolvió un error. Pide al administrador que revise el modelo y la dirección.",
+        "claude_credits": "Se agotó el saldo de Claude, el mismo que usa el agente de WhatsApp. Recárgalo antes de reintentar.",
+        "claude_rate": "Claude alcanzó un límite temporal de solicitudes. Espera unos minutos antes de reintentar.",
+        "claude_no_key": "Falta la clave de Claude en el servidor. Pide al administrador que la configure.",
+        "claude_auth": "Claude rechazó la clave. Pide al administrador que revise que esté vigente.",
+        "claude_connection": "No hubo conexión con Claude o tardó demasiado en responder. Reintenta en unos minutos.",
+        "claude_provider": "Claude tiene una falla en su servicio. Reintenta en unos minutos.",
+        "claude_rejected": "Claude rechazó la solicitud. El detalle quedó en el registro del servidor.",
+        "claude_cap": "Se alcanzó el tope diario de análisis de campañas. Protege el saldo que usa WhatsApp; mañana se libera.",
         "unknown": "El motor de IA falló por una causa sin identificar. El detalle quedó en el registro del servidor.",
     }
 
@@ -138,6 +184,21 @@ class MotorCaido(RuntimeError):
         self.kind = kind
         self.motivo = self.motivos[kind]
         super().__init__(detalle or self.motivo)
+
+    @classmethod
+    def from_anthropic(cls, exc):
+        """Clasifica un fallo del SDK de Anthropic. El detalle nunca lleva el cuerpo."""
+        code = getattr(exc, "status_code", None)
+        detalle = f"Claude HTTP {code}" if code else f"Claude sin conexión: {type(exc).__name__}"
+        if consumo.es_falta_de_saldo(exc):
+            return cls("claude_credits", f"{detalle}: sin saldo")
+        if code is None:
+            return cls("claude_connection", detalle)
+        if code in (401, 403):
+            return cls("claude_auth", detalle)
+        if code == 429:
+            return cls("claude_rate", detalle)
+        return cls("claude_provider" if code >= 500 else "claude_rejected", detalle)
 
     @classmethod
     def from_openai(cls, exc):

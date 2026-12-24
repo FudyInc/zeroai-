@@ -15,6 +15,7 @@ import { useApp } from '../App'
 import { NoClient } from './Dashboard'
 import { rise, fade, surface, stagger, staggerDense } from '../lib/motion'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
+import { CampaignReview } from '../components/CampaignReview'
 import { PaidAdsPanel } from '../components/PaidAdsPanel'
 import { useClientLabel } from '../lib/clientLabels'
 import { budgetPace, campaignReview, validCampaignPlan } from '../lib/ads'
@@ -132,7 +133,8 @@ export default function Campanas() {
   const rows = filter === 'todas' ? campaigns : campaigns.filter((c) => c.status === filter)
   const live = summary.source === 'live'
   const analysisUnavailable = !live ? 'Para analizar, se necesitan datos de Meta.'
-    : summary.active === 0 ? 'El análisis se habilita cuando haya una campaña activa.' : null
+    : null
+  const relaunch = live && summary.active === 0
   const review = campaignReview(summary)
   const needsConfig = !summary.error && (!live || (summary.active > 0 && !summary.budget_clp))
   const refresh = () => {
@@ -148,9 +150,9 @@ export default function Campanas() {
         <WorkspaceHero eyebrow="Anuncios en Meta" title={review.title}
           description={review.detail} icon={Target}
           aside={{ label: 'Campañas activas', value: live ? summary.active : '—', detail: live ? `De ${campaigns.length} registradas · Última lectura ${new Date(dataUpdatedAt).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' })} (Chile)` : 'Lectura pendiente' }}>
-          <Button variant={needsConfig ? "soft" : "accent"} className={needsConfig ? HERO_SOFT : undefined} onClick={optimize} disabled={optBusy || !!analysisUnavailable}
+          <Button variant={needsConfig ? "soft" : "accent"} className={needsConfig ? HERO_SOFT : undefined} onClick={relaunch ? () => document.getElementById('antes-de-publicar')?.scrollIntoView({ behavior: 'smooth' }) : optimize} disabled={!relaunch && (optBusy || !!analysisUnavailable)}
             aria-describedby={analysisUnavailable ? "campaign-analysis-hint" : undefined}>
-            {optBusy ? <Spinner /> : <Sparkles size={15} />} {optBusy ? 'Analizando…' : 'Analizar campañas activas'}
+            {optBusy ? <Spinner /> : <Sparkles size={15} />} {optBusy ? 'Analizando…' : relaunch ? 'Preparar los próximos anuncios' : 'Analizar campañas activas'}
           </Button>
           <Button variant={summary.error ? "accent" : "soft"} className={summary.error ? undefined : HERO_SOFT} onClick={refresh} disabled={isFetching}>{isFetching ? 'Actualizando…' : 'Actualizar datos'}</Button>
           <Button variant={needsConfig ? "accent" : "soft"} className={needsConfig ? undefined : HERO_SOFT} onClick={() => setShowCfg((v) => !v)} aria-expanded={showCfg}>
@@ -195,6 +197,8 @@ export default function Campanas() {
         </WorkspaceSectionHeading>
         {live ? <MonthSummary summary={summary} onSetBudget={openCfg} /> : <p className="text-sm text-zinc-500">{summary.error ? 'El gasto y las consultas aparecerán cuando Meta vuelva a responder.' : 'Asigna la cuenta publicitaria en «Presupuesto y cuenta», arriba, para ver el gasto y las consultas.'}</p>}
       </section>
+
+      <CampaignReview client={client} live={live} />
 
       <PaidAdsPanel client={client} campaigns={campaigns} />
 
