@@ -54,6 +54,7 @@ async function abrirSesionLocal(d) {
 }
 
 export const api = {
+  health: () => req('/api/health'),
   claudeCredit: () => req('/api/pooledge/claude-credit?client=losetaschile'),
   saveClaudeCredit: (body) => req('/api/pooledge/claude-credit?client=losetaschile', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),

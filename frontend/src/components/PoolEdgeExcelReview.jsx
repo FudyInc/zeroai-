@@ -71,6 +71,8 @@ export default function PoolEdgeExcelReview({ client }) {
   const orders = data?.orders ?? data?.issues.map(({ order_id, reason }) => ({
     order_id, reason, status: 'review', history: [],
   }))
+  const toReview = orders?.filter(({ status }) => status === 'review').length
+  const queued = orders?.filter(({ status }) => status === 'queued').length
   const empty = data?.orders ? 'Aún no hay presupuestos registrados.' : 'Sin discrepancias en la última revisión.'
 
   return <section aria-labelledby="excel-review-heading">
@@ -81,14 +83,14 @@ export default function PoolEdgeExcelReview({ client }) {
         El informe del Excel está fuera de servicio.
         <Button variant="soft" onClick={() => refetch()}>Reintentar</Button>
       </div>}
-      {data && !error && <>
-        <p className="text-xs text-zinc-600">
-          Última revisión del importador · <Timestamp at={data.updated_at} />
-        </p>
+      {data && !error && <details>
+        <summary className="w-fit cursor-pointer rounded text-sm text-zinc-600 focus-visible:outline focus-visible:outline-offset-2">
+          {orders.length} {orders.length === 1 ? 'presupuesto' : 'presupuestos'}{toReview > 0 && ` · ${toReview} por revisar`}{queued > 0 && ` · ${queued} en cola`} · revisado el <Timestamp at={data.updated_at} />
+        </summary>
         {orders.length ? <ul className="divide-y divide-champagne/50">
           {orders.map(order => <OrderRow key={order.order_id} order={order} />)}
         </ul> : <p className="text-sm">{empty}</p>}
-      </>}
+      </details>}
     </Card>
   </section>
 }
