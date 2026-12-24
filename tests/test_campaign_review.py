@@ -221,10 +221,9 @@ class BackendTest(unittest.TestCase):
 
     def test_timeout_counts_against_the_cap(self):
         import anthropic
-        import httpx
         with tempfile.TemporaryDirectory() as tmp, \
              mock.patch.dict(os.environ, {"ZERO_CONSUMO_LLM_PATH": os.path.join(tmp, "c.jsonl")}):
-            error = anthropic.APITimeoutError(request=httpx.Request("POST", "https://api.anthropic.com"))
+            error = anthropic.APITimeoutError(request=mock.Mock())
             backend = self._backend(mock.Mock(side_effect=error))
             with self.assertRaises(MotorCaido) as exc:
                 backend.complete("s", "u")
