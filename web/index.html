@@ -13,13 +13,14 @@
     <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
     <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&amp;display=swap" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./neu.css" />
   </head>
   <body>
-    <header class="topbar">
+    <header class="topbar neu-line-b">
       <a class="brand" href="#top" aria-label="ZeroAI inicio">
         <b>ZER<span class="logo-mark" aria-hidden="true"></span></b><i>AI</i>
       </a>
-      <button type="button" class="nav-toggle" id="navToggle" aria-controls="mainNav" aria-expanded="false">
+      <button type="button" class="nav-toggle neu neu-control neu-active-sink" id="navToggle" aria-controls="mainNav" aria-expanded="false">
         Menú <span aria-hidden="true"></span>
       </button>
       <nav class="nav" id="mainNav" aria-label="Navegación principal">
@@ -29,7 +30,7 @@
         <a href="#precios">Planes</a>
         <a href="#faq">Preguntas</a>
       </nav>
-      <button class="topbar-cta" type="button" data-chat-open>Hablar con Fernanda &rarr;</button>
+      <button class="topbar-cta neu neu-control neu-active-sink neu-tint ink-key" type="button" data-chat-open>Hablar con Fernanda &rarr;</button>
     </header>
 
     <div class="page-shell">
@@ -39,49 +40,49 @@
             <h1>Tu WhatsApp,<br />bien atendido<em>.</em></h1>
             <p>Un agente de IA responde las preguntas de tus clientes con tu catálogo. Si alguien pide una cotización especial, te avisa y te pasa la conversación.</p>
             <div class="hero-actions">
-              <button class="btn btn-accent cta-chat" type="button" data-chat-open>
+              <button class="btn btn-accent cta-chat neu neu-control neu-active-sink neu-tint ink-key" type="button" data-chat-open>
                 Hablar con Fernanda <span class="cta-arrow" aria-hidden="true">→</span>
               </button>
-              <a class="btn btn-soft" href="#precios">Ver precios</a>
+              <a class="btn btn-soft neu neu-control neu-active-sink" href="#precios">Ver precios</a>
             </div>
           </div>
-          <figure class="example" id="agentes">
+          <figure class="example neu" id="agentes">
             <figcaption>Así contestaría <span>Ejemplo ficticio</span></figcaption>
-            <div class="examples" role="group" aria-label="Elige un ejemplo por rubro" hidden>
-              <button type="button" aria-pressed="true">Pastelería</button>
-              <button type="button" aria-pressed="false">Tienda</button>
-              <button type="button" aria-pressed="false">Taller</button>
+            <div class="examples neu-pressed key-rail" role="group" aria-label="Elige un ejemplo por rubro" hidden>
+              <button class="neu neu-control neu-active-sink" type="button" aria-pressed="true">Pastelería</button>
+              <button class="neu neu-control neu-active-sink" type="button" aria-pressed="false">Tienda</button>
+              <button class="neu neu-control neu-active-sink" type="button" aria-pressed="false">Taller</button>
             </div>
-            <div class="chat-preview">
-              <div class="preview-head">
+            <div class="chat-preview neu-pressed">
+              <div class="preview-head neu-line-b">
                 <span class="logo-mark" aria-hidden="true"></span>
                 <div><strong id="shopName">Pastelería Nube</strong><small>Agente de WhatsApp</small></div>
-                <button id="replay" type="button" aria-label="Repetir conversación" title="Repetir conversación">
+                <button class="neu neu-control neu-active-sink" id="replay" type="button" aria-label="Repetir conversación" title="Repetir conversación">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
                 </button>
               </div>
               <div class="conversation" aria-live="polite">
                 <div class="exchange" data-shop="Pastelería Nube" data-item="Torta de chocolate · 20 personas" data-special="Logo personalizado" data-reason="Pide una torta con diseño personalizado para 20 personas." data-notice="Te piden cotizar una torta de chocolate con un logo. Revisa el diseño con el cliente.">
-                  <p>¡Hola! ¿Cuánto sale la torta de chocolate para 20?</p>
-                  <p>¡Hola! La torta para 20 personas cuesta <strong>$32.000</strong>.</p>
-                  <p>¿Y si le agregamos el logo de mi empresa?</p>
-                  <p>Ese diseño se cotiza aparte. Te paso con el equipo para revisar el logo y darte el valor.</p>
+                  <p class="neu neu-tile">¡Hola! ¿Cuánto sale la torta de chocolate para 20?</p>
+                  <p class="neu neu-tile">¡Hola! La torta para 20 personas cuesta <strong>$32.000</strong>.</p>
+                  <p class="neu neu-tile">¿Y si le agregamos el logo de mi empresa?</p>
+                  <p class="neu neu-tile">Ese diseño se cotiza aparte. Te paso con el equipo para revisar el logo y darte el valor.</p>
                 </div>
                 <div class="exchange" aria-hidden="true" data-shop="Tienda Orilla" data-item="Bolso de lino" data-special="Bordado por encargo" data-reason="Solicita un presupuesto por 30 bolsos bordados." data-notice="Necesitan 30 bolsos con bordado. Confirma el diseño para preparar la cotización.">
-                  <p>Hola, ¿cuánto vale el bolso de lino?</p>
-                  <p>¡Hola! El bolso de lino cuesta <strong>$18.000</strong>.</p>
-                  <p>¿Me cotizas 30 con bordado?</p>
-                  <p>Claro. Te paso con el equipo para cotizar el bordado y la cantidad que necesitas.</p>
+                  <p class="neu neu-tile">Hola, ¿cuánto vale el bolso de lino?</p>
+                  <p class="neu neu-tile">¡Hola! El bolso de lino cuesta <strong>$18.000</strong>.</p>
+                  <p class="neu neu-tile">¿Me cotizas 30 con bordado?</p>
+                  <p class="neu neu-tile">Claro. Te paso con el equipo para cotizar el bordado y la cantidad que necesitas.</p>
                 </div>
                 <div class="exchange" aria-hidden="true" data-shop="Taller Pedal" data-item="Ajuste de frenos" data-special="Cambio de piezas" data-reason="La bicicleta tiene un ruido que requiere revisión antes de cotizar." data-notice="Un cliente consulta por un ruido al frenar. Coordina la revisión antes de cotizar.">
-                  <p>¿Cuánto cuesta ajustar los frenos de mi bici?</p>
-                  <p>El ajuste de frenos cuesta <strong>$12.000</strong>.</p>
-                  <p>Hace un ruido fuerte. ¿Habrá que cambiar piezas?</p>
-                  <p>Hay que revisar la bici para saberlo. Te paso con el taller para que te orienten.</p>
+                  <p class="neu neu-tile">¿Cuánto cuesta ajustar los frenos de mi bici?</p>
+                  <p class="neu neu-tile">El ajuste de frenos cuesta <strong>$12.000</strong>.</p>
+                  <p class="neu neu-tile">Hace un ruido fuerte. ¿Habrá que cambiar piezas?</p>
+                  <p class="neu neu-tile">Hay que revisar la bici para saberlo. Te paso con el taller para que te orienten.</p>
                 </div>
               </div>
             </div>
-            <button class="btn demo-contact" type="button" data-chat-open data-example>
+            <button class="btn demo-contact neu neu-control neu-active-sink neu-tint gold-key" type="button" data-chat-open data-example>
               Quiero esto en mi negocio <span aria-hidden="true">→</span>
             </button>
           </figure>
@@ -93,7 +94,7 @@
             <p>Nos mandas tu catálogo y tus preguntas frecuentes en Excel o CSV, con las columnas que ya usas. Antes de activar el agente, probamos qué puede responder y cuándo debe avisarte.</p>
           </div>
           <div class="catalog" data-reveal>
-            <div class="source">
+            <div class="source neu">
               <div class="sheet-heading">
                 <strong id="catalogShop">Pastelería Nube</strong>
                 <span>Catálogo ficticio</span>
@@ -104,7 +105,7 @@
                   <tr>
                     <th scope="row" id="catalogItem">Torta de chocolate · 20 personas</th>
                     <td>
-                      <label class="price-field">
+                      <label class="price-field neu-pressed neu-field neu-control">
                         <span aria-hidden="true">$</span>
                         <input id="samplePrice" type="text" inputmode="numeric" autocomplete="off"
                           aria-label="Precio de ejemplo en pesos chilenos" aria-describedby="priceHelp" value="32.000" />
@@ -116,9 +117,9 @@
                 </tbody>
               </table>
               <p id="priceHelp" role="status">Prueba otro precio y mira cómo cambia la respuesta.</p>
-              <button id="resetPrice" class="is-off" type="button">Restaurar precio</button>
+              <button id="resetPrice" class="is-off neu neu-control neu-active-sink" type="button">Restaurar precio</button>
             </div>
-            <figure class="reply">
+            <figure class="reply neu neu-tint ink-panel">
               <figcaption>Así responde el agente</figcaption>
               <blockquote id="sampleReply" aria-live="polite" aria-atomic="true">¡Hola! La torta para 20 personas cuesta <strong>$32.000</strong>.</blockquote>
               <a href="#agentes">Ver en el chat <span aria-hidden="true">↑</span></a>
@@ -133,17 +134,17 @@
               <p>Recibes un aviso por WhatsApp. En tu bandeja ves qué pidió el cliente y por qué necesita ayuda. Desde ahí puedes tomar la conversación.</p>
               <a href="#agentes">Probar otro ejemplo <span aria-hidden="true">↑</span></a>
             </div>
-            <div class="mockup" data-reveal>
-              <div class="inbox">
-                <div class="inbox-head"><strong>Bandeja</strong><span>Ejemplo ficticio</span></div>
-                <div class="tags"><span>Cliente</span><span>Persona</span><span>Cotización</span></div>
+            <div class="mockup neu-pressed" data-reveal>
+              <div class="inbox neu neu-tile">
+                <div class="inbox-head neu-line-b"><strong>Bandeja</strong><span>Ejemplo ficticio</span></div>
+                <div class="tags"><span class="neu-pressed neu-control">Cliente</span><span class="neu-pressed neu-control">Persona</span><span class="neu-pressed neu-control">Cotización</span></div>
                 <h3 id="handoffShop">Pastelería Nube</h3>
                 <p id="handoffStatus" role="status">Esperando a una persona</p>
                 <blockquote id="customerRequest"></blockquote>
                 <div class="reason"><strong>Motivo de la derivación</strong><p id="reason"></p></div>
-                <button type="button" class="btn btn-accent" id="takeChat" aria-pressed="false">Tomar la conversación</button>
+                <button type="button" class="btn btn-accent neu neu-control neu-active-sink neu-tint ink-key" id="takeChat" aria-pressed="false">Tomar la conversación</button>
               </div>
-              <div class="notice">
+              <div class="notice neu neu-tile">
                 <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26 21H6l3-5v-5a7 7 0 0 1 14 0v5zM13 25a3 3 0 0 0 6 0"/></svg>
                 <div><strong>Aviso al dueño por WhatsApp</strong><p id="ownerMessage"></p></div>
               </div>
@@ -155,9 +156,9 @@
           <div class="roles">
             <h2>¿Qué puede resolver hoy?</h2>
             <div data-reveal>
-              <article><h3>Ventas</h3><span>Disponible</span><p>Responde cuánto cuesta un producto y avisa si hace falta preparar un presupuesto.</p></article>
-              <article><h3>Atención al cliente</h3><span>Disponible</span><p>Explica las condiciones de cambio o despacho que le compartas. Si falta información, pide ayuda a tu equipo.</p></article>
-              <article><h3>Reactivación</h3><span>Próximamente</span><p>Volver a contactar a clientes anteriores.</p></article>
+              <article class="neu"><h3>Ventas</h3><span class="neu-pressed neu-control">Disponible</span><p>Responde cuánto cuesta un producto y avisa si hace falta preparar un presupuesto.</p></article>
+              <article class="neu"><h3>Atención al cliente</h3><span class="neu-pressed neu-control">Disponible</span><p>Explica las condiciones de cambio o despacho que le compartas. Si falta información, pide ayuda a tu equipo.</p></article>
+              <article class="neu"><h3>Reactivación</h3><span class="neu-pressed neu-control">Próximamente</span><p>Volver a contactar a clientes anteriores.</p></article>
             </div>
           </div>
         </section>
@@ -169,18 +170,18 @@
           </div>
           <div class="volume-guide" id="volumeGuide">
             <h3 id="volumeTitle">¿Cuántas conversaciones recibes al mes?</h3>
-            <div role="group" aria-labelledby="volumeTitle">
-              <button type="button" data-volume="all" aria-pressed="true">Ver todos</button>
-              <button type="button" data-volume="200" aria-pressed="false">Hasta 200</button>
-              <button type="button" data-volume="600" aria-pressed="false">201 a 600</button>
-              <button type="button" data-volume="1200" aria-pressed="false">601 a 1.200</button>
-              <button type="button" data-volume="custom" aria-pressed="false">Más de 1.200</button>
+            <div class="neu-pressed key-rail" role="group" aria-labelledby="volumeTitle">
+              <button class="neu neu-control neu-active-sink" type="button" data-volume="all" aria-pressed="true">Ver todos</button>
+              <button class="neu neu-control neu-active-sink" type="button" data-volume="200" aria-pressed="false">Hasta 200</button>
+              <button class="neu neu-control neu-active-sink" type="button" data-volume="600" aria-pressed="false">201 a 600</button>
+              <button class="neu neu-control neu-active-sink" type="button" data-volume="1200" aria-pressed="false">601 a 1.200</button>
+              <button class="neu neu-control neu-active-sink" type="button" data-volume="custom" aria-pressed="false">Más de 1.200</button>
             </div>
             <p id="volumeResult" role="status"></p>
           </div>
           <p class="pricing-currency">Precios en <strong>CLP + IVA</strong> · Implementación obligatoria</p>
           <div class="pricing-grid">
-            <article class="featured" data-cap="200">
+            <article class="featured neu neu-tint ink-panel" data-cap="200">
               <h3>Pymes <span>Para empezar</span></h3>
               <p>Para negocios pequeños que reciben consultas a diario.</p>
               <div class="price">$79.000 <small>/ mes</small></div>
@@ -192,9 +193,9 @@
                 <li>Derivación a una persona</li>
                 <li>Ajustes mensuales simples</li>
               </ul>
-              <button class="btn" type="button" data-chat-open data-plan="Pymes">Consultar Pymes <span aria-hidden="true">↗</span></button>
+              <button class="btn neu neu-control neu-active-sink neu-tint gold-key" type="button" data-chat-open data-plan="Pymes">Consultar Pymes <span aria-hidden="true">↗</span></button>
             </article>
-            <article data-cap="600">
+            <article class="neu" data-cap="600">
               <h3>Esencial</h3>
               <p>Para negocios que ya superan el cupo de Pymes.</p>
               <div class="price">$149.000 <small>/ mes</small></div>
@@ -203,9 +204,9 @@
                 <li>Hasta 600 conversaciones al mes</li>
                 <li>Catálogo más amplio que en Pymes</li>
               </ul>
-              <button class="btn" type="button" data-chat-open data-plan="Esencial">Consultar Esencial <span aria-hidden="true">↗</span></button>
+              <button class="btn neu neu-control neu-active-sink" type="button" data-chat-open data-plan="Esencial">Consultar Esencial <span aria-hidden="true">↗</span></button>
             </article>
-            <article data-cap="1200">
+            <article class="neu" data-cap="1200">
               <h3>Ventas</h3>
               <p>Para acompañar a tus clientes desde la consulta hasta la venta.</p>
               <div class="price">$249.000 <small>/ mes</small></div>
@@ -215,9 +216,9 @@
                 <li>Derivación de cotizaciones a tu equipo y seguimiento</li>
                 <li>Informe de preguntas que el agente no supo responder</li>
               </ul>
-              <button class="btn" type="button" data-chat-open data-plan="Ventas">Consultar Ventas <span aria-hidden="true">↗</span></button>
+              <button class="btn neu neu-control neu-active-sink" type="button" data-chat-open data-plan="Ventas">Consultar Ventas <span aria-hidden="true">↗</span></button>
             </article>
-            <article data-cap="custom">
+            <article class="neu" data-cap="custom">
               <h3>A medida</h3>
               <p>Para negocios con procesos y sistemas propios.</p>
               <div class="price"><small class="from">Desde</small> $450.000 <small>/ mes</small></div>
@@ -227,7 +228,7 @@
                 <li>Cotizador personalizado</li>
                 <li>Configuración según tu proceso</li>
               </ul>
-              <button class="btn" type="button" data-chat-open data-plan="A medida">Pedir propuesta <span aria-hidden="true">↗</span></button>
+              <button class="btn neu neu-control neu-active-sink" type="button" data-chat-open data-plan="A medida">Pedir propuesta <span aria-hidden="true">↗</span></button>
             </article>
           </div>
           <div class="terms">
@@ -242,7 +243,7 @@
           </div>
 
           <div class="faq-list" data-reveal>
-            <article class="faq-item">
+            <article class="faq-item neu neu-state-sink">
               <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-1">
                 <span>¿Qué necesitan para configurar mi agente?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
@@ -252,7 +253,7 @@
               </div>
             </article>
 
-            <article class="faq-item">
+            <article class="faq-item neu neu-state-sink">
               <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-2">
                 <span>¿Qué incluye la implementación?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
@@ -262,7 +263,7 @@
               </div>
             </article>
 
-            <article class="faq-item">
+            <article class="faq-item neu neu-state-sink">
               <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-3">
                 <span>¿Qué pasa si llego al límite de conversaciones?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
@@ -272,7 +273,7 @@
               </div>
             </article>
 
-            <article class="faq-item">
+            <article class="faq-item neu neu-state-sink">
               <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-4">
                 <span>¿Hay otros cargos además del plan?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
@@ -282,7 +283,7 @@
               </div>
             </article>
 
-            <article class="faq-item">
+            <article class="faq-item neu neu-state-sink">
               <button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-5">
                 <span>¿Puedo conectar mi agenda o Instagram con Pymes?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
@@ -294,14 +295,14 @@
           </div>
         </section>
 
-        <section class="diagnostic-section" id="diagnostico">
+        <section class="diagnostic-section neu neu-tint ink-panel" id="diagnostico">
           <h2>¿Empezamos?</h2>
           <p>Con tu catálogo y tus preguntas frecuentes podemos preparar tu agente en horas. Probamos las respuestas antes de activarlo.</p>
-          <button type="button" class="btn demo-contact" data-chat-open>Hablar con Fernanda <span aria-hidden="true">→</span></button>
+          <button type="button" class="btn demo-contact neu neu-control neu-active-sink neu-tint gold-key" data-chat-open>Hablar con Fernanda <span aria-hidden="true">→</span></button>
         </section>
       </main>
 
-      <footer class="site-footer">
+      <footer class="site-footer neu-line-t">
         <div class="footer-top">
           <div class="footer-brand">
             <a class="brand" href="#top" aria-label="ZeroAI inicio">
@@ -327,34 +328,34 @@
         </div>
 
         <details id="moreContact">
-          <summary>Recibir una recomendación por correo</summary>
-            <form class="diagnostic-form" id="diagnosticForm">
+          <summary class="neu neu-control neu-active-sink">Recibir una recomendación por correo</summary>
+            <form class="diagnostic-form neu" id="diagnosticForm">
               <label>
                 Nombre
-                <input name="name" autocomplete="name" required placeholder="Tu nombre" />
+                <input class="neu-pressed neu-field neu-control" name="name" autocomplete="name" required placeholder="Tu nombre" />
               </label>
               <label>
                 Correo electrónico
-                <input name="email" type="email" autocomplete="email" required placeholder="nombre@empresa.com" />
+                <input class="neu-pressed neu-field neu-control" name="email" type="email" autocomplete="email" required placeholder="nombre@empresa.com" />
               </label>
               <label>
                 Empresa
-                <input name="company" autocomplete="organization" required placeholder="Tu empresa" />
+                <input class="neu-pressed neu-field neu-control" name="company" autocomplete="organization" required placeholder="Tu empresa" />
               </label>
               <label>
                 Qu&eacute; vendes
-                <input name="offer" required placeholder="Por ejemplo, muebles a medida" />
+                <input class="neu-pressed neu-field neu-control" name="offer" required placeholder="Por ejemplo, muebles a medida" />
               </label>
               <label class="wide">
                 ¿A quién atiendes y qué consultas recibes?
-                <textarea
+                <textarea class="neu-pressed neu-field neu-control"
                   name="segment"
                   rows="4"
                   required
                   placeholder="Atendemos a familias que preguntan por medidas y envíos. Recibimos unas 150 consultas al mes."
                 ></textarea>
               </label>
-              <button class="btn btn-accent wide" type="submit">Solicitar recomendación</button>
+              <button class="btn btn-accent wide neu neu-control neu-active-sink neu-tint ink-key" type="submit">Solicitar recomendación</button>
               <p class="form-note wide" id="formNote" role="status">Te contactamos al correo que dejes. Sin compromiso.</p>
               <p class="legal-consent wide">
                 Al enviar, aceptas nuestra
@@ -373,17 +374,17 @@
       </footer>
     </div>
 
-    <button class="chat-fab" id="chatFab" type="button" aria-label="Solicitar contacto con Fernanda">
+    <button class="chat-fab neu neu-control neu-active-sink neu-tint ink-key" id="chatFab" type="button" aria-label="Solicitar contacto con Fernanda">
       <span class="logo-mark"></span>
     </button>
 
-    <aside class="chat-widget" id="chatWidget" hidden aria-label="Chat con Fernanda de ZeroAI">
+    <aside class="chat-widget neu" id="chatWidget" hidden aria-label="Chat con Fernanda de ZeroAI">
       <header class="chat-head">
         <div>
           <strong>Habla con Fernanda</strong>
           <span class="chat-status">Solicitud de contacto</span>
         </div>
-        <button class="chat-close" id="chatClose" type="button" aria-label="Cerrar chat">&times;</button>
+        <button class="chat-close neu neu-control neu-active-sink" id="chatClose" type="button" aria-label="Cerrar chat">&times;</button>
       </header>
       <span class="chat-progress" aria-hidden="true"></span>
 
@@ -391,12 +392,12 @@
         <form class="chat-form" id="chatForm">
           <p class="chat-intro">Deja tus datos para que podamos contactarte por WhatsApp.</p>
           <div class="chat-row">
-            <input name="firstName" placeholder="Nombre" autocomplete="given-name" required />
-            <input name="lastName" placeholder="Apellido" autocomplete="family-name" required />
+            <input class="neu-pressed neu-field neu-control" name="firstName" placeholder="Nombre" autocomplete="given-name" required />
+            <input class="neu-pressed neu-field neu-control" name="lastName" placeholder="Apellido" autocomplete="family-name" required />
           </div>
-          <input name="email" type="email" placeholder="Correo" autocomplete="email" required />
+          <input class="neu-pressed neu-field neu-control" name="email" type="email" placeholder="Correo" autocomplete="email" required />
           <div class="chat-row phone">
-            <select name="prefix" aria-label="C&oacute;digo de pa&iacute;s">
+            <select class="neu-pressed neu-field neu-control" name="prefix" aria-label="C&oacute;digo de pa&iacute;s">
               <option value="+56" selected>&#127464;&#127473; +56</option>
               <option value="+54">&#127462;&#127479; +54</option>
               <option value="+52">&#127474;&#127485; +52</option>
@@ -404,12 +405,12 @@
               <option value="+51">&#127477;&#127466; +51</option>
               <option value="+1">&#127482;&#127480; +1</option>
             </select>
-            <input name="phone" type="tel" pattern=".*[0-9].*" placeholder="Tel&eacute;fono" autocomplete="tel-national" required />
+            <input class="neu-pressed neu-field neu-control" name="phone" type="tel" pattern=".*[0-9].*" placeholder="Tel&eacute;fono" autocomplete="tel-national" required />
           </div>
           <p class="legal-consent">Al enviar, aceptas nuestra
             <a href="./privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a>.
           </p>
-          <button class="btn btn-accent chat-start" type="submit">Solicitar contacto</button>
+          <button class="btn btn-accent chat-start neu neu-control neu-active-sink neu-tint gold-key" type="submit">Solicitar contacto</button>
         </form>
         <p class="form-note" id="chatNote" role="status"></p>
       </div>

@@ -1,0 +1,279 @@
+/* Tema neu de ZeroAI. Portado desde frontend/src/index.css (PR 128).
+   La capa de diseño original mantiene la tipografía y la distribución. */
+@property --neu-surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: oklch(0.92 0.005 250);
+}
+@property --neu-distance {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 12px;
+}
+@property --neu-blur {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 24px;
+}
+@property --neu-depth {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@property --neu-shade {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.1;
+}
+@property --neu-face {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.03;
+}
+@property --neu-light-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 315deg;
+}
+@property --neu-radius {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 16px;
+}
+@property --neu-alpha {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.55;
+}
+@property --neu-dir {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@property --neu-glint {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.25;
+}
+@property --neu-highlight {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.3;
+}
+
+:root {
+  --neu-surface: oklch(0.925 0.005 106);
+  --neu-distance: 12px;
+  --neu-blur: 24px;
+  --neu-depth: 1;
+  --neu-shade: 0.1;
+  --neu-face: 0.03;
+  --neu-light-angle: 315deg;
+  --neu-radius: 18px;
+  --neu-corner: round;
+  --neu-alpha: 0.55;
+  --neu-dir: 1;
+  --neu-glint: 0.25;
+  --neu-highlight: 0.9;
+  --neu-ring-width: 2px;
+  --neu-ring-offset: 2px;
+  --neu-ease-press: 100ms cubic-bezier(0.55, 0.055, 0.675, 0.19);
+  --neu-ease-release: 250ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  --gold-deep: #71511a;
+  --zinc-500: #585851;
+  --zinc-400: #605f59;
+}
+.dark {
+  --neu-surface: oklch(0.245 0.004 286);
+  --neu-shade: 0.07;
+  --neu-highlight: 0.45;
+  --neu-knob: oklch(0.36 0.006 286);   /* tecla activa de las pestañas: el pack la pone casi blanca */
+}
+
+:where(.neu, .neu-pressed, .neu-convex, .neu-concave) {
+  border: none;
+  transition: none;
+}
+.neu, .neu-pressed, .neu-concave, .neu-convex {
+  --_dark: oklch(from var(--neu-surface) calc(l - var(--neu-shade-dark, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6)) c h / var(--neu-alpha));
+  --_light: oklch(from var(--neu-surface) calc(l + var(--neu-shade-light, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6)) calc(c * clamp(0, (1 - (l + var(--neu-shade-light, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6))) * 1000, 1)) h / var(--neu-alpha));
+  --_drop: var(--neu-drop, oklch(from var(--neu-surface) calc(l * 0.15) c h / min(1, var(--neu-alpha) * var(--neu-shade-dark, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6) / max(l * 0.85, 0.01))));
+  --_face-dark: oklch(from var(--neu-surface) calc(l - var(--neu-face)) c h);
+  --_face-light: oklch(from var(--neu-surface) calc(l + var(--neu-face)) c h);
+  --_x: calc(var(--neu-distance) * var(--neu-depth) * var(--_lift, 1) * -1 * sin(var(--neu-light-angle)));
+  --_y: calc(var(--neu-distance) * var(--neu-depth) * var(--_lift, 1) * cos(var(--neu-light-angle)));
+  --_blur: calc(var(--neu-blur) * var(--neu-depth) * var(--_lift, 1));
+  --_gx: calc(1px * sin(var(--neu-light-angle)));
+  --_gy: calc(-1px * cos(var(--neu-light-angle)));
+  --_glint: oklch(from var(--neu-surface) 0.97 c h / calc(clamp(0, (0.62 - l) * 3, 1) * 0.3 * var(--neu-glint) * min(1, var(--neu-alpha) * 1000)));
+}
+.neu, .neu-pressed, .neu-concave, .neu-convex {
+  border-radius: var(--neu-radius);
+  corner-shape: var(--neu-corner);
+  background: var(--neu-surface);
+  box-shadow: var(--_x) var(--_y) var(--_blur) var(--_dark), calc(var(--_x) * -1) calc(var(--_y) * -1) var(--_blur) oklch(from var(--_light) l c h / calc(alpha * var(--neu-highlight))), inset var(--_gx) var(--_gy) 0 var(--_glint);
+}
+.neu-pressed {
+  box-shadow: inset var(--_x) var(--_y) var(--_blur) var(--_dark), inset calc(var(--_x) * -1) calc(var(--_y) * -1) var(--_blur) var(--_light), inset calc(var(--_gx) * -1) calc(var(--_gy) * -1) 0 var(--_glint);
+}
+.neu-field {
+  --neu-edge: oklch(from var(--neu-surface) calc(l - 0.23) c h);
+  border: 1px solid color-mix(in oklch, var(--neu-edge) 30%, var(--neu-surface));
+}
+.neu-line, .neu-line-b, .neu-line-t {
+  --_line-dark: oklch(from var(--neu-surface) calc(l - var(--neu-shade-dark, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6)) c h / 0.7);
+  --_line-light: oklch(from var(--neu-surface) calc(l + var(--neu-shade-light, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6)) calc(c * clamp(0, (1 - (l + var(--neu-shade-light, var(--neu-shade)) * clamp(1, 1.9 - l * 1.5, 1.6))) * 1000, 1)) h / 0.3);
+  --_line-w: clamp(1px, calc(var(--neu-distance) / 6), 4px);
+}
+.neu-line {
+  height: var(--_line-w);
+  background: linear-gradient(var(--_line-dark) 15%, var(--_line-light) 85%);
+  border-radius: calc(infinity * 1px);
+  corner-shape: var(--neu-corner);
+}
+.neu-line[data-orientation="vertical"], .neu-line[aria-orientation="vertical"] {
+  width: var(--_line-w);
+  height: auto;
+  background: linear-gradient(to right, var(--_line-dark) 15%, var(--_line-light) 85%);
+}
+.neu-line-b, .neu-line-t {
+  background-image: linear-gradient(var(--_line-dark) 15%, var(--_line-light) 85%);
+  background-size: 100% var(--_line-w);
+  background-repeat: no-repeat;
+}
+.neu-line-b {
+  background-position: 0 100%;
+}
+.neu-line-t {
+  background-position: 0 0;
+}
+.neu-concave {
+  background: linear-gradient(var(--neu-light-angle), var(--_face-light), var(--_face-dark));
+}
+.neu-convex {
+  background: linear-gradient(var(--neu-light-angle), var(--_face-dark), var(--_face-light));
+}
+.neu-convex:is(.neu-active-sink:active, .neu-state-sink:is([data-state="checked"], [data-state="on"], [data-state="open"], [aria-pressed="true"], [aria-current="page"])) {
+  background: linear-gradient(var(--neu-light-angle), var(--_face-light), var(--_face-dark));
+}
+.neu-active-sink, .neu-state-sink {
+  transition: box-shadow var(--neu-ease-release);
+}
+.neu-state-sink:has(> [aria-expanded="true"]), .neu-active-sink:active, .neu-state-sink[data-state="checked"], .neu-state-sink[data-state="on"], .neu-state-sink[data-state="open"], .neu-state-sink[aria-pressed="true"], .neu-state-sink[aria-current="page"] {
+  --_lift: 0.75;
+  transition: box-shadow var(--neu-ease-press);
+  box-shadow: inset var(--_x) var(--_y) var(--_blur) var(--_dark), inset calc(var(--_x) * -1) calc(var(--_y) * -1) var(--_blur) var(--_light), inset calc(var(--_gx) * -1) calc(var(--_gy) * -1) 0 var(--_glint);
+}
+.neu-tint { --_dark: rgba(50, 52, 44, 0.34); --_light: rgba(255, 255, 255, 0.8); }
+.dark .neu-tint { --_dark: rgba(0, 0, 0, 0.5); --_light: rgba(255, 255, 255, 0.05); }
+.neu-tint:active, .dark .neu-tint:active { --_dark: rgba(0, 0, 0, 0.4); --_light: rgba(255, 255, 255, 0.08); }
+
+/* Escalas y tintes de la landing */
+.topbar, .preview-head, .inbox-head, .site-footer { border: 0; }
+.neu-control { --neu-depth: .45; --neu-radius: 12px; }
+.neu-tile { --neu-depth: .55; --neu-radius: 14px; }
+.neu-tint { color: var(--brand-ink); }
+.gold-key { --neu-surface: #ebc478; }
+.ink-key, .ink-panel { --neu-surface: var(--brand-ink); color: white; }
+.ink-panel .gold-key { --_dark: #111a; --_light: #ffffff18; }
+.btn, .topbar-cta, #replay, .chat-fab, .chat-close, .nav-toggle { --neu-radius: 999px; }
+.btn-soft { color: var(--brand-ink); }
+.neu-active-sink:hover { transform: none; filter: brightness(1.025); }
+.neu-active-sink:active { filter: none; transform: none; }
+.nav-toggle { padding-inline: 16px; }
+:focus-visible:not(#samplePrice), .price-field:focus-within {
+  outline: var(--neu-ring-width) solid var(--gold-deep);
+  outline-offset: var(--neu-ring-offset);
+}
+.ink-panel :focus-visible { outline-color: #f3d796; }
+.neu-field { color: var(--brand-ink); min-width: 0; }
+.neu-field::placeholder { opacity: 1; color: var(--zinc-500); }
+.price-field { color: var(--gold-deep); }
+.price-field input:focus-visible { outline: none; }
+.price-field:has([aria-invalid="true"]) { outline: 2px solid #893608; }
+#resetPrice { padding-inline: 16px; margin-top: 12px; text-decoration: none; }
+
+/* Pestañas y selector de volumen. La tecla elegida sobresale del riel. */
+.key-rail, .examples:not([hidden]) {
+  --neu-radius: 30px;
+  --neu-depth: .55;
+  padding: 7px;
+  gap: 5px;
+}
+.volume-guide .key-rail { width: fit-content; margin-inline: auto; }
+.key-rail button { --neu-radius: 24px; color: var(--brand); }
+.key-rail [aria-pressed="false"]:not(:active) {
+  --neu-alpha: 0;
+  background: transparent;
+}
+.key-rail button:hover { color: var(--gold-deep); }
+.key-rail [aria-pressed="true"] {
+  --neu-surface: #f3f2eb;
+  --_dark: #5d584948;
+  color: #694910;
+  font-weight: 700;
+}
+.example, .diagnostic-section { --neu-radius: 24px; }
+.chat-preview { --neu-depth: .45; }
+.exchange p { --neu-depth: .25; --neu-surface: #f5f5f0; }
+.exchange p:nth-of-type(odd) {
+  --neu-surface: var(--brand-ink);
+  --_dark: #32332d48;
+  --_light: #ffffff87;
+}
+.preview-head { padding: 12px 16px; }
+.catalog { gap: 24px; }
+.mockup { padding: 20px; }
+.notice { margin-top: 18px; }
+.roles article { padding: 24px; }
+.roles article + article { border: 0; }
+.tags span, .roles span { --neu-depth: .22; --neu-radius: 999px; }
+.tags span:last-child, .roles article:not(:last-child) span {
+  --neu-surface: #ede3cd;
+  color: #694910;
+}
+.pricing-grid { gap: 22px; }
+.pricing-grid .btn:not(.gold-key) { color: var(--brand-ink); }
+.pricing-grid .btn:not(.gold-key):hover { color: var(--gold-deep); }
+.pricing-grid ul { border-top-color: #1d1d1b30; }
+.featured ul { border-top-color: #fff4; }
+.faq-list { gap: 16px; }
+.faq-item { padding-inline: 22px; --neu-depth: .65; }
+.faq-icon::before, .faq-icon::after { background: var(--gold-deep); }
+#moreContact summary { width: fit-content; padding: 14px 18px; }
+.diagnostic-form, .legal-doc { padding: clamp(18px, 3vw, 36px); }
+.chat-widget { --neu-depth: 1.15; --_dark: #23251f52; }
+.chat-head { background: var(--neu-surface); color: var(--brand-ink); }
+.chat-close { color: var(--brand-ink); }
+.chat-status, .chat-foot { color: var(--zinc-600); }
+.chat-progress { background: var(--gold); height: 2px; }
+.chat-body { padding: 20px; }
+.chat-form { gap: 14px; }
+.chat-form input, .chat-form select { width: 100%; }
+.chat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chat-row.phone { grid-template-columns: 104px minmax(0, 1fr); }
+
+@media (max-width: 960px) {
+  .nav { background: var(--neu-surface); }
+  .volume-guide .key-rail { border-radius: 22px; }
+}
+@media (max-width: 640px) {
+  .example { width: 100%; }
+  .roles article, .roles article + article { padding: 16px; }
+  .roles article { grid-template-columns: 1fr; justify-items: start; gap: 10px; }
+  .mockup { padding: 12px; }
+  .faq-item { padding-inline: 16px; }
+  .key-rail button { padding-inline: 9px; }
+  .volume-guide .key-rail { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .volume-guide [data-volume="all"] { grid-column: 1 / -1; }
+  .chat-body { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .neu-active-sink, .neu-state-sink, .neu-active-sink:active,
+  .neu-state-sink:has(> [aria-expanded="true"]) { transition: none; }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .neu, .neu-pressed, .neu-convex, .neu-concave { outline: 1px solid currentColor; }
+  :focus-visible:not(#samplePrice), .price-field:focus-within { outline: 3px solid currentColor; }
+  [aria-pressed="true"], [aria-expanded="true"] { text-decoration: underline; }
+}
