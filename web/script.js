@@ -340,11 +340,20 @@ const clp = new Intl.NumberFormat("es-CL");
 
 const showReset = (visible) => resetPrice.classList.toggle("is-off", !visible);
 const setPriceError = (message) => {
-  samplePrice.toggleAttribute("aria-invalid", Boolean(message));
+  if (message) samplePrice.setAttribute("aria-invalid", "true");
+  else samplePrice.removeAttribute("aria-invalid");
   priceHelp.classList.toggle("is-error", Boolean(message));
   priceHelp.textContent = message || priceHint;
 };
-const PRICE_ERROR = "Solo números enteros, hasta 8 cifras.";
+const PRICE_ERROR = "Usa un número entero del 1 al 99.999.999.";
+
+const syncPriceField = () => {
+  const price = sampleReply.querySelector("strong").textContent.slice(1);
+  samplePrice.value = price;
+  samplePrice.placeholder = price;
+  setPriceError("");
+  showReset(price !== initialPrices[activeExample]);
+};
 
 const renderCatalog = () => {
   const exchange = exchanges[activeExample];
@@ -355,16 +364,16 @@ const renderCatalog = () => {
   const messages = exchange.querySelectorAll("p");
   document.querySelector("#customerRequest").textContent = messages[2].textContent;
   sampleReply.replaceChildren(...messages[1].cloneNode(true).childNodes);
-  samplePrice.value = sampleReply.querySelector("strong").textContent.slice(1);
-  setPriceError("");
-  showReset(samplePrice.value !== initialPrices[activeExample]);
+  syncPriceField();
 };
 
 samplePrice.addEventListener("focus", () => samplePrice.select());
 samplePrice.addEventListener("input", () => {
   const raw = samplePrice.value.trim().replace(/^\$\s*/, "");
+  if (raw !== samplePrice.value) samplePrice.value = raw;
   // Campo vacío mientras se escribe: no es un error todavía; al salir se repone el último precio.
   if (raw === "") {
+    showReset(samplePrice.placeholder !== initialPrices[activeExample]);
     setPriceError("");
     return;
   }
@@ -377,14 +386,14 @@ samplePrice.addEventListener("input", () => {
   }
   setPriceError("");
   const formatted = clp.format(amount);
+  samplePrice.placeholder = formatted;
   exchanges[activeExample].querySelector("strong").textContent = "$" + formatted;
   sampleReply.querySelector("strong").textContent = "$" + formatted;
   showReset(formatted !== initialPrices[activeExample]);
 });
-samplePrice.addEventListener("blur", () => {
-  // Al salir del campo siempre queda el último precio válido, ya formateado.
-  samplePrice.value = sampleReply.querySelector("strong").textContent.slice(1);
-  setPriceError("");
+samplePrice.addEventListener("blur", syncPriceField);
+samplePrice.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === "Escape") samplePrice.blur();
 });
 resetPrice.addEventListener("click", () => {
   exchanges[activeExample].querySelector("strong").textContent = "$" + initialPrices[activeExample];

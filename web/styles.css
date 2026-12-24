@@ -469,7 +469,8 @@ main > section:not(.hero, .legal-section) {
   background: #fff6df;
   color: #6e5115;
   font-size: 17px;
-  border-bottom: 2px solid var(--gold);
+  border: 2px solid transparent;
+  border-bottom-color: var(--gold);
   cursor: text;
 }
 .price-field svg { width: 16px; height: 16px; margin-left: 6px; }
@@ -494,8 +495,9 @@ main > section:not(.hero, .legal-section) {
   box-shadow: none;
   outline: none;
 }
-.price-field:focus-within { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
-.price-field:has([aria-invalid="true"]) { border-bottom-color: #b4532a; }
+.price-field input::placeholder { color: var(--gold-deep); opacity: 1; }
+.price-field:focus-within { border-color: var(--gold-deep); }
+.price-field:has([aria-invalid="true"]) { border-color: #b4532a; }
 #priceHelp { margin: 20px 0 0; line-height: 1.5; }
 #priceHelp.is-error { color: #9a4321; }
 /* «Restaurar precio» conserva su lugar aunque esté oculto: la tarjeta no cambia de alto. */
