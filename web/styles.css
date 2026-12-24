@@ -1,3 +1,4 @@
+@layer layout {
 :root {
   --ease: cubic-bezier(.23, 1, .32, 1);
   --brand: #353532;
@@ -15,7 +16,6 @@
   --zinc-500: #696963;
   --zinc-600: #52524f;
   --zinc-900: #18181b;
-  --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.04), 0 8px 24px -12px rgba(16, 24, 40, 0.08);
   --shadow-lift: 0 2px 6px rgba(16, 24, 40, 0.06), 0 18px 44px -16px rgba(16, 24, 40, 0.16);
 }
 
@@ -35,7 +35,7 @@ body {
   font-family: "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  background: #fafaf9;
+  background: var(--neu-surface, #e8e8e4);
 }
 
 a {
@@ -64,7 +64,7 @@ textarea {
   width: 100%;
   height: 84px;
   padding: 0 max(4%, (100% - 1200px) / 2);
-  background: #fafaf9f5;
+  background: var(--neu-surface, #e8e8e4);
   border-bottom: 1px solid var(--zinc-200);
 }
 
@@ -140,7 +140,6 @@ textarea {
   cursor: pointer;
   font-size: 14px;
   font-weight: 600;
-  transition: transform 150ms var(--ease), box-shadow 150ms var(--ease), filter 150ms var(--ease), background 150ms var(--ease);
 }
 
 .topbar-cta {
@@ -190,7 +189,6 @@ h1, h2 { text-wrap: balance; }
   padding: 24px;
   background: white;
   border-radius: 24px;
-  box-shadow: var(--shadow-card), inset 0 0 0 1px #19191412;
 }
 
 .example figcaption, .inbox-head {
@@ -383,7 +381,7 @@ h3 {
   color: var(--brand-ink);
 }
 
-h1 em { font-style: normal; color: var(--gold); }
+h1 em { font-style: normal; color: #946b24; }
 
 .hero-copy p {
   max-width: 47ch;
@@ -409,7 +407,7 @@ main > section:not(.hero, .legal-section) {
 }
 
 #sistema {
-  background: #efefec;
+  background: var(--neu-surface);
   margin-inline: min(-4cqw, (1200px - 100cqw) / 2);
   padding-inline: max(4cqw, (100cqw - 1200px) / 2);
 }
@@ -470,7 +468,6 @@ main > section:not(.hero, .legal-section) {
   color: #6e5115;
   font-size: 17px;
   border: 2px solid transparent;
-  border-bottom-color: var(--gold);
   cursor: text;
 }
 .price-field svg { width: 16px; height: 16px; margin-left: 6px; }
@@ -496,8 +493,6 @@ main > section:not(.hero, .legal-section) {
   outline: none;
 }
 .price-field input::placeholder { color: var(--gold-deep); opacity: 1; }
-.price-field:focus-within { border-color: var(--gold-deep); }
-.price-field:has([aria-invalid="true"]) { border-color: #b4532a; }
 #priceHelp { margin: 20px 0 0; line-height: 1.5; }
 #priceHelp.is-error { color: #9a4321; }
 /* «Restaurar precio» conserva su lugar aunque esté oculto: la tarjeta no cambia de alto. */
@@ -861,7 +856,6 @@ textarea {
   background: var(--white);
   color: var(--zinc-900);
   outline: none;
-  transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
 }
 
 input {
@@ -878,7 +872,6 @@ textarea {
 input:focus,
 textarea:focus {
   border-color: rgba(201, 164, 92, 0.62);
-  box-shadow: 0 0 0 4px rgba(216, 205, 176, 0.4);
 }
 
 .form-note {
@@ -888,7 +881,7 @@ textarea:focus {
 }
 
 .form-note.success {
-  color: #157347;
+  color: #225f41;
   font-weight: 700;
 }
 
@@ -1011,14 +1004,11 @@ textarea:focus {
   border: 0;
   border-radius: 999px;
   background: var(--brand-ink);
-  box-shadow: var(--shadow-card);
   cursor: pointer;
-  transition: transform 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 
 .chat-fab:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-card);
 }
 
 .chat-fab .logo-mark {
@@ -1037,7 +1027,6 @@ textarea:focus {
   border: 1px solid rgba(228, 228, 231, 0.9);
   border-radius: 16px;
   background: var(--white);
-  box-shadow: var(--shadow-card);
 }
 
 .chat-head {
@@ -1123,7 +1112,6 @@ textarea:focus {
 
 .chat-form select:focus {
   border-color: rgba(201, 164, 92, 0.62);
-  box-shadow: 0 0 0 4px rgba(216, 205, 176, 0.4);
 }
 
 .chat-start {
@@ -1369,4 +1357,5 @@ textarea:focus {
   }
 
 
+}
 }
