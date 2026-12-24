@@ -1161,9 +1161,12 @@ def suggest_ad(request: Request, client: str, ad_id: str):
         return improve_ad(z, item, CHILE["good_cpl_clp"], client)
 
     try:
-        result, mode = _agent_op(run)
+        result, mode = _agent_op(run, campaigns_client=client)
     except HTTPException:
         raise                       # 503 sin motor, tal cual
+    except MotorCaido as e:
+        logging.warning("Sugerencia de anuncio de %s sin motor (%s): %s", client, e.kind, e)
+        raise HTTPException(status_code=503, detail=e.motivo) from e
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"MEDIABUYER falló: {str(e)[:300]}")
     return {**result, "ad_id": ad_id, "mode": mode}
@@ -1220,6 +1223,42 @@ def metaads_accounts(client: str):
     return {"accounts": accounts, "check": check}
 
 
+@app.get("/api/campaigns/review")
+def get_campaign_review(request: Request, client: str):
+    """El último análisis guardado para volver a publicar. Leerlo no gasta saldo."""
+    from zero import campaign_review
+    _require_client(request, client)
+    return {"review": campaign_review.load(client)}
+
+
+@app.post("/api/campaigns/review")
+def run_campaign_review(request: Request, client: str):
+    """Claude compara los anuncios ya pagados y recomienda qué cambiar al republicar.
+
+    Gasta saldo de Claude: solo corre a pedido, y si los datos de Meta no cambiaron
+    devuelve el análisis guardado sin volver a cobrar."""
+    from zero import campaign_review
+    from zero.metaads import client_token, make_metaads
+    _require_client(request, client)
+    memory = make_memory(STATE_PATH)
+    if client not in memory.clients:
+        raise HTTPException(status_code=404, detail=_CLIENT_NOT_FOUND)
+    cfg = _client_meta_cfg(client)
+    source = make_metaads(cfg, client_id=client) if cfg.get("ad_account") and client_token(client) else None
+    if not getattr(source, "live", False):
+        raise HTTPException(status_code=409, detail="Conecta la cuenta de Meta de este negocio para analizar sus anuncios.")
+    try:
+        return {"review": campaign_review.run(client, source, memory.get_client_icp(client))}
+    except campaign_review.ReviewError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except MotorCaido as exc:
+        logging.warning("Análisis para republicar de %s sin motor (%s): %s", client, exc.kind, exc)
+        raise HTTPException(status_code=503, detail=exc.motivo) from exc
+    except Exception as exc:
+        logging.exception("Falló el análisis para republicar de %s", client)
+        raise HTTPException(status_code=503, detail="El análisis falló por un error interno. El detalle quedó en el registro del servidor.") from exc
+
+
 @app.get("/api/campaigns/optimize")
 def optimize_campaigns(client: str):
     """Claude gestiona: analiza las campañas del cliente y propone un plan (no gasta)."""
@@ -1235,7 +1274,7 @@ def optimize_campaigns(client: str):
     try:
         res, mode = _agent_op(
             lambda z: z.optimize_campaigns(client, active, good_cpl_clp=CHILE["good_cpl_clp"]),
-            require_live=True,
+            require_live=True, campaigns_client=client,
         )
     except MotorCaido as exc:
         logging.warning("Análisis de campañas de %s sin motor (%s): %s", client, exc.kind, exc)
@@ -1871,14 +1910,24 @@ def _nonempty(r) -> bool:
     return r is not None
 
 
-def _agent_op(fn, memory=None, crm=None, *, require_live=False):
+def _agents_campaigns(client: str):
+    """Campañas analiza con Claude (excepción de Diego, 2026-12-24, ver
+    `config.CAMPAIGNS_ENGINE`). Sin esa clave, el mejor motor disponible."""
+    key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
+    if not key:
+        return _agents_best()
+    from zero.backends import CampaignsBackend
+    return build_agents(backend=CampaignsBackend(key, client), mock=False), "live"
+
+
+def _agent_op(fn, memory=None, crm=None, *, require_live=False, campaigns_client=None):
     """Devuelve (resultado, modo). Solo la suite puede habilitar el respaldo
     de prueba. Con require_live se excluye incluso en ese entorno.
 
     `mode` tiene que llegar visible a la pantalla: es lo que impide presentar un
     borrador de prueba como real (lo ata `frontend/src/lib/modo-visible.test.js`)."""
     mem = memory if memory is not None else make_memory(STATE_PATH)
-    agents, mode = _agents_best()
+    agents, mode = _agents_campaigns(campaigns_client) if campaigns_client else _agents_best()
     if require_live and mode != "live":
         raise _sin_motor("El análisis de campañas")
     try:

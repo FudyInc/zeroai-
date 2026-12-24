@@ -80,7 +80,7 @@ def credit_status(record, now=None):
         try:
             inicio = consumo.registro_desde()
             if inicio is not None and inicio <= at:
-                gastado = Decimal(str(consumo.gasto_desde(CLIENT, at)))
+                gastado = Decimal(str(consumo.gasto_desde(CLIENT, at, campanas=True)))
         except (OSError, ValueError, ArithmeticError, TypeError):
             gastado = None
         if gastado is not None:
@@ -110,7 +110,7 @@ def credit_status(record, now=None):
         # la anotación. Con Admin API que falla se queda en "unavailable" (esa señal no se
         # tapa: el consumo local solo cubre al agente, no otros usos de la key).
         try:
-            gastado = Decimal(str(consumo.gasto_desde(CLIENT, saved)))
+            gastado = Decimal(str(consumo.gasto_desde(CLIENT, saved, campanas=True)))
         except (OSError, ValueError, ArithmeticError):
             gastado = None              # registro ilegible: queda el saldo anotado tal cual
         if gastado is not None:
