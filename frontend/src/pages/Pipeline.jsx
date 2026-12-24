@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
-import { ChevronsLeftRight, Clock, Columns3, RefreshCw, Search, X } from 'lucide-react'
+import { AlertTriangle, ChevronsLeftRight, Clock, Columns3, RefreshCw, Search, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { STAGES, scoreColor } from '../lib/util'
 import { Button, Input, Select, Skeleton, pageState, StageSelect } from '../components/ui'
@@ -36,6 +36,15 @@ export default function Pipeline() {
     queryKey: ['board', client], queryFn: () => api.board(client), enabled: !!client,
     refetchOnWindowFocus: 'always',
   })
+  // Con la nube caída el CRM sirve su copia local: el tablero lo dice en vez de parecer completo.
+  const { data: health } = useQuery({ queryKey: ['health'], queryFn: api.health, refetchInterval: 60_000, refetchOnWindowFocus: 'always', retry: false })
+  const crmOrigen = health?.crm
+  const crmPrevio = useRef(crmOrigen)
+  // Si la nube cae o vuelve, el aviso y las tarjetas cambian juntos.
+  useEffect(() => {
+    if (crmPrevio.current && crmOrigen && crmPrevio.current !== crmOrigen) qc.invalidateQueries({ queryKey: ['board'] })
+    if (crmOrigen) crmPrevio.current = crmOrigen
+  }, [crmOrigen, qc])
   const drag = useRef(null)           // { key, from }
   const [arrastrando, setArrastrando] = useState(false)
   const [over, setOver] = useState(null)
@@ -185,8 +194,11 @@ export default function Pipeline() {
           }}
         />
       </motion.div>
-      {client === 'losetaschile' && (role === 'admin' || role === 'operador') && (
-        <PoolEdgeExcelReview client={client} />
+      {crmOrigen === 'respaldo_local_retenido' && (
+        <div role="status" className="neu neu-tile p-4 text-sm text-amber-800 dark:text-amber-300 flex items-start gap-2">
+          <AlertTriangle size={16} aria-hidden="true" className="shrink-0 mt-0.5" />
+          <span>Este tablero está incompleto: la base de datos en la nube no responde y aquí solo aparecen los leads guardados en el servidor. Lo que muevas queda en esa copia y habrá que sincronizarlo cuando vuelva la nube.</span>
+        </div>
       )}
       {scoped && runId && (
         <div className="mb-4">
@@ -260,7 +272,7 @@ export default function Pipeline() {
           )}
         </div>
 
-        <motion.div className="flex min-w-0 w-full gap-3 overflow-x-auto rounded-2xl p-2 sm:p-3 pb-3" variants={stagger()} initial="hidden" animate="show">
+        <motion.div className="flex min-w-0 w-full gap-2 overflow-x-auto rounded-2xl p-2 pb-3" variants={stagger()} initial="hidden" animate="show">
         {cols.map(({ stage, leads, total, estancados, cierre }) => {
           const m = STAGES[stage] || { l: stage, c: '#94a3b8' }
           const isOver = over === stage
@@ -298,21 +310,12 @@ export default function Pipeline() {
               key={stage}
               variants={fade}
               {...dropProps}
-              className={'flex-1 rounded-xl p-3 transition-colors ' + (compact ? 'min-w-52 ' : 'min-w-60 ') + fondo}
+              className={'flex-1 basis-0 min-w-[9.25rem] rounded-xl p-2 transition-colors ' + fondo}
             >
-              <div className="flex items-center gap-2 mb-3 px-1 text-xs font-semibold uppercase tracking-wide" style={{ color: m.c }}>
+              <div className="flex items-center gap-1.5 px-1 pt-1 text-xs font-semibold" style={{ color: m.c }}>
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ background: m.c }} />
-                <span className="truncate">{m.l}</span>
+                <span className="truncate" title={m.l}>{m.l}</span>
                 <span className="ml-auto flex items-center gap-1.5">
-                  {estancados > 0 && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[11px] normal-case tracking-normal text-amber-700 dark:text-amber-300 tabular-nums"
-                      title={`${estancados} sin movimiento hace más de ${DIAS_ESTANCADO} días`}
-                    >
-                      <Clock size={11} aria-hidden="true" />{estancados}
-                      <span className="sr-only"> estancados</span>
-                    </span>
-                  )}
                   <span
                     className="bg-white dark:bg-zinc-100 text-zinc-500 rounded-full px-2 py-0.5 text-[11px] tabular-nums"
                     title={filtrando && leads.length !== total ? `${leads.length} de ${total} con los filtros actuales` : undefined}
@@ -336,6 +339,10 @@ export default function Pipeline() {
                   )}
                 </span>
               </div>
+              {/* Siempre ocupa su línea: así las tarjetas de todas las columnas parten a la misma altura. */}
+              <div className="mb-2 h-4 px-1 text-[11px] text-amber-700 dark:text-amber-300 tabular-nums" title={estancados ? `Sin movimiento hace más de ${DIAS_ESTANCADO} días` : undefined}>
+                {estancados > 0 && `${estancados} ${estancados === 1 ? 'estancado' : 'estancados'}`}
+              </div>
               <motion.div className="space-y-2 min-h-[60px]" variants={staggerDense()}>
                 {leads.map((r) => {
                   const identity = leadIdentity(r)
@@ -351,7 +358,7 @@ export default function Pipeline() {
                     onDragStart={() => { drag.current = { key: r.key, from: stage }; setArrastrando(true) }}
                     onDragEnd={() => { drag.current = null; setOver(null); setArrastrando(false) }}
                     onClick={() => openLead(r.key)}
-                    className={'group relative cursor-grab active:cursor-grabbing neu neu-tile [transition:translate_.2s_ease,box-shadow_.2s_ease] hover:-translate-y-0.5 hover:[--neu-depth:0.8] ' + (compact ? 'p-3' : 'p-3.5')}
+                    className={'group relative cursor-grab active:cursor-grabbing neu neu-tile [transition:translate_.2s_ease,box-shadow_.2s_ease] hover:-translate-y-0.5 hover:[--neu-depth:0.8] ' + (compact ? 'p-2.5' : 'p-3')}
                   >
                     <PipelineCardActions
                       lead={r}
@@ -369,10 +376,10 @@ export default function Pipeline() {
                     {/* Va en ambas densidades: son 4px y en compacto es lo único que
                         queda del recorrido, que es justo cuando más se agradece. */}
                     <LeadRoute lead={r} compact />
-                    <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                       {dias != null ? (
                         <span
-                          className={'inline-flex items-center gap-1 text-[11px] tabular-nums ' + (quieto ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-zinc-400')}
+                          className={'inline-flex items-center gap-1 whitespace-nowrap text-[11px] tabular-nums ' + (quieto ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-zinc-400')}
                           title={quieto ? `Sin movimiento hace más de ${DIAS_ESTANCADO} días` : 'Último movimiento'}
                         >
                           {quieto && <Clock size={11} aria-hidden="true" />}
@@ -384,7 +391,7 @@ export default function Pipeline() {
                           y sin esto el teclado no tendría cómo mover un lead. */}
                       <StageSelect value={r.stage} onClick={(e) => e.stopPropagation()} onChange={(e) => move(r.key, e.target.value)}
                         draggable={false}
-                        aria-label={`Etapa de ${identity.title}`} className="py-0.5 text-[11px]" />
+                        aria-label={`Etapa de ${identity.title}`} className="max-w-full py-0.5 pl-2 pr-6 text-[11px]" />
                     </div>
                   </motion.div>
                 )})}
@@ -399,6 +406,10 @@ export default function Pipeline() {
         })}
         </motion.div>
       </section>
+
+      {client === 'losetaschile' && (role === 'admin' || role === 'operador') && (
+        <PoolEdgeExcelReview client={client} />
+      )}
     </motion.div>
   )
 }
