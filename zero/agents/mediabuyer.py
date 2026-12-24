@@ -111,6 +111,8 @@ class MediaBuyer(BaseAgent):
             turno = user if not motivo else f"{user}\n\nCORRIGE: {motivo}"
             try:
                 raw = self.backend.complete(IMPROVE_AD_PROMPT, turno, self.model)
+            except MotorCaido as e:
+                return self._backend_error(task, e)
             except Exception as e:  # noqa: BLE001 — backend caído: se informa, no se tapa
                 return AgentResponse(task.task_id, self.name, "error", {}, f"backend falló: {e}")
             data = extract_json(raw)
@@ -409,5 +411,7 @@ def improve_ad(zero: Any, ad: Dict[str, Any], good_cpl_clp: Optional[float] = No
         data={"action": "improve_ad", "ad": ad or {}, "good_cpl_clp": good_cpl_clp},
     ))
     if resp.status == "error":
+        if resp.result.get("motor_caido") in MotorCaido.motivos:
+            raise MotorCaido(resp.result["motor_caido"], resp.notes)
         raise RuntimeError(resp.notes or "MEDIABUYER no pudo analizar el anuncio")
     return resp.result

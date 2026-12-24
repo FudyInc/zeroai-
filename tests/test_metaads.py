@@ -787,7 +787,7 @@ class CampaignPlanTest(unittest.TestCase):
         import api
         from zero.memory import SessionMemory
 
-        env = {"ANTHROPIC_API_KEY": "whatsapp", "OPENAI_API_KEY": "test", "LOCAL_MODEL": "qwen3:14b"}
+        env = {"OPENAI_API_KEY": "test", "LOCAL_MODEL": "qwen3:14b"}
         for code, kind, message in (
             ("credit_balance_exhausted", "insufficient_quota", "recargue el saldo"),
             ("insufficient_quota", "insufficient_quota", "cuota"),
@@ -885,8 +885,7 @@ class CampaignPlanTest(unittest.TestCase):
         self.assertNotIn("privado", "".join(logs.output))
 
     def test_missing_key_is_stated_even_when_tests_allow_mock(self):
-        # Con ANTHROPIC_API_KEY sola también falta: esa clave es solo para WhatsApp.
-        for env in ({}, {"OPENAI_API_KEY": " "}, {"ZERO_PIPELINE_MOCK_OK": "1"}, {"ANTHROPIC_API_KEY": "whatsapp"}):
+        for env in ({}, {"OPENAI_API_KEY": " "}, {"ZERO_PIPELINE_MOCK_OK": "1"}, {"ANTHROPIC_API_KEY": " "}):
             with self.subTest(env=env):
                 detail, request = self._detail_with_env(env)
                 self.assertIn("Falta la clave", detail)

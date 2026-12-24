@@ -103,3 +103,11 @@ test('solo se muestra un plan real con recomendaciones utilizables', () => {
     assert.equal(validCampaignPlan({ ...plan, ...change }), false)
   }
 })
+
+test('la comparación solo se pinta en rojo cuando la diferencia es clara', async () => {
+  const { comparisonTone } = await import('./ads.js')
+  assert.equal(comparisonTone('la más barata por conversación'), '#16a34a')
+  assert.equal(comparisonTone('más cara que P1, diferencia clara'), '#e11d48')
+  assert.equal(comparisonTone('más cara que P1, no concluyente'), '#64748b')
+  assert.equal(comparisonTone('pocos datos'), '#64748b')
+})

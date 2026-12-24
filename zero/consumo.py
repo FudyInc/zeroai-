@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from .config import (CONSUMO_LLM_ARCHIVO, LLM_PRECIOS_USD_POR_MTOK,
+from .config import (CAMPAIGNS_CONSUMO_SUFIJO, CONSUMO_LLM_ARCHIVO, LLM_PRECIOS_USD_POR_MTOK,
                      LLM_SIN_SALDO_MARCAS_400, LLM_SIN_SALDO_MARCAS_429, WHATSAPP_TIME_ZONE)
 
 _RAIZ = Path(__file__).resolve().parents[1]
@@ -120,9 +120,13 @@ def registro_desde(*, ruta: Optional[Any] = None) -> Optional[datetime]:
     return min((f["_ts"] for f in _filas(None, ruta)), default=None)
 
 
-def gasto_desde(cliente: str, desde: datetime, *, ruta: Optional[Any] = None) -> float:
-    """USD gastados por `cliente` desde `desde` (las llamadas sin precio suman 0)."""
-    return sum(f.get("costo_usd") or 0.0 for f in _filas(cliente, ruta) if f["_ts"] >= desde)
+def gasto_desde(cliente: str, desde: datetime, *, ruta: Optional[Any] = None,
+                campanas: bool = False) -> float:
+    """USD gastados por `cliente` desde `desde` (las llamadas sin precio suman 0).
+    `campanas` suma los análisis de Campañas de todos los clientes: salen del mismo saldo."""
+    return sum(f.get("costo_usd") or 0.0 for f in _filas(None, ruta)
+               if f["_ts"] >= desde and (f.get("cliente") == cliente or (
+                   campanas and str(f.get("cliente")).endswith(CAMPAIGNS_CONSUMO_SUFIJO))))
 
 
 def gasto_hoy(cliente: str, *, ruta: Optional[Any] = None,

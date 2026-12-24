@@ -55,6 +55,12 @@ export const VERDICT = {
   no_results: { l: 'Sin resultados', c: '#e11d48', hint: () => 'Ya gastó y nadie ha consultado. Revisa el anuncio o mueve ese dinero a uno que funcione.' },
 }
 
+// Color de la comparación que calcula el backend: rojo solo si la diferencia es clara.
+export function comparisonTone(label = '') {
+  if (label.startsWith('la más barata')) return '#16a34a'
+  return label.includes('diferencia clara') ? '#e11d48' : '#64748b'
+}
+
 // Una campaña puede conservar ACTIVE en Meta después del fin de sus conjuntos.
 // El backend determina su vigencia; el anuncio además debe seguir activo.
 export function visiblePaidAds(items, campaigns, scope = 'active') {
@@ -76,7 +82,7 @@ export function campaignReview(summary, now = new Date()) {
   if (summary.source !== 'live') return { title: 'Conecta tu cuenta de Meta', detail: 'Asigna la cuenta publicitaria de este negocio para consultar sus campañas.' }
   const pace = budgetPace(summary.spent_clp, summary.budget_clp, now)
   if (pace?.state === 'over') return { title: 'Revisa el gasto del mes', detail: `La inversión supera tu presupuesto mensual en ${money(summary.spent_clp - summary.budget_clp)}.` }
-  if (!summary.active) return { title: 'Sin campañas en circulación', detail: 'Cuando Meta registre una campaña activa, podrás pedirle al agente que la revise.' }
+  if (!summary.active) return { title: 'Sin campañas en circulación', detail: 'Revisa qué funcionó y qué cambiar antes de volver a publicar.' }
   if (!pace) return { title: 'Define cuánto quieres invertir', detail: 'Con un presupuesto mensual podrás ver cuánto queda y si el gasto va demasiado rápido.' }
   if (pace.state === 'fast') return { title: 'Revisa el ritmo de gasto', detail: `Si sigue el ritmo actual, la inversión del mes llegaría a ${money(pace.projected)} frente a ${money(summary.budget_clp)} previstos.` }
   if (summary.leads > 0 && summary.cpl_clp > summary.good_cpl_clp) return { title: 'Revisa el costo por consulta', detail: `Este mes cada consulta costó en promedio ${money(summary.cpl_clp)}. El objetivo es ${money(summary.good_cpl_clp)}.` }

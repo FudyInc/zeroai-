@@ -98,6 +98,8 @@ export const api = {
   icp: (c) => req('/api/icp?client=' + q(c)).then((d) => d.icp),
   campaigns: (c) => req('/api/campaigns?client=' + q(c)),
   optimizeCampaigns: (c) => req('/api/campaigns/optimize?client=' + q(c)),
+  campaignReview: (c) => req('/api/campaigns/review?client=' + q(c)),
+  runCampaignReview: (c) => req('/api/campaigns/review?client=' + q(c), { method: 'POST' }),
   campaignAds: (c, since) => req('/api/campaigns/ads?client=' + q(c) + (since ? '&since=' + q(since) : '')),
   suggestAd: (c, id) => req('/api/campaigns/ads/suggest?client=' + q(c) + '&ad_id=' + q(id)),
   syncAdLeads: (c) => req('/api/campaigns/sync-leads?client=' + q(c), { method: 'POST' }),
