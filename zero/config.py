@@ -1708,6 +1708,16 @@ LOCAL_LOGIN_ROLES = ("admin", "cro", "cto", "cco", "operador")
 LOCAL_LOGIN_SCOPED_ROLES = ("operador",)
 LOCAL_LOGIN_MIN_PASSWORD_LEN = 12
 
+# Login con Google DIRECTO (sin Supabase), 2026-12-24: con Supabase bloqueado por cuota
+# (402) su OAuth también cae y nadie entra con Google. El backend valida el ID token de
+# Google y abre la sesión del usuario local que tenga ese correo en "google_email"
+# (scripts/vincular-google.py). Se activa con GOOGLE_CLIENT_ID en .env.
+GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+GOOGLE_ISSUERS = ("https://accounts.google.com", "accounts.google.com")
+GOOGLE_JWKS_TTL_S = 3600.0
+GOOGLE_JWKS_REINTENTO_S = 60.0       # un `kid` inventado no puede forzar una bajada por intento
+GOOGLE_CREDENTIAL_MAX_LEN = 8192
+
 # Límite de intentos FALLIDOS de POST /api/login (ventana deslizante de
 # LOGIN_WINDOW_SECONDS). Tres contadores, cada uno con bloqueo que VENCE:
 #  - par usuario+IP: el freno principal. Frena a la IP que falla sin tocar al

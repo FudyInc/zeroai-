@@ -92,7 +92,7 @@ async def supabase_error_handler(request: Request, exc: SupabaseError):
 # Endpoints reachable without a token: login, health, auth status, the public
 # plans and the public waitlist (landing pública, sin login), and the Meta
 # webhook (Meta calls it with its own verify token, not ours).
-_OPEN_PATHS = {"/api/login", "/api/health", "/api/auth/status", "/api/public/plans",
+_OPEN_PATHS = {"/api/login", "/api/login/google", "/api/health", "/api/auth/status", "/api/public/plans",
                "/api/public/waitlist"}
 
 # --- roles no-admin: a qué (método, ruta) tiene acceso cada uno --------------
@@ -443,9 +443,34 @@ def login(body: Login, request: Request):
     return {"token": token}
 
 
+class GoogleLogin(BaseModel):
+    credential: str
+
+
+@app.post("/api/login/google")
+def login_google(body: GoogleLogin):
+    """Google directo, sin Supabase: ID token de Google -> sesión del usuario local
+    vinculado a ese correo. 403 = Google confirmó la cuenta, pero no está vinculada."""
+    from zero.auth import (GoogleUnavailable, google_client_id, make_token,
+                           username_for_google_email, verify_google_credential)
+    if not google_client_id():
+        raise HTTPException(status_code=503, detail="El acceso directo con Google no está configurado")
+    try:
+        email = verify_google_credential(body.credential)
+    except GoogleUnavailable:
+        raise HTTPException(status_code=503, detail="No pudimos contactar a Google. Entra con usuario y contraseña.")
+    if not email:
+        raise HTTPException(status_code=401, detail="Google no confirmó la cuenta")
+    username = username_for_google_email(email)
+    token = make_token(username) if username else None
+    if not token:
+        raise HTTPException(status_code=403, detail="Esta cuenta de Google no tiene acceso")
+    return {"token": token}
+
+
 @app.get("/api/auth/status")
 def auth_status(request: Request):
-    from zero.auth import auth_enabled, token_identity
+    from zero.auth import auth_enabled, google_client_id, token_identity
     token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
     enabled = auth_enabled()
     identity = token_identity(token) if token else None
@@ -457,7 +482,8 @@ def auth_status(request: Request):
             "username": identity.get("username") if identity else None,
             "role": identity.get("role") if identity else None,
             "full_name": identity.get("full_name") if identity else None,
-            "clients": (identity.get("clients") or []) if identity else []}
+            "clients": (identity.get("clients") or []) if identity else [],
+            "google_client_id": google_client_id()}
 
 
 # Meta semanal de horas conectadas — ver zero/activity.py para los límites
