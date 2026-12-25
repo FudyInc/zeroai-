@@ -12,7 +12,7 @@ La [carpeta de la web](../web/assets/asxum/) contiene los originales del product
 | --- | --- |
 | Portada y presentación | primary.svg |
 | Encabezado y pie de página | horizontal.svg |
-| Barra lateral oscura | horizontal-white.svg |
+| Barra lateral en modo oscuro | horizontal-white.svg |
 | Navegación compacta | mark-white.svg |
 | Símbolo y nombre por separado | mark.svg y wordmark.svg |
 | Pestañas | favicon.svg y PNG de 16, 32 y 48 px |
@@ -23,6 +23,8 @@ Las cuatro composiciones incluyen SVG y PNG transparentes en carbón y blanco. C
 ## Color y tipografía
 
 Los valores provienen de la tabla de la guía, salvo el acento: Diego cambió la terracota por un bronce más sutil el 24 de diciembre de 2026. El [archivo de variables](../web/assets/asxum/tokens.css) define carbón `#0B0B0B`, marfil `#F4F1EC`, bronce `#A08350`, gris `#77736E` y borde `#D9D5CE`. Para texto pequeño sobre marfil usa bronce oscuro `#735B2E` o gris oscuro `#655F59`.
+
+El panel y la landing usan relieve suave por decisión de Diego (24 de diciembre de 2026), aunque la guía pide sombras mínimas. El fondo es un marfil un paso más profundo, `#EAE6DF`, para que el relieve se note. Los bloques oscuros van en carbón cálido `#2E2B27` y los botones destacados en champaña `#CBB07B` con texto carbón. La barra lateral es clara en modo claro.
 
 Usa Space Grotesk en títulos y navegación e Inter en formularios, tablas y texto funcional. Arial y Helvetica sirven como alternativas. El nombre del logo está dibujado en curvas.
 

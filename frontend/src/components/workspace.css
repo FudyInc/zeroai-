@@ -9,9 +9,9 @@
   isolation: isolate;
   overflow: hidden;
   padding: 31px 34px;
-  border: 1px solid #2a2826;
+  border: 1px solid #47423b;
   border-radius: 16px;
-  background: var(--asxum-ink);
+  background: var(--asxum-ink-grad);
   box-shadow: var(--glass-shadow);
   color: #fff;
 }

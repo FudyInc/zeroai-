@@ -106,7 +106,7 @@ export default function Login({ onSuccess, googleClientId = null }) {
             </Button>
           </div>
           {err && <div className="text-sm text-rose-600">{err}</div>}
-          <Button variant="primary" type="submit" disabled={busy} className="w-full">
+          <Button variant="accent" type="submit" disabled={busy} className="w-full">
             {busy ? 'Entrando…' : 'Entrar'}
           </Button>
         </form>

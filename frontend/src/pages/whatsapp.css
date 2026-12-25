@@ -27,8 +27,8 @@
   overflow: hidden;
   padding: 31px 34px;
   color: #fff;
-  background: var(--asxum-ink);
-  border: 1px solid #2a2826;
+  background: var(--asxum-ink-grad);
+  border: 1px solid #47423b;
   box-shadow: var(--glass-shadow);
 }
 .dark .wa-hero {
@@ -151,7 +151,7 @@
 
 /* Interruptor maestro del agente */
 /* La cabecera es verde oscuro: el relieve de lo que va ahí se deriva de ese tono. */
-.wa-hero-side { --neu-surface: #171615; }
+.wa-hero-side { --neu-surface: #2a2723; }
 .dark .wa-hero-side { --neu-surface: oklch(0.245 0.004 286); }
 .wa-hero-side { align-self: center; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .wa-master { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid transparent; color: #f4f1ec; text-align: left; cursor: pointer; }
