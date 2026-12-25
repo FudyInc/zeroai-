@@ -1,4 +1,4 @@
-"""Respaldo diario y cifrado de los datos de producción, fuera del PC.
+"""Respaldo periódico (cada hora) y cifrado de los datos de producción, fuera del PC.
 
 Por qué existe: `state.json`, `crm.json`, la bandeja de WhatsApp (sqlite) y el
 `.env` vivían solo en el disco de un PC. Si el disco muere, se pierde todo — la
@@ -9,7 +9,8 @@ rutas de RESPALDO_EXTRA (código o estado que aún vive fuera del repo); lo cifr
 con openssl (AES-256-CBC, PBKDF2, sal) usando la clave de RESPALDO_CLAVE_ARCHIVO;
 lo VERIFICA descifrándolo y leyendo el tar; y recién ahí lo deja en
 RESPALDO_DESTINO (una carpeta dedicada y sincronizada con la nube, p.ej.
-OneDrive), conservando los últimos RESPALDO_RETENER. Si algo falla, avisa al
+OneDrive), conservando los RESPALDO_RETENER_RECIENTES más nuevos y el último de cada
+uno de los RESPALDO_RETENER días más recientes. Si algo falla, avisa al
 dueño por WhatsApp y sale con error: un respaldo que falla en silencio es peor
 que no tener respaldo.
 
@@ -45,8 +46,10 @@ from typing import List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from zero._env import load_env  # noqa: E402
-from zero.config import (RESPALDO_ARCHIVOS, RESPALDO_CLAVE_MIN_BYTES,  # noqa: E402
+from zero.config import (RESPALDO_ARCHIVOS, RESPALDO_AVISO_VENTANA_MIN,  # noqa: E402
+                         RESPALDO_CLAVE_MIN_BYTES,
                          RESPALDO_DIRECTORIOS, RESPALDO_PBKDF2_ITER, RESPALDO_RETENER,
+                         RESPALDO_RETENER_RECIENTES,
                          RESPALDO_SESIONES_WEB, RESPALDO_SESION_EXCLUIR,
                          RESPALDO_SQLITE, RESPALDO_SQLITE_TIMEOUT_S)
 
@@ -189,7 +192,7 @@ def verificar(archivo: Path, clave: Path, esperados: int,
 
 
 def podar(destino: Path, retener: int, ahora: float,
-          proteger: Optional[Path] = None) -> Tuple[List[str], List[str]]:
+          proteger: Optional[Path] = None, recientes: int = 0) -> Tuple[List[str], List[str]]:
     """Borra los respaldos sobrantes (solo nombres exactos de este script) y los
     .parcial huérfanos de más de un día. Nunca borra `proteger` (el recién creado).
     Nunca lanza: devuelve (borrados, errores)."""
@@ -209,9 +212,21 @@ def podar(destino: Path, retener: int, ahora: float,
                 huerfanos.append(p)
         except OSError as e:
             errores.append(f"{p.name}: {e}")
-    propios.sort()
-    sobran = max(0, len(propios) + (1 if proteger is not None else 0) - retener) if retener > 0 else 0
-    for p in propios[:sobran] + huerfanos:
+    propios.sort(key=lambda p: p.name, reverse=True)
+    sobran: List[Path] = []
+    if retener > 0:
+        # El nombre lleva la fecha (zeroai-AAAAMMDD-HHMM): el más nuevo de cada día se
+        # conserva `retener` días; además quedan los `recientes` últimos, sin mirar el día.
+        dia = lambda nombre: nombre.split("-")[1]
+        dias = {dia(proteger.name)} if proteger is not None else set()
+        cupo = max(0, recientes - (1 if proteger is not None else 0))
+        for i, p in enumerate(propios):
+            nuevo_dia = dia(p.name) not in dias and len(dias) < retener
+            if nuevo_dia:
+                dias.add(dia(p.name))
+            if not nuevo_dia and i >= cupo:
+                sobran.append(p)
+    for p in sobran + huerfanos:
         try:
             p.unlink()
             borrados.append(p.name)
@@ -222,7 +237,7 @@ def podar(destino: Path, retener: int, ahora: float,
 
 def respaldar(raiz: Path, destino: Path, clave: Path, extra: List[Path],
               retener: int = RESPALDO_RETENER, ahora: Optional[float] = None,
-              sqlites: Optional[List[Path]] = None) -> dict:
+              sqlites: Optional[List[Path]] = None, recientes: int = 0) -> dict:
     ahora = ahora or time.time()
     if not destino.is_dir():
         raise RespaldoError(f"el destino no existe o no es carpeta: {destino}")
@@ -245,7 +260,7 @@ def respaldar(raiz: Path, destino: Path, clave: Path, extra: List[Path],
     finally:
         if parcial.exists():
             parcial.unlink()
-    borrados, errores_poda = podar(destino, retener, ahora, proteger=final)
+    borrados, errores_poda = podar(destino, retener, ahora, proteger=final, recientes=recientes)
     return {"archivo": str(final), "bytes": final.stat().st_size, "incluidos": incluidos,
             "podados": borrados, "errores_poda": errores_poda}
 
@@ -254,7 +269,7 @@ def _avisar(msg: str) -> None:
     print(msg, file=sys.stderr)
     try:
         from zero.alerts import notify_owner
-        notify_owner(msg, kind="respaldo")
+        notify_owner(msg, kind="respaldo", throttle_minutes=RESPALDO_AVISO_VENTANA_MIN)
     except Exception:  # noqa: BLE001 — un aviso que falla no tumba nada
         pass
 
@@ -279,9 +294,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not destino:
             raise RespaldoError("RESPALDO_DESTINO no está definido en el .env")
         r = respaldar(raiz, Path(destino).expanduser(), Path(clave).expanduser(), extra,
-                      sqlites=sqlites)
+                      sqlites=sqlites, recientes=RESPALDO_RETENER_RECIENTES)
     except Exception as e:  # noqa: BLE001 — cualquier falla se avisa
-        _avisar(f"⚠️ Respaldo diario de ZeroAI FALLÓ: {e}")
+        _avisar(f"⚠️ Respaldo de ZeroAI FALLÓ: {e}")
         return 1
     print(f"respaldo ok: {r['archivo']} ({r['bytes']} B) · incluye: {', '.join(r['incluidos'])}"
           + (f" · podados: {', '.join(r['podados'])}" if r["podados"] else ""))

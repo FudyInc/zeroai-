@@ -6,11 +6,10 @@ Uso: python3 scripts/verificar_ficha.py --empresa zeroai
 from __future__ import annotations
 
 import argparse
-import os
 
 from cargar_empresa import EMPRESAS, STATE_PATH, leer_ficha
 from zero.memory import SessionMemory
-from zero.store import make_memory
+from zero.store import _supabase_on, make_memory
 
 
 def main() -> int:
@@ -24,7 +23,7 @@ def main() -> int:
         return 1
 
     memoria = make_memory(STATE_PATH)
-    nube_configurada = bool(os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_KEY"))
+    nube_configurada = _supabase_on()
     if nube_configurada and type(memoria) is SessionMemory:
         print("ERROR: Supabase está configurado, pero no se pudo leer; no se compara con el respaldo local.")
         return 2

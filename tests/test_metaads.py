@@ -521,6 +521,7 @@ class MetaAdsPostTest(unittest.TestCase):
         self.assertEqual(out["12"]["creative"]["body"], "Texto propio del anuncio")
 
 
+@mock.patch("zero.config.CAMPAIGNS_CLAUDE_ON", True)   # apagado por defecto
 class CampaignAdSuggestTest(unittest.TestCase):
     """GET /api/campaigns/ads/suggest: el anuncio real del cliente pedido → MEDIABUYER.
 
@@ -729,6 +730,7 @@ class CampaignsBudgetTest(unittest.TestCase):
         self.assertEqual(out["target_cpl"], metaads.CHILE["good_cpl_clp"])
 
 
+@mock.patch("zero.config.CAMPAIGNS_CLAUDE_ON", True)   # apagado por defecto
 class CampaignPlanTest(unittest.TestCase):
     active = {"id": "11", "name": "Consultas", "status": "active"}
     recommendation = {"campaign_id": "11", "name": "Consultas", "action": "keep",

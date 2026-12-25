@@ -388,9 +388,10 @@ cliente a automático, comprueba el puente a mano en `/whatsapp`.
 También detecta agentes de clientes reales que respondieron con motor `mock` (`_corrio_en_mock`,
 `scripts/revisar-salud.py:153`).
 
-**Respaldo diario:** `deploy/zero-respaldo.timer` a las 03:30 corre `scripts/respaldo_diario.py`: arma un
+**Respaldo cada hora:** `deploy/zero-respaldo.timer` corre `scripts/respaldo_diario.py`: arma un
 `.tar.gz` cifrado con `.env`, `state.json`, `crm.json`, `users.json`, `.runtime/` y la bandeja sqlite
-(`RESPALDO_*`, `config.py:1216-1223`), lo verifica descifrándolo y conserva los últimos 14. Si falla, avisa.
+(`RESPALDO_*`, `config.py:1216-1223`), lo verifica descifrándolo y conserva las últimas 48 copias
+y, además, la última de cada uno de los últimos 14 días. Si falla, avisa.
 El cliente nuevo queda cubierto automáticamente (vive en `state.json`),
 incluida la sesión de su puente (`RESPALDO_SESIONES_WEB`).
 

@@ -195,6 +195,19 @@ class RunTest(unittest.TestCase):
 
 
 class BackendTest(unittest.TestCase):
+    def setUp(self):
+        on = mock.patch.object(config, "CAMPAIGNS_CLAUDE_ON", True)
+        on.start()
+        self.addCleanup(on.stop)
+
+    def test_off_never_calls_claude(self):
+        create = mock.Mock()
+        backend = self._backend(create)
+        with mock.patch.object(config, "CAMPAIGNS_CLAUDE_ON", False), self.assertRaises(MotorCaido) as exc:
+            backend.complete("s", "u")
+        self.assertEqual(exc.exception.kind, "campaigns_off")
+        create.assert_not_called()
+
     def _backend(self, create):
         with mock.patch("anthropic.Anthropic") as sdk:
             sdk.return_value.messages.create = create
@@ -244,12 +257,29 @@ class BackendTest(unittest.TestCase):
 
 
 class ApiTest(unittest.TestCase):
+    def test_claude_is_off_in_campaigns_by_default(self):
+        import api
+        self.assertFalse(config.CAMPAIGNS_CLAUDE_ON)
+        with mock.patch.object(api, "_require_client"), mock.patch.object(cr, "load", return_value={"x": 1}):
+            out = api.get_campaign_review(mock.Mock(), "acme")
+        self.assertEqual(out["review"], {"x": 1})       # lo guardado se sigue viendo
+        self.assertIn("apagado", out["paused"])
+
     def test_campaigns_use_claude_and_nothing_else_does(self):
         import api
         env = {"ANTHROPIC_API_KEY": "sk-falsa", "OPENAI_API_KEY": "", "LOCAL_MODEL": "local"}
-        with mock.patch.dict(os.environ, env), mock.patch("anthropic.Anthropic"):
+        with mock.patch.dict(os.environ, env), mock.patch("anthropic.Anthropic"), \
+             mock.patch.object(config, "CAMPAIGNS_CLAUDE_ON", True):
             self.assertIsInstance(api._agents_campaigns("acme")[0]["MEDIABUYER"].backend, CampaignsBackend)
             self.assertNotIsInstance(api._agents_best()[0]["MEDIABUYER"].backend, CampaignsBackend)
+
+    def test_off_does_not_fall_back_to_another_paid_engine(self):
+        import api
+        for key in ("sk-falsa", ""):
+            env = {"ANTHROPIC_API_KEY": key, "OPENAI_API_KEY": "sk-falsa"}
+            with mock.patch.dict(os.environ, env), self.assertRaises(MotorCaido) as exc:
+                api._agents_campaigns("acme")
+            self.assertEqual(exc.exception.kind, "campaigns_off")
 
     def test_client_outside_scope_or_without_meta_never_runs(self):
         import api

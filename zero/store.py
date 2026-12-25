@@ -2,7 +2,8 @@
 
 This is the single switch between "local dev / mock" and "cloud / team": set
 SUPABASE_URL + SUPABASE_KEY and the whole app starts persisting to Postgres
-instead of crm.json, with no other code change.
+instead of crm.json, with no other code change. `ZERO_DATOS=pc` overrides it and
+keeps this machine as the primary store.
 """
 from __future__ import annotations
 
@@ -23,8 +24,15 @@ from .memory import SessionMemory
 load_env()
 
 
+def datos_en_pc() -> bool:
+    """`ZERO_DATOS=pc` en el `.env`: este PC es la base principal y ni el estado ni el CRM
+    consultan la nube, aunque Supabase esté configurado y responda (Diego, 2026-12-24: el
+    tráfico de las tareas automáticas agotaba la cuota gratis)."""
+    return (os.environ.get("ZERO_DATOS") or "").strip().lower() == "pc"
+
+
 def _supabase_on() -> bool:
-    return bool(os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_KEY"))
+    return not datos_en_pc() and bool(os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_KEY"))
 
 
 def ruta_retenido(file_path: str) -> str:
@@ -80,7 +88,12 @@ def make_crm(file_path: str = "crm.json"):
     """CRM en la nube si Supabase está configurado Y responde; si no, el CRM local
     retenido (`CRMRespaldoRetenido`). `SupabaseCRM` carga perezoso (el fallo real llegaría en la primera
     operación, ya dentro del endpoint), así que se sondea acá, con un breaker para no
-    sondear en cada request. Lo local no se sincroniza con la nube."""
+    sondear en cada request. Lo local no se sincroniza con la nube.
+
+    Con `ZERO_DATOS=pc` sigue siendo `crm-retenido.json`: ahí está lo vigente, y es lo que
+    copia el respaldo."""
+    if datos_en_pc():
+        return CRMRespaldoRetenido(file_path)
     if _supabase_on():
         if _supabase_up():
             from .crm_supabase import SupabaseCRM
@@ -93,6 +106,9 @@ def crm_status(file_path: str = "crm.json") -> dict:
     """Estado del CRM para /api/health: "local", "nube" o "respaldo_local_retenido"
     (este último con la fecha de `crm.json`, para avisar que la base es vieja). Con la
     nube de vuelta, `crm_retenido_pendiente` avisa que hay un retenido sin fusionar."""
+    if datos_en_pc():
+        # El marcador sigue puesto: en este modo `reconciliar_estado.py --aplicar` se niega.
+        return {"crm": "pc", "faltan_datos_nube": estado_retenido.activo()}
     if not _supabase_on():
         return {"crm": "local"}
     pendiente = os.path.exists(ruta_retenido(file_path))

@@ -369,7 +369,9 @@ def _estado_retenido() -> list:
     """El estado vive solo en state.json hasta reconciliar: que no se olvide. Texto estable
     (el `desde` no cambia) para que el antirrebote lo avise cada ventana, no cada corrida."""
     try:
-        from zero import estado_retenido
+        from zero import estado_retenido, store
+        if store.datos_en_pc():
+            return []                            # vivir en local es lo decidido, no una falla
         marca = estado_retenido.leer()
     except Exception as e:                       # noqa: BLE001
         return [f"no se pudo leer el marcador de estado retenido: {e}"]

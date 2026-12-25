@@ -127,8 +127,10 @@ class CampaignsBackend(AnthropicBackend):
         self.max_tokens = cfg["max_tokens"]
 
     def complete(self, system: str, user: Any, model: str = "", max_tokens: int = 0) -> str:
-        import anthropic
         from . import config
+        if not config.CAMPAIGNS_CLAUDE_ON:
+            raise MotorCaido("campaigns_off")
+        import anthropic
         # Tope y llamada van juntos: sin el candado, varios clics a la vez pasarían el tope
         # antes de que se anote el primero.
         with _campaign_locks_guard:
@@ -177,6 +179,7 @@ class MotorCaido(RuntimeError):
         "claude_provider": "Claude tiene una falla en su servicio. Reintenta en unos minutos.",
         "claude_rejected": "Claude rechazó la solicitud. El detalle quedó en el registro del servidor.",
         "claude_cap": "Se alcanzó el tope diario de análisis de campañas. Protege el saldo que usa WhatsApp; mañana se libera.",
+        "campaigns_off": "El análisis con Claude está apagado: ese saldo se guarda para contestar a clientes por WhatsApp.",
         "unknown": "El motor de IA falló por una causa sin identificar. El detalle quedó en el registro del servidor.",
     }
 

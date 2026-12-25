@@ -192,6 +192,15 @@ class TestInterruptor(Base):
                 self.assertNotIn("verificar", str(e))
         self.assertEqual(self.nube.reads + self.nube.writes, 0)
 
+    def test_guard_con_datos_en_pc_no_consulta_la_nube(self):
+        with mock.patch.dict(os.environ, {"ZERO_DATOS": "pc"}):
+            try:
+                self._guard(marcar=False)
+            except RuntimeError as e:    # puede frenar por reglas posteriores; no por la nube
+                self.assertNotIsInstance(e, SupabaseError)
+                self.assertNotIn("verificar", str(e))
+        self.assertEqual(self.nube.reads + self.nube.writes, 0)
+
     def test_crear_el_marcador_avisa_al_dueno_una_sola_vez(self):
         estado_retenido.marcar("402 egress")
         estado_retenido.marcar("otra vez")

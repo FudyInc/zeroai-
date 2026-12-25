@@ -88,13 +88,18 @@ def main(argv=None) -> int:
     ap.add_argument("--crm", default=str(RAIZ / "crm.json"))
     a = ap.parse_args(argv)
 
+    _cargar_env()
     from zero.crm import CRM
-    from zero.store import ruta_retenido
+    from zero.store import datos_en_pc, ruta_retenido
+    if a.aplicar and datos_en_pc():
+        # Archivar el retenido dejaría al panel leyendo el `crm.json` viejo.
+        print("ZERO_DATOS=pc: crm-retenido.json es el CRM vigente y no se archiva ni se sube. "
+              "No se tocó nada.", file=sys.stderr)
+        return 1
     ruta = Path(ruta_retenido(a.crm))
     if not ruta.exists():
         print(f"No hay CRM retenido ({ruta}): nada que fusionar.")
         return 0
-    _cargar_env()
     from zero.crm_supabase import SupabaseCRM
 
     retenido = CRM(str(ruta)).leads
