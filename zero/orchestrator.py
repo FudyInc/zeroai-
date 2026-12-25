@@ -54,6 +54,9 @@ from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_FACTORY_GROUP_ID, PRESUPUE
     WHATSAPP_FALLBACK_GREETINGS_NAMED,
     WHATSAPP_HUMAN_REQUEST_ACK_GENERICO, WHATSAPP_HUMAN_REQUEST_ACK_POR_CLIENTE,
     WHATSAPP_DERIVACION_NOTICES, DERIVACION_SIN_DESTINO_TEMPLATE,
+    WHATSAPP_FICHA_MAX_CHARS, WHATSAPP_FICHA_TURNOS_BUSQUEDA,
+    WHATSAPP_FICHA_EXTRA_CHARS, WHATSAPP_FICHA_RESPALDO_CHARS,
+    WHATSAPP_FICHA_RECORTE_CLIENTES, WHATSAPP_FICHA_RECORTE_CHARS,
     DERIVACION_PROBLEMA_SIN_DESTINO, DERIVACION_PROBLEMA_SIN_NUMERO, DERIVACION_PROBLEMA_ENVIO_FALLO,
     WHATSAPP_REVIEW_NOTICES,
     LOSETASCHILE_REVIEW_NOTICE_PATTERN, LOSETASCHILE_FALLBACK_GREETINGS,
@@ -111,7 +114,7 @@ from .pool_border import (has_pool_size, POOL_PHOTO_MARKER, POOL_PHOTO_REQUEST, 
                           paver_price_reply,
                           pool_border_models_reply, pool_measurement_message)
 from .vendors import credentials_for
-from .whatsapp_context import select_history, select_knowledge
+from .whatsapp_context import relevant_knowledge, select_history, select_knowledge, stable_knowledge
 from .whatsapp_format import format_whatsapp_reply, pick_variant, separate_agent_question
 from .whatsapp_greeting import align_opening_greeting, whatsapp_greeting
 
@@ -1807,24 +1810,46 @@ class Zero:
         # El contexto de Ollama en WhatsApp es pequeño. Un prompt de 11 KB más
         # toda la ficha del CRM hacía que Ollama recortara el mensaje entrante.
         lead_context = lead or {}
+        ficha_en_sistema, ficha_respaldo, ficha_extra = False, None, ""
         if local_whatsapp:
             lead_context = {key: lead_context[key] for key in ("name", "role", "company")
                             if lead_context.get(key)}
-            # Short follow-ups often name no product or policy. Use the latest
-            # exchange only to find matching sections of the same knowledge sheet.
-            followup = (bool(re.search(r"\b(?:eso|esto|ese|esa|aquello)\b", message, re.I)) or
-                        bool(re.match(r"^\s*[¿¡]?\s*y\b", message, re.I)) or
-                        bool(re.fullmatch(r"\s*[¿]?\s*cu[aá]nto\s+(?:sale|cuesta)\s*[?]?\s*",
-                                          message, re.I)))
-            retrieval_query = message
-            if open_menu:
-                # «¿Tiene otros modelos?» is about the menu's product, not the whole sheet.
-                retrieval_query += " " + " ".join(
-                    [LOSETAS_CHOICE_PROMPTS[open_menu][0], *LOSETAS_CHOICE_PROMPTS[open_menu][1]])
-            if followup:
-                retrieval_query += " " + " ".join(
-                    str(turn.get("text") or "")[:180] for turn in (history or [])[-2:])
-            knowledge = select_knowledge(knowledge, retrieval_query, max_chars=1600)
+            if client_id not in WHATSAPP_FICHA_RECORTE_CLIENTES:
+                # La ficha va al prompt de sistema, cacheada (ver config.WHATSAPP_FICHA_*):
+                # completa hasta el tope; más larga, las secciones en orden hasta el tope,
+                # siempre las mismas para que la caché sirva. Lo de fuera del tope que viene
+                # al caso, y la ficha recortada del respaldo, se eligen con el mensaje y los
+                # últimos turnos (un seguimiento casi nunca nombra el producto: «ya, y
+                # cuánto serían 2 cajas?»).
+                busqueda = " ".join([message] + [
+                    str(turn.get("text") or "")[:180]
+                    for turn in (history or [])[-WHATSAPP_FICHA_TURNOS_BUSQUEDA:]])
+                ficha_respaldo = select_knowledge(knowledge, busqueda,
+                                                  max_chars=WHATSAPP_FICHA_RESPALDO_CHARS)
+                if len(knowledge) > WHATSAPP_FICHA_MAX_CHARS:
+                    knowledge, resto = stable_knowledge(knowledge, WHATSAPP_FICHA_MAX_CHARS)
+                    if resto:
+                        ficha_extra = relevant_knowledge(resto, busqueda,
+                                                         max_chars=WHATSAPP_FICHA_EXTRA_CHARS)
+                ficha_en_sistema = bool(knowledge.strip())   # sin ficha, nada que mover
+            else:
+                # PoolEdge: el recorte de siempre, sin cambios.
+                # Short follow-ups often name no product or policy. Use the latest
+                # exchange only to find matching sections of the same knowledge sheet.
+                followup = (bool(re.search(r"\b(?:eso|esto|ese|esa|aquello)\b", message, re.I)) or
+                            bool(re.match(r"^\s*[¿¡]?\s*y\b", message, re.I)) or
+                            bool(re.fullmatch(r"\s*[¿]?\s*cu[aá]nto\s+(?:sale|cuesta)\s*[?]?\s*",
+                                              message, re.I)))
+                retrieval_query = message
+                if open_menu:
+                    # «¿Tiene otros modelos?» is about the menu's product, not the whole sheet.
+                    retrieval_query += " " + " ".join(
+                        [LOSETAS_CHOICE_PROMPTS[open_menu][0], *LOSETAS_CHOICE_PROMPTS[open_menu][1]])
+                if followup:
+                    retrieval_query += " " + " ".join(
+                        str(turn.get("text") or "")[:180] for turn in (history or [])[-2:])
+                knowledge = select_knowledge(knowledge, retrieval_query,
+                                             max_chars=WHATSAPP_FICHA_RECORTE_CHARS)
             history = select_history(history or [], message, max_turns=6)
         else:
             knowledge = knowledge[:4000]
@@ -2068,6 +2093,11 @@ class Zero:
                   "quote": quote or {}, "greeting": greeting},
             constraints=Constraints(channels=[channel]),
         )
+        if ficha_en_sistema:
+            # CONCIERGE la mueve al prompt de sistema (agents/concierge.py::_mensajes).
+            task.data.update({"ficha_en_sistema": True, "knowledge_respaldo": ficha_respaldo})
+            if ficha_extra:
+                task.data["knowledge_extra"] = ficha_extra
         # En modo «precios» el modelo puede citar montos que están tal cual en los datos del
         # negocio (precio unitario del catálogo, despacho de la ficha): no son inventados. Sin
         # esto `check_reply` rechazaba cualquier cifra y la respuesta terminaba vacía (ensayo
@@ -2080,7 +2110,8 @@ class Zero:
             precios = [float(i["unit_price"]) for i in datos_cliente.catalog()
                        if i.get("unit_price") is not None]
             montos_permitidos = {int(p) for p in precios} | {int(round(p)) for p in precios}
-            montos_permitidos |= montos_en(knowledge or "")
+            # Con ficha sobre el tope, los montos de lo extra también están en los datos.
+            montos_permitidos |= montos_en((knowledge or "") + "\n\n" + ficha_extra)
         with consumo.a_nombre_de(client_id):
             resp = self.dispatch("CONCIERGE", task)
         result = dict(resp.result or {})

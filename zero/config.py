@@ -135,6 +135,43 @@ REVIEW_GROUP_NOTICE_RETRY_MINUTES = 30
 # Un envío "sin confirmación" puede haber llegado: se cuenta como enviado, no se reintenta.
 REVIEW_GROUP_UNCONFIRMED_MARK = "sin confirmación"
 
+# --- Ficha del negocio en WhatsApp (2026-12-19) ---------------------------------------------
+# El agente recibe la ficha COMPLETA (catálogo, FAQ y texto propio) hasta este tope de
+# caracteres. Antes se recortaba a 1600 por palabras del mensaje y el agente negaba productos
+# que sí estaban en el catálogo (seguimientos como «ya, y cuánto serían 2 cajas?» y
+# cotizaciones de varios ítems).
+#
+# Costo (revisión de #106, 2026-12-21): la ficha va en un bloque de SISTEMA cacheado, después
+# del prompt base y con su propio cache_control (backends.SistemaConFicha). Medido con la
+# ficha del ensayo (~7.700 caracteres) son ~6.800 tokens de entrada por turno; en el mensaje
+# de usuario se pagaban enteros en cada turno, y en caché se leen a ~1/10 del precio desde el
+# segundo turno dentro de los 5 minutos de la caché. Para que la caché sirva, el bloque debe
+# ser byte a byte igual entre turnos del mismo cliente: por eso NO depende del mensaje. En el
+# mensaje de usuario queda solo lo que cambia por turno (mensaje, historial y, si la ficha
+# supera el tope, las secciones de fuera del tope que vienen al caso).
+#
+# Una ficha más larga que el tope: el bloque de sistema lleva las secciones en orden hasta el
+# tope (fijo), y el mensaje de usuario suma hasta WHATSAPP_FICHA_EXTRA_CHARS de las demás,
+# elegidas por relevancia con el mensaje y los últimos turnos del chat.
+#
+# Respaldo Groq (8000 tokens por minuto, ver WHATSAPP_ENGINE["cloud"]): con la ficha completa
+# un turno no cabe. Si Claude (el primario) falla, el respaldo recibe la ficha recortada por
+# relevancia a WHATSAPP_FICHA_RESPALDO_CHARS (el tamaño de antes), en vez de fallar y derivar
+# a una persona. Solo el SUPLENTE de un FallbackBackend recibe el recorte: si Groq u Ollama
+# contestan como primario (sin key de Anthropic, o primary distinto de "anthropic"), reciben
+# la ficha completa, como antes de este cambio.
+WHATSAPP_FICHA_MAX_CHARS = 8000
+# Secciones de fuera del tope, elegidas por turno, que van en el mensaje de usuario.
+WHATSAPP_FICHA_EXTRA_CHARS = 1600
+# Ficha recortada que recibe el respaldo (Groq) cuando Claude no contesta.
+WHATSAPP_FICHA_RESPALDO_CHARS = 1600
+# Turnos previos que se suman a la búsqueda por relevancia (extra y respaldo).
+WHATSAPP_FICHA_TURNOS_BUSQUEDA = 2
+# Clientes que conservan el recorte anterior. PoolEdge tiene su agente propio
+# (losetas_agent) y no debe cambiar si alguna vez cae en este camino.
+WHATSAPP_FICHA_RECORTE_CLIENTES = frozenset({"losetaschile"})
+WHATSAPP_FICHA_RECORTE_CHARS = 1600
+
 # --- Derivación a una persona para CUALQUIER negocio (pedido de Diego, 2026-12-19) -----------
 # Cuando el cliente pide una persona o el agente no sabe responder, alguien del negocio debe
 # enterarse: el aviso (mismo texto que el del grupo) va al grupo de revisión del negocio
