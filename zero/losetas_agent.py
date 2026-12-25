@@ -36,7 +36,8 @@ from .planes import TopeDiarioAlcanzado  # noqa: F401 — se importa desde aquí
 from .config import (LOSETASCHILE_AGENT, LOSETASCHILE_CIERRES_SIN_RESPUESTA, LOSETASCHILE_SALUDO_ANUNCIO,
                      LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA, LOSETASCHILE_BORDER_MODELS, LOSETASCHILE_PAVER_PRICE_IDS,
                      LOSETASCHILE_PRICE_ID_CONTRAESQUINA, LOSETASCHILE_PRICE_ID_CURVA,
-                     LOSETASCHILE_PRICE_ID_EXTENSION)
+                     LOSETASCHILE_PRICE_ID_EXTENSION, LOSETASCHILE_CATALOG_PDF_PRICES,
+                     LOSETASCHILE_VALORES_EN_CATALOGO)
 from .losetas_calculo import calcular_bordes
 from .losetas_color import COLOR_CATALOG_IMAGE_PATH
 from .losetas_polls import FACTORY_ADDRESS, FACTORY_MAP_URL
@@ -108,8 +109,8 @@ Cómo escribes (así atiende el dueño, Diego):
 - Una idea por mensaje. Normalmente bastan unas pocas palabras. Si preguntan dos cosas,
   responde ambas separadas por una línea en blanco y no agregues otra pregunta.
   Si hay más dudas, agrupa las relacionadas en líneas breves. No cortes una explicación
-  necesaria ni separes un precio de su unidad. Usa como máximo dos bloques de texto.
-- Corto no es incompleto: si pide un dato (precio, medida, peso, plazo, despacho), dalo
+  necesaria. Usa como máximo dos bloques de texto.
+- Corto no es incompleto: si pide un dato (medida, peso, plazo, despacho), dalo
   entero, con su unidad. Lo que sabes de la ficha y del chat se usa; no lo omitas por abreviar.
 - Mientras no tenga presupuesto, termina con la pregunta del siguiente dato para cotizarle,
   en el segundo bloque, separada por una línea en blanco. Si ya tiene presupuesto o solo
@@ -161,6 +162,11 @@ Cómo responde Diego a lo típico:
   en su superficie. La elección es del cliente.
 - Catálogo: va en tu primera respuesta del chat (bordes, o pastelones si habla de eso). Si
   no lo pides, el sistema lo agrega igual; no digas «le envío el catálogo» si ya se envió.
+- Valores: si pregunta precios («¿qué valor tienen?», «¿cuánto sale el ballena?»), responde solo
+  «Los valores están en el catálogo que le envié.», sin pregunta después. El sistema envía el
+  catálogo antes de tu mensaje si aún no lo tenía. Nunca escribas el precio de un producto,
+  aunque insista. Si además pregunta otra cosa, responde eso en otro bloque. El costo del
+  despacho no está en el catálogo, y un presupuesto por su piscina sigue el camino normal.
 - Extensión: si el cliente la menciona, o tiene pasto o tierra alrededor, pregunta si quiere
   solo el borde o también una corrida de extensión (con una corrida queda cerca de un metro de
   superficie con el borde). Pon las corridas en «corridas_extension» de presupuesto_bordes; el
@@ -266,14 +272,23 @@ def _lista_precios(pricing: Dict[str, Any]) -> str:
                      for item in pricing.get("items", []) if item.get("unit_price"))
 
 
+def _sin_valor_en_catalogo(pricing: Dict[str, Any]) -> str:
+    """Productos de la lista cuyo precio no viene impreso en los catálogos PDF."""
+    impresos = {pid for precios in LOSETASCHILE_CATALOG_PDF_PRICES.values() for pid in precios}
+    return "\n".join(f"- {item.get('name') or item.get('id')}" for item in pricing.get("items", [])
+                     if item.get("unit_price") and item.get("id") not in impresos)
+
+
 def sistema(knowledge: str, pricing: Dict[str, Any], saludo: str) -> str:
     return (INSTRUCCIONES.replace("{saludo}", saludo) +
             "\n\nMODELOS DE BORDE (usa exactamente uno de estos nombres en «modelo»):\n" +
             "\n".join(f"- {nombre}" for nombre in BORDES) +
             "\n\nMODELOS DE PASTELÓN (usa exactamente uno de estos nombres en «modelo»):\n" +
             "\n".join(f"- {nombre}" for nombre in PASTELONES) +
-            "\n\nLISTA DE PRECIOS (CLP por unidad, IVA incluido si la ficha no dice otra cosa):\n" +
+            "\n\nLISTA DE PRECIOS (solo para tu contexto; no la escribas al cliente. CLP por unidad, IVA incluido):\n" +
             _lista_precios(pricing) +
+            "\n\nSIN VALOR EN EL CATÁLOGO (si preguntan el valor de uno de estos, no digas que está en "
+            "el catálogo: usa «derivar»):\n" + (_sin_valor_en_catalogo(pricing) or "(ninguno)") +
             "\n\nFICHA DEL NEGOCIO:\n" + (knowledge or "(sin ficha)"))
 
 
@@ -549,6 +564,8 @@ def responder(message: str, history: List[Dict[str, Any]], *, knowledge: str, pr
         message or "", re.IGNORECASE,
     ):
         return _a_res({"mensaje": "No ofrecemos instalación."}, pricing, history, message)
+    if _PIDE_VALORES.fullmatch(message or ""):
+        return _a_res({"mensaje": LOSETASCHILE_VALORES_EN_CATALOGO}, pricing, history, message)
     if es_saludo_de_anuncio(message, history):
         # Saludo y, aparte, la pregunta para cotizar; sin presentarse ni decir dónde estamos.
         return _a_res({"mensaje": f"{saludo}.\n\n{LOSETASCHILE_SALUDO_ANUNCIO_PREGUNTA}",
@@ -629,9 +646,60 @@ def _catalogo_pronto(acciones: List[Dict[str, Any]], enviados: set, history: Lis
     return acciones + [{"tipo": tipo}]
 
 
+_PIDE_VALORES = re.compile(
+    r"\W*(?:(?:hola|buen(?:os\s+d[ií]as|as\s+tardes|as\s+noches))\W+)*(?:y\W+)?"
+    r"(?:(?:me\s+(?:da|dan|puede\s+dar|env[ií]a|manda)|quiero(?:\s+saber)?|quisiera(?:\s+saber)?|necesito)\s+)?"
+    r"(?:(?:(?:qu[eé]|cu[aá]l(?:es)?)\s+(?:es|son)\s+)?(?:(?:el|los|qu[eé]|sus)\s+)?(?:precios?|valor(?:es)?)"
+    r"(?:\s+tienen?)?|(?:a\s+)?cu[aá]nto\s+(?:valen?|cuestan?|salen?|est[aá]n?))"
+    r"(?:\s+(?:de\s+)?(?:el|la|los|las|cada)?\s*"
+    r"(?:bordes?(?:\s+(?:de\s+piscina|ballena|recto(?:\s+con\s+nariz)?))?|pastelon(?:es)?|pastel[oó]n|uno|unidad))?"
+    r"(?:\W+(?:por\s+favor|gracias))?\W*", re.IGNORECASE)
+_ORACION = re.compile(r"(?<=[.!?])\s+")
+_NO_ES_PRODUCTO = re.compile(r"\babono\b|\bm[ií]nim[ao]\b|\btotal\b|\bsaldo\b|\bpresupuesto\b", re.IGNORECASE)
+
+
+def _sin_precios(reply: str, pricing: Dict[str, Any]) -> str:
+    """Red de seguridad: la oración con el precio de un producto se cambia por el aviso del catálogo."""
+    precios = {round(item["unit_price"]) for item in pricing.get("items", []) if item.get("unit_price")}
+    parrafos, avisado = [], LOSETASCHILE_VALORES_EN_CATALOGO in reply
+    for parrafo in reply.split("\n\n"):
+        lineas = []
+        for linea in parrafo.split("\n"):
+            oraciones = []
+            for oracion in _ORACION.split(linea):
+                montos = {int(re.sub(r"\D", "", m.group(1))) for m in _MONTO.finditer(oracion)}
+                if not montos & precios or _NO_ES_PRODUCTO.search(oracion):
+                    oraciones.append(oracion)
+                elif not avisado:
+                    oraciones.append(LOSETASCHILE_VALORES_EN_CATALOGO)
+                    avisado = True
+            if oraciones:
+                lineas.append(" ".join(oraciones))
+        if lineas:
+            parrafos.append("\n".join(lineas))
+    return "\n\n".join(parrafos).strip()
+
+
+def _asegura_catalogo(acciones: List[Dict[str, Any]], enviados: set, history: List[Dict[str, Any]],
+                      message: str) -> List[Dict[str, Any]]:
+    """Decir «el catálogo que le envié» exige que el de ese producto haya salido."""
+    if any(texto.startswith("[document]") for texto in enviados):
+        return acciones  # el equipo ya mandó un PDF a mano
+    pasado = " ".join(str(t.get("text") or "") for t in history if t.get("role") == "lead")
+    # Manda lo que nombra esta pregunta; si no nombra producto, lo conversado antes.
+    leido = message if re.search(r"\bbordes?\b|\bpiscina\b", message, re.IGNORECASE) or \
+        _PASTELONES.search(message) else pasado
+    tipo = ("catalogo_pastelones" if _PASTELONES.search(leido) and
+            not re.search(r"\bbordes?\b|\bpiscina\b", leido, re.IGNORECASE) else "catalogo_bordes")
+    if (_CATALOGO_ENVIADO[tipo] in enviados or
+            any(str(a.get("tipo")) in _CATALOGO_ENVIADO for a in acciones)):
+        return acciones
+    return acciones + [{"tipo": tipo}]
+
+
 def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
            history: Optional[List[Dict[str, Any]]] = None, message: str = "") -> Dict[str, Any]:
-    reply = str(salida.get("mensaje") or "").strip()
+    reply = _sin_precios(str(salida.get("mensaje") or "").strip(), pricing)
     acciones = [a for a in salida.get("acciones") or [] if isinstance(a, dict)]
     enviados = {str(t.get("text") or "").strip() for t in (history or [])[-40:]
                 if t.get("role") != "lead"}
@@ -639,6 +707,8 @@ def _a_res(salida: Dict[str, Any], pricing: Dict[str, Any],
     # El mismo catálogo dos veces en un chat aburre; se repite solo si el cliente lo pide.
     acciones = [a for a in acciones if pide_catalogo or
                 _CATALOGO_ENVIADO.get(str(a.get("tipo"))) not in enviados]
+    if LOSETASCHILE_VALORES_EN_CATALOGO in reply:
+        acciones = _asegura_catalogo(acciones, enviados, history or [], message or "")
     acciones = _catalogo_pronto(acciones, enviados, history or [], message)
     tipos = [str(a.get("tipo")) for a in acciones]
     res: Dict[str, Any] = {"intent": "general", "agent_led": True}

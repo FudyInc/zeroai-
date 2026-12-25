@@ -21,4 +21,10 @@ function recentInbound(messages, nowSeconds, maxAgeSeconds = 1800,
     .slice(-limit)
 }
 
-module.exports = { recentInbound }
+// Ventana de rescate en segundos; un valor ausente o inválido deja los 30 minutos de siempre.
+function recoveryWindow(raw) {
+  const seconds = Number(raw)
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : 1800
+}
+
+module.exports = { recentInbound, recoveryWindow }
