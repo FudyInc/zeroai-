@@ -69,6 +69,9 @@ WHATSAPP_INBOUND_CLOCK_SKEW_SECONDS = 60
 # escribió después (lo verifica _guard_event_send leyendo el chat).
 WHATSAPP_LATE_REPLY_ACCOUNTS = ("56964537891",)  # WhatsApp público de PoolEdge
 WHATSAPP_LATE_REPLY_MAX_AGE_SECONDS = 12 * 3600
+# Diego, 2026-12-25: a quien pregunta valores solo se le dice que están en el catálogo, que
+# el sistema ya envió (o envía justo antes de este texto). El agente no escribe precios.
+LOSETASCHILE_VALORES_EN_CATALOGO = "Los valores están en el catálogo que le envié."
 # Ráfagas (Diego, 2026-12-19): el cliente suele escribir varios mensajes seguidos. Se espera
 # este silencio del chat antes de responder y se contesta una sola vez al último mensaje
 # (el agente lee el chat completo). Ahorra llamadas al modelo de pago.

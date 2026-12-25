@@ -44,7 +44,8 @@ const { sendGuarded } = require('./send-guard')
 const { chatAliases } = require('./chat-aliases')
 const { readChatMessages } = require('./chat-history')
 const { servePhoto } = require('./chat-media')
-const { recentInbound } = require('./recovery')
+const { recentInbound, recoveryWindow } = require('./recovery')
+const recoverySeconds = recoveryWindow(process.env.WHATSAPP_WEB_RECOVERY_SECONDS)
 const { CATALOGS, makeCatalogPdf } = require('./catalog-document')
 const { actsFor } = require('./account-scope')
 const { sendInboxReply } = require('./inbox-reply')
@@ -177,7 +178,7 @@ setInterval(async () => {
 async function recoverRecentMessages() {
   if (state !== 'ready') return
   try {
-    const cutoff = Math.floor(Date.now() / 1000) - 1800
+    const cutoff = Math.floor(Date.now() / 1000) - recoverySeconds
     const cached = await client.pupPage.evaluate(since =>
       window.require('WAWebCollections').Chat.getModelsArray()
         .filter(chat => /^\d{8,20}@(c\.us|lid)$/.test(chat.id?._serialized || ''))
@@ -193,7 +194,7 @@ async function recoverRecentMessages() {
               body: msg.type === 'chat' ? String(msg.body || '') : '',
               lastOutgoingTimestamp }))
         }), cutoff)
-    const candidates = recentInbound(cached, Math.floor(Date.now() / 1000))
+    const candidates = recentInbound(cached, Math.floor(Date.now() / 1000), recoverySeconds)
       .filter(message => isCustomerMessageType(message.type))
     let queued = 0
     for (const candidate of candidates) {

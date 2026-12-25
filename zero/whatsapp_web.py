@@ -177,6 +177,8 @@ def _main_bridge_env() -> Dict[str, str]:
     if config.LOSETASCHILE_FACTORY_GROUP_ID not in ids:
         ids.append(config.LOSETASCHILE_FACTORY_GROUP_ID)
     env["WHATSAPP_WEB_REVIEW_GROUP_IDS"] = ",".join(ids)
+    # Tras un apagado del PC, el puente rescata lo mismo que el backend acepta responder tarde.
+    env["WHATSAPP_WEB_RECOVERY_SECONDS"] = str(config.WHATSAPP_LATE_REPLY_MAX_AGE_SECONDS)
     return env
 
 
