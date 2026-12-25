@@ -440,7 +440,7 @@ main > section:not(.hero, .legal-section) {
   align-items: center;
   gap: 2px;
   padding: 0 10px;
-  background: #f9eae6;
+  background: #ece4d3;
   color: var(--asxum-accent-text);
   font-size: 17px;
   border: 2px solid transparent;
@@ -470,7 +470,7 @@ main > section:not(.hero, .legal-section) {
 }
 .price-field input::placeholder { color: var(--asxum-accent-text); opacity: 1; }
 #priceHelp { margin: 20px 0 0; line-height: 1.5; }
-#priceHelp.is-error { color: var(--asxum-accent-text); }
+#priceHelp.is-error { color: var(--asxum-error); }
 /* «Restaurar precio» conserva su lugar aunque esté oculto: la tarjeta no cambia de alto. */
 #resetPrice.is-off { visibility: hidden; }
 #resetPrice {
@@ -549,7 +549,7 @@ main > section:not(.hero, .legal-section) {
 }
 .tags span:last-child, .roles article:not(:last-child) span {
   color: var(--asxum-accent-text);
-  background: #f9eae6;
+  background: #ece4d3;
 }
 #handoffStatus { margin: 4px 0 18px; font-size: 14px; color: var(--zinc-600); }
 .reason { border-left: 2px solid var(--asxum-accent); padding-left: 14px; margin-bottom: 20px; }
@@ -609,7 +609,7 @@ main > section:not(.hero, .legal-section) {
   transition: background 160ms, color 160ms;
 }
 
-.volume-guide button:hover { background: #f9eae6; color: var(--brand-ink); }
+.volume-guide button:hover { background: #ece4d3; color: var(--brand-ink); }
 .volume-guide [aria-pressed="true"] {
   background: var(--brand-ink);
   color: white;
@@ -709,7 +709,7 @@ main > section:not(.hero, .legal-section) {
 .featured p { color: #e2e8f0; }
 .featured li::before { color: var(--asxum-ivory); }
 .featured .btn, .pricing-grid .btn:hover {
-  background: #f9eae6;
+  background: #ece4d3;
   color: var(--brand-ink);
   border-color: transparent;
 }

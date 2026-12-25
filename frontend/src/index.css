@@ -35,7 +35,7 @@
    carbón como superficie de los controles principales. */
 .dark {
   --color-offwhite: #212124;
-  --color-gold-deep: #F1A493;
+  --color-gold-deep: #DCC594;
   --color-pewter: #B5B0A9;
   --color-brand: var(--asxum-ivory);
 
@@ -73,7 +73,7 @@
      resto:     panel · hairline · focus-ring · rounded-panel / rounded-control
    REGLA: nunca shadow-*, ring-* ni transition-* de Tailwind sobre un elemento neu:
    pisan su box-shadow y su animación. Foco y error van con outline.
-   Un solo acento (terracota); el resto, neutros. */
+   Un solo acento (bronce); el resto, neutros. */
 
 :root {
   /* Alias que usan los CSS de página (whatsapp.css, workspace.css): derivan del suelo. */
@@ -86,7 +86,7 @@
   --text: var(--asxum-ink);
   --text-muted: var(--color-zinc-500);
   --accent: var(--asxum-accent);
-  --accent-fg: white;
+  --accent-fg: var(--asxum-ink);
   --ring: var(--asxum-accent);
 
   /* Conserva la respuesta táctil de los controles con un relieve sutil. */
@@ -121,7 +121,7 @@
 
   --text: #F5F5F7;
   --text-muted: #A3A6AD;    /* 7.6:1 sobre el fondo oscuro */
-  --accent: #E58D79;
+  --accent: #CDB27F;
   --accent-fg: var(--asxum-ink);
   --ring: var(--color-gold-deep);
 
@@ -529,14 +529,14 @@ table, .tabular-nums, .font-display.tabular-nums { font-family: var(--asxum-body
   background: var(--asxum-ink);
   color: var(--asxum-ivory);
   --neu-surface: var(--asxum-ink);
-  --ring: #F1A493;
+  --ring: #DCC594;
   --color-pewter: #B5B0A9;
   --color-zinc-400: #B5B0A9;
   --color-zinc-500: #D9D5CE;
   --color-zinc-600: #D9D5CE;
   --color-zinc-800: var(--asxum-ivory);
   --color-zinc-900: white;
-  --color-gold-deep: #F1A493;
+  --color-gold-deep: #DCC594;
 }
 
 /* Chevron propio para <select> con appearance-none (Select y StageSelect). Un
