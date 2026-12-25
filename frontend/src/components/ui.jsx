@@ -9,13 +9,13 @@ import { Textarea as NeuTextarea } from './ui/neu/textarea'
 
 /* Superficie base: `neu panel` del contrato (elevada, radio 18px, padding estándar).
    Toda clase que pase la página gana (p-6, bg-amber-50/60, border-champagne…):
-   `neu`/`panel` viven en @layer components justo para eso. El borde suave deja
+   `neu`/`panel` viven en @layer components justo para eso. El borde transparente deja
    que un border-amber-200 se vea. `interactive` agrega un lift sutil al hover. */
 export function Card({ className, interactive, ...p }) {
   return (
     <div
       className={cn(
-        'neu panel border border-zinc-200 text-zinc-900',
+        'neu panel border border-transparent text-zinc-900',
         interactive && '[transition:translate_.2s_ease,box-shadow_.2s_ease] motion-safe:hover:-translate-y-0.5 hover:[--neu-depth:1.35]',
         className,
       )}

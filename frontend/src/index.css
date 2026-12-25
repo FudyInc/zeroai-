@@ -10,18 +10,18 @@
    para las páginas y se resuelven con la paleta compartida de la marca. */
 @theme {
   --color-brand: var(--asxum-ink);
-  --color-brand-ink: #272521;
-  --color-brand-surface: var(--asxum-ink);
+  --color-brand-ink: #24211e;
+  --color-brand-surface: var(--asxum-ink-soft);
   --color-pewter: color-mix(in srgb, var(--asxum-muted) 85%, black);
   --color-gold: var(--asxum-accent);
   --color-gold-deep: var(--asxum-accent-text);
   --color-champagne: var(--asxum-border);
-  --color-offwhite: var(--asxum-ivory);
-  --color-zinc-50: #EEEAE5;
-  --color-zinc-100: #E6E2DC;
-  --color-zinc-200: var(--asxum-border);
-  --color-zinc-400: #696560;
-  --color-zinc-500: #5D5954;
+  --color-offwhite: var(--asxum-surface);   /* = --neu-surface */
+  --color-zinc-50: #E2DDD5;
+  --color-zinc-100: #DCD7CE;
+  --color-zinc-200: #D1CBC1;
+  --color-zinc-400: #5F5B56;
+  --color-zinc-500: #57534E;
   --color-zinc-900: var(--asxum-ink);
   --font-display: var(--asxum-heading);
   --font-sans: var(--asxum-body);
@@ -80,22 +80,24 @@
   --surface: var(--neu-surface);
   --glass-bg: var(--neu-surface);
   --glass-bg-strong: color-mix(in oklab, var(--neu-surface) 60%, white);
-  --glass-border: var(--asxum-border);
+  --glass-border: rgb(46 43 39 / 10%);
   --glass-highlight: 0 0 #0000;
-  --glass-shadow: 0 2px 5px rgb(11 11 11 / 5%);
+  --glass-shadow: 6px 6px 14px rgb(78 70 58 / 20%), -6px -6px 14px rgb(255 255 255 / 75%);
   --text: var(--asxum-ink);
   --text-muted: var(--color-zinc-500);
-  --accent: var(--asxum-accent);
+  --accent: var(--asxum-champagne);
   --accent-fg: var(--asxum-ink);
-  --ring: var(--asxum-accent);
+  --ring: var(--asxum-accent-text);
 
-  /* Conserva la respuesta táctil de los controles con un relieve sutil. */
-  --neu-surface: var(--asxum-ivory);
-  --neu-distance: 4px;
-  --neu-blur: 9px;
+  /* El relieve tiene que verse (decisión de Diego, 2026-12-24): estos escalares son los
+     del pack y el suelo es un marfil un paso más profundo que el de la marca, porque
+     sobre un fondo casi blanco la luz del relieve no se distingue. */
+  --neu-surface: var(--asxum-surface);
+  --neu-distance: 12px;
+  --neu-blur: 24px;
   --neu-depth: 1;
-  --neu-shade: 0.05;
-  --neu-face: 0.01;
+  --neu-shade: 0.1;
+  --neu-face: 0.03;
   --neu-light-angle: 315deg;
   --neu-radius: 18px;
   --neu-corner: round;
@@ -117,11 +119,11 @@
   --glass-bg-strong: color-mix(in oklab, var(--neu-surface) 60%, #3a3a40);
   --glass-border: rgba(255, 255, 255, 0.08);
   --glass-highlight: 0 0 #0000;
-  --glass-shadow: 0 2px 6px rgb(0 0 0 / 18%);
+  --glass-shadow: 6px 6px 14px rgb(0 0 0 / 45%), -6px -6px 14px rgb(255 255 255 / 3.5%);
 
   --text: #F5F5F7;
   --text-muted: #A3A6AD;    /* 7.6:1 sobre el fondo oscuro */
-  --accent: #CDB27F;
+  --accent: var(--asxum-champagne);
   --accent-fg: var(--asxum-ink);
   --ring: var(--color-gold-deep);
 
@@ -447,7 +449,7 @@
   .neu-preset-flat {
     --neu-distance: 5px;
     --neu-blur: 10px;
-    --neu-shade: 0.05;
+    --neu-shade: 0.1;
     --neu-face: 0.015;
   }
   .neu-preset-soft {
@@ -520,24 +522,9 @@ html { font-family: var(--asxum-body); background-color: var(--color-offwhite); 
 /* Suelo de toda la app: liso y del mismo color que las tarjetas, o no hay relieve. */
 body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; min-height: 100vh; background: var(--surface); color: var(--text); }
 
-.bg-brand-grad { background: var(--asxum-ink); }
+.bg-brand-grad { background: var(--asxum-ink-grad); }
 h1, h2, h3, nav { font-family: var(--asxum-heading); }
 table, .tabular-nums, .font-display.tabular-nums { font-family: var(--asxum-body); }
-
-/* Navegación siempre oscura, también con el área de trabajo en marfil. */
-.asxum-sidebar {
-  background: var(--asxum-ink);
-  color: var(--asxum-ivory);
-  --neu-surface: var(--asxum-ink);
-  --ring: #DCC594;
-  --color-pewter: #B5B0A9;
-  --color-zinc-400: #B5B0A9;
-  --color-zinc-500: #D9D5CE;
-  --color-zinc-600: #D9D5CE;
-  --color-zinc-800: var(--asxum-ivory);
-  --color-zinc-900: white;
-  --color-gold-deep: #DCC594;
-}
 
 /* Chevron propio para <select> con appearance-none (Select y StageSelect). Un
    <select> no admite ::after, así que va como background-image; el gris pewter
@@ -759,8 +746,12 @@ table, .tabular-nums, .font-display.tabular-nums { font-family: var(--asxum-body
   .neu-tint { --_dark: rgba(50, 52, 44, 0.34); --_light: rgba(255, 255, 255, 0.8); }
   .dark .neu-tint { --_dark: rgba(0, 0, 0, 0.5); --_light: rgba(255, 255, 255, 0.05); }
   .neu-tint:active, .dark .neu-tint:active { --_dark: rgba(0, 0, 0, 0.4); --_light: rgba(255, 255, 255, 0.08); }
+  /* El bronce oscuro del foco no se ve sobre la cabecera: ahí va en champaña. */
+  :is(.workspace-hero, .wa-hero) { --ring: var(--asxum-champagne); }
   /* Sobre las cabeceras oscuras el brillo blanco del suelo claro se vería como un halo. */
   :is(.workspace-hero, .wa-hero) .neu { --_dark: rgba(0, 0, 0, 0.35); --_light: rgba(255, 255, 255, 0.07); }
+  /* El pack oscurece el texto de la tecla activa también en oscuro, donde no se leía. */
+  .dark :is(.neu-cap, .neu-state-cap, .neu-groove) { --neu-knob-ink: var(--color-gold-deep); }
   /* Tecla activa de pestañas y Segmented: sombra corta en vez de las 8 capas negras del pack. */
   .neu-cap-lift-sm, .neu-state-cap[data-state='active'] {
     box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.14), 3px 3px 8px rgba(0, 0, 0, 0.12);

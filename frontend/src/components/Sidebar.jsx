@@ -105,17 +105,20 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
         animate={{ width: open ? 240 : 76 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
         className={cn(
-          'asxum-sidebar h-screen shrink-0 z-50 rounded-none flex flex-col overflow-hidden',
+          /* Superficie neu pegada al borde, sin esquinas. */
+          'neu h-screen shrink-0 z-50 rounded-none flex flex-col overflow-hidden',
           'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:transition-transform max-md:duration-300',
           mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
           'md:sticky md:top-0 md:translate-x-0',
         )}
       >
-        <div className="h-[68px] flex items-center gap-3 px-[20px] border-b border-white/10 shrink-0">
+        <div className="h-[68px] flex items-center gap-3 px-[20px] border-b border-zinc-900/[0.06] dark:border-white/[0.06] shrink-0">
           <Link to={homePath(role)} onClick={onClose} title={isScoped(role) ? 'Ir al Pipeline' : 'Ir al Dashboard'}
             className="focus-ring flex items-center gap-3 flex-1 min-w-0 rounded-control transition-opacity hover:opacity-70">
+            <img src={open ? '/asxum/horizontal.svg' : '/asxum/mark.svg'}
+              alt="ASXUM" width={open ? 150 : 36} className="max-w-none shrink-0 dark:hidden" />
             <img src={open ? '/asxum/horizontal-white.svg' : '/asxum/mark-white.svg'}
-              alt="ASXUM" width={open ? 150 : 36} className="shrink-0" />
+              alt="ASXUM" width={open ? 150 : 36} className="max-w-none shrink-0 hidden dark:block" />
           </Link>
           {mobileOpen && (
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar menú" className="md:hidden h-8 w-8 text-zinc-500">
@@ -158,8 +161,8 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
                       className={({ isActive }) => cn(
                         'focus-ring relative flex items-center gap-3 px-3 py-1.5 rounded-control text-sm',
                         isActive
-                          ? "bg-white/10 text-white font-semibold before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:rounded-full before:bg-accent before:content-['']"
-                          : 'transition-colors duration-150 text-zinc-500 hover:bg-white/5 hover:text-white',
+                          ? "neu-pressed neu-control text-zinc-900 font-semibold before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:rounded-full before:bg-gold-deep before:content-['']"
+                          : 'transition-colors duration-150 text-zinc-500 hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] hover:text-zinc-800',
                       )}>
                       {/* Cerrado, el menú mide 76 px y el número no cabe junto al ícono: quedaba
                           cortado en el borde. Ahí basta un punto; el número va con el menú abierto. */}
@@ -179,7 +182,7 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
           ))}
         </nav>
 
-        <div className="p-3 border-t border-white/10 space-y-1 shrink-0">
+        <div className="p-3 border-t border-zinc-900/[0.06] dark:border-white/[0.06] space-y-1 shrink-0">
           {username && (() => {
             const roleLabel = ROLE_LABELS[role] || role
             const displayName = fullName || username

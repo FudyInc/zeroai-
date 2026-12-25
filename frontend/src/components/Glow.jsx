@@ -6,7 +6,7 @@
 export function Glow({ children, className = '', radius = 'rounded-xl' }) {
   return (
     <span className={`relative inline-flex ${className}`}>
-      <span aria-hidden className={`glow-halo absolute -inset-[2.5px] ${radius} blur-[5px] opacity-10`} />
+      <span aria-hidden className={`glow-halo absolute -inset-[2.5px] ${radius} blur-[5px] opacity-70`} />
       <span className="relative inline-flex">{children}</span>
     </span>
   )

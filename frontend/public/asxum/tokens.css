@@ -2,6 +2,10 @@
   --asxum-ink: #0b0b0b;
   --asxum-ivory: #f4f1ec;
   --asxum-accent: #a08350;
+  --asxum-surface: #eae6df;
+  --asxum-ink-soft: #2e2b27;
+  --asxum-ink-grad: linear-gradient(118deg, #2a2723 0%, #302c28 56%, #211e1b 100%);
+  --asxum-champagne: #cbb07b;
   --asxum-muted: #77736e;
   --asxum-border: #d9d5ce;
   --asxum-accent-text: #735b2e;
