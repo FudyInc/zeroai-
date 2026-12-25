@@ -323,6 +323,18 @@ class Base(unittest.TestCase):
         return codigo, out.getvalue(), err.getvalue()
 
 
+class TestDatosEnPc(Base):
+    def test_se_niega_a_aplicar_y_no_toca_nada(self):
+        antes = self.state.read_text("utf-8")
+        with mock.patch.dict(os.environ, {"ZERO_DATOS": "pc"}):
+            codigo, _, err = self.correr("--aplicar", "--si")
+        self.assertEqual(codigo, 1)
+        self.assertIn("ZERO_DATOS=pc", err)
+        self.assertEqual(self.state.read_text("utf-8"), antes)
+        self.assertEqual(self.nube.reads + self.nube.writes, 0)
+        self.assertTrue(self.marca.exists())
+
+
 class TestFichasSinMarca(unittest.TestCase):
     """Sin `guardada` que desempate, gana la NUBE (conflicto registrado); --local invierte."""
 

@@ -1055,6 +1055,10 @@ ANTHROPIC_KEY_WHATSAPP_ONLY = True
 # Excepción acotada: Campañas analiza con Claude (Diego, 2026-12-24). Gasta del mismo saldo
 # que el agente de WhatsApp, por eso solo corre a pedido y tiene su propio tope diario.
 # Prospección, seguimientos y scheduler siguen sin usar la clave.
+#
+# APAGADO el mismo 2026-12-24: «ese saldo es sagrado para contestar a clientes». Lo ya
+# analizado se sigue viendo. Encenderlo exige una decisión explícita de Diego.
+CAMPAIGNS_CLAUDE_ON = False
 CAMPAIGNS_ENGINE = {
     "model": "claude-opus-5-6",
     "base_url": "https://api.anthropic.com",   # explícito: el entorno puede apuntar a un proxy
@@ -1786,7 +1790,9 @@ RESPALDO_DIRECTORIOS = (".runtime",)
 RESPALDO_SESIONES_WEB = "whatsapp-web-bridge/.session-*"
 RESPALDO_SESION_EXCLUIR = ("Cache", "Code Cache", "GPUCache", "Service Worker/CacheStorage")
 RESPALDO_SQLITE = ("whatsapp-web-events.sqlite3",)
-RESPALDO_RETENER = 14          # cuántos respaldos diarios se conservan en el destino
+RESPALDO_RETENER = 14          # días que se conservan en el destino (el último de cada día)
+RESPALDO_RETENER_RECIENTES = 48  # además, los más nuevos: con copia cada hora, dos días completos
+RESPALDO_AVISO_VENTANA_MIN = 24 * 60  # corre cada hora: si falla seguido, un aviso al día
 RESPALDO_PBKDF2_ITER = 200_000
 RESPALDO_CLAVE_MIN_BYTES = 32  # clave más corta = respaldo rechazado (crear: openssl rand -base64 48)
 RESPALDO_SQLITE_TIMEOUT_S = 30.0

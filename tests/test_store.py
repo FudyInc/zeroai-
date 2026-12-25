@@ -50,6 +50,38 @@ class TestSupabaseOn(unittest.TestCase):
             self.assertFalse(store._supabase_on())
 
 
+class TestDatosEnPc(unittest.TestCase):
+    """Con ZERO_DATOS=pc la nube no se consulta nunca, aunque esté configurada y responda."""
+
+    def test_estado_y_crm_son_locales_y_no_hay_red(self):
+        from zero import crm_supabase, memory_supabase
+        env = {"SUPABASE_URL": "http://x", "SUPABASE_KEY": "k", "ZERO_DATOS": "pc"}
+        red = mock.Mock(side_effect=AssertionError("consultó la nube"))
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, env), \
+                mock.patch.object(store, "sb_request", red), \
+                mock.patch.object(crm_supabase, "sb_request", red), \
+                mock.patch.object(memory_supabase, "sb_request", red):
+            ruta, estado = os.path.join(d, "crm.json"), os.path.join(d, "state.json")
+            crm = store.make_crm(ruta)
+            crm.upsert("acme", {"phone": "+56911112222"}); crm.save()
+            self.assertEqual(len(store.make_crm(ruta).list("acme")), 1)
+            self.assertFalse(os.path.exists(ruta))          # sigue en crm-retenido.json
+            memoria = store.make_memory(estado); memoria.save()
+            self.assertIs(type(memoria), SessionMemory)
+            self.assertEqual(store.crm_status(ruta)["crm"], "pc")
+            self.assertEqual(store.estado_status()["estado"], "local")
+        red.assert_not_called()
+
+    def test_avisa_que_falta_traer_datos_mientras_siga_el_marcador(self):
+        with mock.patch.dict(os.environ, {"ZERO_DATOS": "pc"}), \
+                mock.patch.object(store.estado_retenido, "activo", return_value=True):
+            self.assertTrue(store.crm_status()["faltan_datos_nube"])
+
+    def test_otro_valor_no_cambia_nada(self):
+        with mock.patch.dict(os.environ, {"SUPABASE_URL": "x", "SUPABASE_KEY": "k", "ZERO_DATOS": "nube"}):
+            self.assertTrue(store._supabase_on())
+
+
 class TestMakeCrm(unittest.TestCase):
     def test_local_devuelve_crm(self):
         with _no_supabase_env(), tempfile.TemporaryDirectory() as d:

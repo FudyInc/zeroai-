@@ -56,3 +56,7 @@ _config.LOSETASCHILE_AUTO_SEND_REVIEWED_BUDGET = False
 # nube del estado falla y bloquearía a cualquier test posterior en el mismo proceso. "-"
 # = interruptor desactivado en silencio; los tests del interruptor lo activan con un archivo temporal.
 os.environ.setdefault("ZERO_ESTADO_RETENIDO_PATH", "-")
+
+# Con ZERO_DATOS=pc la nube queda fuera y las pruebas de Supabase no ejercitarían nada.
+# Se asigna (no `pop`): `load_env` no pisa una variable que ya existe, aunque esté vacía.
+os.environ["ZERO_DATOS"] = ""

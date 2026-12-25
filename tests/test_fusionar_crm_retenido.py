@@ -1,7 +1,12 @@
 """Fusión del CRM retenido durante una caída de Supabase con la nube (lógica pura)."""
+import contextlib
 import importlib.util
+import io
+import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _spec = importlib.util.spec_from_file_location(
     "fusionar_crm_retenido", Path(__file__).resolve().parent.parent / "scripts" / "fusionar_crm_retenido.py")
@@ -51,6 +56,20 @@ class PlanTest(unittest.TestCase):
         subir, _ = f.plan(ret, nube, {}, omitidos=frozenset())
         self.assertEqual(subir["pe::1"]["stage"], "won")
         self.assertEqual(subir["pe::1"]["history"], [h1, h3])
+
+
+class TestDatosEnPc(unittest.TestCase):
+    def test_no_archiva_el_crm_vigente(self):
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.dict(os.environ, {"ZERO_DATOS": "pc"}), \
+                mock.patch("zero._supabase.sb_request") as red, \
+                contextlib.redirect_stderr(io.StringIO()):
+            vigente = os.path.join(d, "crm-retenido.json")
+            with open(vigente, "w") as fh:
+                fh.write("{}")
+            self.assertEqual(f.main(["--aplicar", "--si", "--crm", os.path.join(d, "crm.json")]), 1)
+            self.assertEqual(os.listdir(d), ["crm-retenido.json"])
+        red.assert_not_called()
 
 
 if __name__ == "__main__":

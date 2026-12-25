@@ -91,6 +91,7 @@ from zero.config import (ESTADO_CONFIRMACION, ESTADO_RESPALDO_PREFIJO,  # noqa: 
                          MAX_KNOWLEDGE_VERSIONS)
 from zero.memory import SessionMemory, _parse  # noqa: E402
 from zero.persistence import load_json, save_json  # noqa: E402
+from zero.store import datos_en_pc  # noqa: E402
 
 load_env()
 
@@ -610,6 +611,12 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if args.retener_desde:
         return _retener_desde(args.retener_desde, args.forzar)
+
+    if args.aplicar and datos_en_pc():
+        # Esta fusión da preferencia a la nube en los conflictos y escribe en ella.
+        print("ZERO_DATOS=pc: el state.json de este PC es el vigente y esta fusión podría "
+              "reemplazarlo con datos viejos de la nube. No se tocó nada.", file=sys.stderr)
+        return 1
 
     estado = Path(args.state)
     print(f"Marcador : {estado_retenido.ruta() and estado_retenido.ruta().resolve()}\n"

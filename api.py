@@ -1226,9 +1226,10 @@ def metaads_accounts(client: str):
 @app.get("/api/campaigns/review")
 def get_campaign_review(request: Request, client: str):
     """El último análisis guardado para volver a publicar. Leerlo no gasta saldo."""
-    from zero import campaign_review
+    from zero import campaign_review, config
     _require_client(request, client)
-    return {"review": campaign_review.load(client)}
+    paused = None if config.CAMPAIGNS_CLAUDE_ON else MotorCaido.motivos["campaigns_off"]
+    return {"review": campaign_review.load(client), "paused": paused}
 
 
 @app.post("/api/campaigns/review")
@@ -1912,7 +1913,11 @@ def _nonempty(r) -> bool:
 
 def _agents_campaigns(client: str):
     """Campañas analiza con Claude (excepción de Diego, 2026-12-24, ver
-    `config.CAMPAIGNS_ENGINE`). Sin esa clave, el mejor motor disponible."""
+    `config.CAMPAIGNS_ENGINE`). Sin esa clave, el mejor motor disponible. Apagado no
+    usa ninguno: el respaldo también puede ser de pago (OpenAI)."""
+    from zero import config
+    if not config.CAMPAIGNS_CLAUDE_ON:
+        raise MotorCaido("campaigns_off")
     key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
     if not key:
         return _agents_best()

@@ -110,6 +110,8 @@ export default function Campanas() {
   const { data, dataUpdatedAt, isFetching, isLoading, error, refetch } = useQuery({
     queryKey: ['campaigns', client], queryFn: () => api.campaigns(client), enabled: !!client,
   })
+  // Misma consulta que <CampaignReview>: dice si el análisis con Claude está apagado.
+  const { data: reviewState } = useQuery({ queryKey: ['campaign-review', client], queryFn: () => api.campaignReview(client), enabled: !!client, retry: false })
   if (!client) return <NoClient />
 
   const gate = pageState({
@@ -133,7 +135,7 @@ export default function Campanas() {
   const rows = filter === 'todas' ? campaigns : campaigns.filter((c) => c.status === filter)
   const live = summary.source === 'live'
   const analysisUnavailable = !live ? 'Para analizar, se necesitan datos de Meta.'
-    : null
+    : reviewState?.paused || null
   const relaunch = live && summary.active === 0
   const review = campaignReview(summary)
   const needsConfig = !summary.error && (!live || (summary.active > 0 && !summary.budget_clp))

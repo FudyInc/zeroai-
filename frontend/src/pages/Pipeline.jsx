@@ -194,10 +194,12 @@ export default function Pipeline() {
           }}
         />
       </motion.div>
-      {crmOrigen === 'respaldo_local_retenido' && (
+      {(crmOrigen === 'respaldo_local_retenido' || health?.faltan_datos_nube) && (
         <div role="status" className="neu neu-tile p-4 text-sm text-amber-800 dark:text-amber-300 flex items-start gap-2">
           <AlertTriangle size={16} aria-hidden="true" className="shrink-0 mt-0.5" />
-          <span>Este tablero está incompleto: la base de datos en la nube no responde y aquí solo aparecen los leads guardados en el servidor. Lo que muevas queda en esa copia y habrá que sincronizarlo cuando vuelva la nube.</span>
+          <span>{crmOrigen === 'pc'
+            ? 'Faltan datos antiguos que siguen en la nube anterior. Lo que hagas aquí se guarda en el servidor.'
+            : 'Este tablero está incompleto: la base de datos en la nube no responde y aquí solo aparecen los leads guardados en el servidor. Lo que muevas queda en esa copia y habrá que sincronizarlo cuando vuelva la nube.'}</span>
         </div>
       )}
       {scoped && runId && (

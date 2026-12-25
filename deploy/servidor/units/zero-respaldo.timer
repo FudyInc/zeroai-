@@ -1,8 +1,8 @@
 [Unit]
-Description=Corre zero-respaldo.service una vez al dia
+Description=Corre zero-respaldo.service cada hora
 
 [Timer]
-OnCalendar=*-*-* 03:30:00
+OnCalendar=hourly
 Persistent=true
 
 [Install]

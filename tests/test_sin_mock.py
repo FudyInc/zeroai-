@@ -98,7 +98,7 @@ class SyncLeadsSinMetaTest(unittest.TestCase):
     def test_cliente_inexistente_no_toca_meta_ni_crm(self):
         with mock.patch.object(api, "make_memory") as memory_falsa, \
              mock.patch.object(api, "make_crm") as crm_falso, \
-             mock.patch("zero.metaads.make_metaads") as meta_falso:
+             mock.patch("zero.leadads.make_metaads") as meta_falso:
             memory_falsa.return_value.clients = {}
             with self.assertRaises(HTTPException) as ctx:
                 api.sync_ad_leads(SimpleNamespace(state=SimpleNamespace()), "Petlabs")

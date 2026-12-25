@@ -140,6 +140,17 @@ class RespaldoTest(unittest.TestCase):
         self.assertEqual(len(propios), 3)
         self.assertTrue(ajeno.exists() and otro.exists())
 
+    def test_poda_con_copias_por_hora_conserva_recientes_y_una_por_dia(self):
+        for dia in range(20, 25):
+            for hora in range(24):
+                (self.destino / f"zeroai-202612{dia}-{hora:02d}00.tar.gz.enc").write_text("x")
+        actual = self.destino / "zeroai-20261224-2300.tar.gz.enc"
+        rd.podar(self.destino, 4, time.time(), proteger=actual, recientes=30)
+        quedan = sorted(p.name[7:20] for p in self.destino.iterdir())
+        self.assertEqual(quedan[:2], ["20261221-2300", "20261222-2300"])   # el último de cada día
+        self.assertEqual(quedan[2:], [f"20261223-{h:02d}00" for h in range(18, 24)] +
+                         [f"20261224-{h:02d}00" for h in range(24)])
+
     def test_poda_barre_parciales_huerfanos_viejos(self):
         viejo = self.destino / ".zeroai-20200101-0330.tar.gz.enc.parcial"
         viejo.write_text("x"); os.utime(viejo, (0, 0))
@@ -167,6 +178,7 @@ class RespaldoTest(unittest.TestCase):
         self.assertEqual(codigo, 1)
         aviso.assert_called_once()
         self.assertIn("FALLÓ", aviso.call_args[0][0])
+        self.assertGreaterEqual(aviso.call_args.kwargs["throttle_minutes"], 24 * 60)
 
     def test_main_ok_y_error_de_poda_avisa_sin_fallar(self):
         env = {"RESPALDO_DESTINO": str(self.destino), "RESPALDO_CLAVE_ARCHIVO": str(self.clave),

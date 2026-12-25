@@ -26,6 +26,7 @@ export function CampaignReview({ client, live }) {
   const key = ['campaign-review', client]
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => api.campaignReview(client), enabled: !!client, retry: false })
   const review = data?.review
+  const paused = data?.paused
   const busy = busyFor === client
   const failed = failure?.client === client ? failure.message : null
 
@@ -49,19 +50,20 @@ export function CampaignReview({ client, live }) {
     <section className="workspace-section" id="antes-de-publicar">
       <WorkspaceSectionHeading title="Antes de volver a publicar"
         description="Claude compara tus anuncios de los últimos meses, también los terminados, y te dice qué repetir y qué cambiar.">
-        <Button variant={review ? 'soft' : 'accent'} onClick={run} disabled={busy || isLoading || !live}>
+        {!paused && <Button variant={review ? 'soft' : 'accent'} onClick={run} disabled={busy || isLoading || !live}>
           {busy ? <Spinner /> : <Sparkles size={15} />} {busy ? 'Analizando…' : review ? 'Actualizar análisis' : 'Analizar mis anuncios'}
-        </Button>
+        </Button>}
       </WorkspaceSectionHeading>
       <div aria-live="polite">
         {busy && <p className="text-sm text-zinc-500 mb-3">Claude está revisando cifras, textos y portadas. Puede tardar cerca de un minuto.</p>}
       </div>
+      {paused && <p className="text-sm text-zinc-500 mb-3">{paused}</p>}
       {(failed || error) && (
         <Card role="alert" className="p-4 mb-3 text-sm text-amber-800 flex items-start gap-2">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" /><span className="break-words">{failed || errorText(error)}</span>
         </Card>
       )}
-      {review ? <Result review={review} /> : !busy && !isLoading && !error && (
+      {review ? <Result review={review} /> : !busy && !isLoading && !error && !paused && (
         <Card className="p-6 text-sm text-zinc-500">
           {live ? 'Todavía no hay un análisis. Usa el saldo de Claude, el mismo del agente de WhatsApp: cada uno cuesta cerca de 10 centavos de dólar.'
             : 'Para analizar, se necesitan datos de Meta.'}
