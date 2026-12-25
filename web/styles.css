@@ -292,7 +292,6 @@ main svg {
   transition: transform 180ms var(--ease);
 }
 
-.demo-contact:hover { background: var(--asxum-ivory); }
 .demo-contact:hover span { transform: translateX(4px); }
 .demo-contact:active { transform: scale(0.985); }
 
