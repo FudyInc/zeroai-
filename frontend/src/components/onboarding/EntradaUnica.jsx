@@ -12,7 +12,7 @@ import {
 } from '../../lib/onboarding-entrada'
 
 /* Entrada única del alta: el negocio suelta lo que ya tiene (varios archivos, el enlace de su
-   Google Sheets o un texto) y esta pantalla muestra qué entendió ZERO, pregunta lo dudoso y
+   Google Sheets o un texto) y esta pantalla muestra qué entendió ASXUM, pregunta lo dudoso y
    recién ahí confirma. Todo lo decide el backend; nada se guarda antes de confirmar. */
 
 const FILAS = 6   // filas visibles por lista antes de «Ver más»
@@ -41,7 +41,7 @@ function CompartirHoja({ client }) {
       Antes de pegar el enlace, comparte la hoja como <b>Lector</b> con{' '}
       <Button variant="link" type="button" onClick={copiar} title="Copiar correo" className="gap-1 px-0 py-0 text-xs font-semibold whitespace-normal break-all">
         {data.correo} <Copy size={11} aria-hidden="true" />
-      </Button>. ZERO solo la lee; no la modifica.
+      </Button>. ASXUM solo la lee; no la modifica.
     </p>
   )
 }
@@ -316,7 +316,7 @@ export default function EntradaUnica({ client, onApplied }) {
       <SectionTitle className="mt-1"><span ref={titulo} tabIndex={-1} className="outline-none">{r ? 'Esto fue lo que entendí' : 'Entrega lo que ya tienes'}</span></SectionTitle>
       <p className="mt-1 mb-5 text-sm text-zinc-500">
         {r ? 'Todavía no se ha guardado nada. El agente usará esto solo cuando confirmes.'
-          : 'Tu lista de precios, tus preguntas frecuentes, los datos de tu negocio. ZERO reconoce qué es cada cosa y te muestra el resultado antes de guardar.'}
+          : 'Tu lista de precios, tus preguntas frecuentes, los datos de tu negocio. ASXUM reconoce qué es cada cosa y te muestra el resultado antes de guardar.'}
       </p>
 
       {hecho && !r && (

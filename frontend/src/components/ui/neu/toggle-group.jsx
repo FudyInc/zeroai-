@@ -81,7 +81,7 @@ export {
   ToggleGroupItem
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const ToggleGroup = React.forwardRef(function ToggleGroup(props, ref) {
   return ToggleGroupImpl(ref ? { ...props, ref } : props)
 })

@@ -274,7 +274,7 @@ chatForm?.addEventListener("submit", (event) => {
 
   if (WHATSAPP_NUMBER) {
     const text = encodeURIComponent(
-      `Hola, soy ${lead.firstName}. Quiero conocer ${lead.plan ? "el plan " + lead.plan : "los planes de ZeroAI"} para WhatsApp.`,
+      `Hola, soy ${lead.firstName}. Quiero conocer ${lead.plan ? "el plan " + lead.plan : "los planes de ASXUM"} para WhatsApp.`,
     );
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, "_blank", "noopener");
   }

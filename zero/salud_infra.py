@@ -24,7 +24,7 @@ from .alerts import canales_de_aviso
 _RAIZ = Path(__file__).resolve().parent.parent
 
 SIN_CANAL = ("SEVERIDAD ALTA: NINGÚN CANAL DE AVISO CONFIGURADO (OWNER_WHATSAPP_TO y "
-             "OWNER_EMAIL_TO vacíos): ZERO no puede avisar de NINGUNA falla")
+             "OWNER_EMAIL_TO vacíos): ASXUM no puede avisar de NINGUNA falla")
 
 
 def ruta_estado() -> Path:

@@ -1,6 +1,6 @@
 # Index
 
-Mapa del vault de **ZeroAI (ZERO)** — orquestador multi-agente de generación de leads B2B. Fuente de verdad: el código en `zero/`, los prompts en `prompts/` y el `README.md`.
+Mapa del vault de **ASXUM (motor ZERO)** — orquestador multi-agente de generación de leads B2B. Fuente de verdad: el código en `zero/`, los prompts en `prompts/` y el `README.md`.
 
 > **Vara con la que se decide todo:** entregar a un cliente **leads B2B calificados y confiables, listos para contactar**.
 

@@ -24,7 +24,7 @@ const buttonVariants = cva(
         link: "text-[var(--neu-knob-ink,currentColor)] underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-(length:--neu-ring-width) focus-visible:outline-offset-(--neu-ring-offset) focus-visible:outline-[color:var(--neu-ring,currentColor)]",
       },
       size: {
-        /* ZEROAI: ui/button.jsx pone sus propias medidas; los has-[>svg]:px-* les ganarían. */
+        /* ASXUM: ui/button.jsx pone sus propias medidas; los has-[>svg]:px-* les ganarían. */
         none: "",
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
         xs: "h-7 gap-1 px-2.5 text-xs has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",

@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "id": "2026-12-24-marca-asxum",
+      "date": "2026-12-24",
+      "type": "change",
+      "title": "Cambio de marca de ZeroAI a ASXUM",
+      "origin": "Diego entregó la guía ASXUM y autorizó actualizar la ficha local de WhatsApp.",
+      "summary": "Se reconstruyeron el símbolo y el nombre en curvas y se aplicaron a la web, el acceso y el dashboard. Se actualizaron los iconos, la paleta, la tipografía y los textos comerciales. Se mantienen el identificador zeroai y los dominios existentes.",
+      "status": "Verificado en código y almacén local. Sin despliegue.",
+      "scope": "Web, dashboard y agente comercial",
+      "evidence": "Ficha v2 de 3980 caracteres idéntica al repositorio tras simulacro, respaldo y carga de solo ficha. Resto del almacén intacto. Pasaron 2833 pruebas Python en copia aislada, 139 de frontend y la compilación. Chromium local verificó la web en cinco anchos y el dashboard con datos de prueba en ambos temas. Ver docs/brand-guidelines.md.",
+      "pending": "Validar visualmente los vectores reconstruidos, integrar y publicar. Comprobar el agente y las páginas en producción."
+    },
+    {
       "id": "2026-12-24-landing-neu",
       "date": "2026-12-24",
       "type": "change",

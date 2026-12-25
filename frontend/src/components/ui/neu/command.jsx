@@ -182,7 +182,7 @@ export {
   CommandShortcut
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Command = React.forwardRef(function Command(props, ref) {
   return CommandImpl(ref ? { ...props, ref } : props)
 })

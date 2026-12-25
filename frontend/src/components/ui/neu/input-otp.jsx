@@ -69,7 +69,7 @@ export {
   InputOTPSlot
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const InputOTP = React.forwardRef(function InputOTP(props, ref) {
   return InputOTPImpl(ref ? { ...props, ref } : props)
 })

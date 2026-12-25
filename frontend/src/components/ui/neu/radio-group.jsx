@@ -42,7 +42,7 @@ export {
   RadioGroupItem
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const RadioGroup = React.forwardRef(function RadioGroup(props, ref) {
   return RadioGroupImpl(ref ? { ...props, ref } : props)
 })

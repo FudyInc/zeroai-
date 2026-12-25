@@ -64,7 +64,7 @@
   backdrop-filter: blur(5px);
 }
 .workspace-hero-aside > span { display: block; color: #e4e9e1; font-size: 11px; font-weight: 600; }
-.workspace-hero-aside strong { display: block; margin-top: 7px; font-family: var(--font-display); font-size: clamp(24px, 2.6vw, 36px); line-height: 1.1; letter-spacing: -.035em; overflow-wrap: break-word; hyphens: auto; } /* "En preparación" se parte con guion, no a media sílaba */
+.workspace-hero-aside strong { display: block; margin-top: 7px; font-family: var(--asxum-body); font-size: clamp(24px, 2.6vw, 36px); line-height: 1.1; letter-spacing: -.035em; overflow-wrap: break-word; hyphens: auto; } /* "En preparación" se parte con guion, no a media sílaba */
 .workspace-hero-aside small { display: block; margin-top: 11px; color: #becbc1; font-size: 10px; line-height: 1.4; }
 
 .workspace-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 2px; }

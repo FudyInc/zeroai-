@@ -1,7 +1,7 @@
 // Pack neu (neu.beyondtheinnovation.com), convertido de TSX para React 18.
 import * as React from "react"
 import { cn } from "@/lib/utils";
-/* ZEROAI: el keyframe neu-skeleton-wave vive en index.css (React 18 no iza <style precedence>). */
+/* ASXUM: el keyframe neu-skeleton-wave vive en index.css (React 18 no iza <style precedence>). */
 function SkeletonImpl({ className, ...props }) {
   return <div
     data-slot="skeleton"
@@ -21,7 +21,7 @@ export {
   Skeleton
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Skeleton = React.forwardRef(function Skeleton(props, ref) {
   return SkeletonImpl(ref ? { ...props, ref } : props)
 })

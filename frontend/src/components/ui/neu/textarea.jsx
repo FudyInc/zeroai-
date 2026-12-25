@@ -15,7 +15,7 @@ export {
   Textarea
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Textarea = React.forwardRef(function Textarea(props, ref) {
   return TextareaImpl(ref ? { ...props, ref } : props)
 })

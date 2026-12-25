@@ -226,14 +226,14 @@ export default function Campanas() {
                   <AreaChart data={trend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="spentFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#C9A45C" stopOpacity={0.35} />
-                        <stop offset="100%" stopColor="#C9A45C" stopOpacity={0} />
+                        <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} />
+                        <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid vertical={false} stroke="var(--color-zinc-100)" />
                     <XAxis dataKey="date" tickFormatter={(date) => new Date(`${date}T12:00:00`).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' })} tick={{ fontSize: 12, fill: 'var(--color-zinc-500)' }} axisLine={false} tickLine={false} />
                     <YAxis width={74} tickFormatter={clp} tick={{ fontSize: 11, fill: 'var(--color-zinc-500)' }} axisLine={false} tickLine={false} />
-                    <Tooltip cursor={{ stroke: '#C9A45C', strokeWidth: 1 }}
+                    <Tooltip cursor={{ stroke: 'var(--accent)', strokeWidth: 1 }}
                       contentStyle={{ borderRadius: 12, border: '1px solid var(--color-zinc-200)', fontSize: 13, background: 'var(--color-zinc-50)' }}
                       labelStyle={{ color: 'var(--color-zinc-700)' }}
                       labelFormatter={(date) => new Date(`${date}T12:00:00`).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -296,7 +296,7 @@ export default function Campanas() {
             </div>
             {campaigns.length === 0 ? (
               <Card className="py-16 text-center">
-                <img src="/logo-mark.png" alt="" className="w-12 h-12 mx-auto mb-4 grayscale opacity-25" />
+                <img src="/asxum/mark.svg" alt="" className="w-12 h-12 mx-auto mb-4 dark:invert opacity-25" />
                 {summary.source === 'sin_datos' ? (
                   <>
                     <div className="font-semibold text-zinc-500">Sin datos de Meta para este negocio</div>

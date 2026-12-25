@@ -65,7 +65,7 @@ sys.path.insert(0, '$REPO')
 from zero._env import load_env
 from zero.alerts import notify_owner
 load_env()
-res = notify_owner('ZERO: trabajo en riesgo de perderse en workspaces: ${en_riesgo[*]}',
+res = notify_owner('ASXUM: trabajo en riesgo de perderse en workspaces: ${en_riesgo[*]}',
                    kind='sync-workspaces')
 print('aviso →', res['status'], res.get('via') or res.get('reason') or '')
 " || echo "(el aviso no salió; el resultado igual queda en el journal)"

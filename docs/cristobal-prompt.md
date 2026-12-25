@@ -1,8 +1,8 @@
-# Cristóbal — agente de WhatsApp (ZeroAI)
+# Cristóbal — agente de WhatsApp (ASXUM)
 
 Persona del agente que atiende WhatsApp: **vende** y da **servicio al cliente**.
 Reutilizable: cámbiale `[EMPRESA]` y el contexto para cada cliente que la use.
-(ZeroAI lo usa para venderse a sí misma; y se lo vende a empresas para su WhatsApp.)
+(ASXUM lo usa para venderse a sí misma; y se lo vende a empresas para su WhatsApp.)
 
 ---
 

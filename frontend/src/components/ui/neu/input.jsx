@@ -16,7 +16,7 @@ export {
   Input
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Input = React.forwardRef(function Input(props, ref) {
   return InputImpl(ref ? { ...props, ref } : props)
 })

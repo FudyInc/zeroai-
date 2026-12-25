@@ -1,4 +1,6 @@
-# ZERO — Multi-Agent B2B Lead Generation
+# ASXUM — WhatsApp agents and B2B lead generation
+
+[ASXUM brand assets and usage](docs/brand-guidelines.md) · [WhatsApp agent knowledge](docs/ficha-zeroai.md)
 
 ZERO is the orchestrator brain (Claude Opus 4.8) of a multi-agent lead-gen pipeline.
 It composes JSON tasks, dispatches them to specialized sub-agents, validates the

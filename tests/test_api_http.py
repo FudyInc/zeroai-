@@ -1092,13 +1092,15 @@ class ProgrammedFunctionsHttpTest(unittest.TestCase):
         2026-11-09). El nombre es solo un rótulo: el id sigue en `clients` tal
         cual, y un cliente sin nombre propio no aparece en `labels`."""
         admin = self._jwt(role="admin")
-        for client_id in ("losetaschile", "clientesinrotulo"):
+        for client_id in ("zeroai", "losetaschile", "clientesinrotulo"):
             status, _ = self._send(f"/api/accounts/{client_id}/plan", {"tier": "GROWTH"}, token=admin)
             self.assertEqual(status, 200)
 
         _, body = self._get("/api/clients", token=admin)
         self.assertIn("losetaschile", body["clients"])
         self.assertIn("clientesinrotulo", body["clients"])
+        self.assertIn("zeroai", body["clients"])
+        self.assertEqual(body["labels"]["zeroai"], "ASXUM")
         self.assertEqual(body["labels"]["losetaschile"], "Pooledge")
         self.assertNotIn("clientesinrotulo", body["labels"])
         self.assertTrue(set(body["labels"]) <= set(body["clients"]),

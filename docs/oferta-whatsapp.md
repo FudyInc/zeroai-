@@ -1,6 +1,6 @@
 # Oferta — Agente de WhatsApp (Cristóbal) para empresas
 
-Cómo ZeroAI le vende esto a otras empresas. Principio: **vende el resultado, no la
+Cómo ASXUM le vende esto a otras empresas. Principio: **vende el resultado, no la
 tecnología.** Al cliente no le importa la IA — le importa vender más y atender mejor.
 
 ## Qué vendes (en 1 frase)
@@ -32,7 +32,7 @@ WhatsApp y cuentas las ventas tú mismo."*
 
 ## Cómo lo demuestras
 - Le hablas a SU WhatsApp con Cristóbal en vivo (cuando esté la API conectada).
-- O le muestras el dashboard de ZeroAI + una demo de la conversación.
+- O le muestras el dashboard de ASXUM + una demo de la conversación.
 
 ## La transparencia que protege al cliente
 Cristóbal **dice que es un asistente con IA si le preguntan.** Esto se vende como un PLUS

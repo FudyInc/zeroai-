@@ -156,7 +156,7 @@ def notify_owner(text: str, *, kind: str = "generic",
         try:
             msg = {"channel": canal, "to": destino, "body": text}
             if canal == "email":
-                msg["subject"] = "ZeroAI — aviso del sistema"
+                msg["subject"] = "ASXUM — aviso del sistema"
             res = outbox.send(msg) or {}
         except Exception as e:   # noqa: BLE001
             intentos.append(f"{canal}: {e}")

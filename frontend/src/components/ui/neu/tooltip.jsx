@@ -53,7 +53,7 @@ export {
   TooltipTrigger
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const TooltipProvider = React.forwardRef(function TooltipProvider(props, ref) {
   return TooltipProviderImpl(ref ? { ...props, ref } : props)
 })

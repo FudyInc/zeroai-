@@ -30,7 +30,7 @@ python3 -m zero.voice --voices
 
 # generar audio con el guion de venta (voz clonada de Francisca, ya conectada)
 python3 -m zero.voice --voice-id 6Gr4AVmTax1pMJO0lHRK \
-  --text "Hola, soy Francisca de ZeroAI. Te llamo porque ayudamos a empresas como la tuya a conseguir leads B2B ya calificados..." \
+  --text "Hola, soy Francisca de ASXUM. Te llamo porque ayudamos a empresas como la tuya a conseguir leads B2B ya calificados..." \
   --out francisca.mp3
 ```
 

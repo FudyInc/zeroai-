@@ -4,7 +4,7 @@ Orientación para trabajar en este repo. Léelo antes de tocar código.
 
 ## Qué es
 
-ZeroAI (ZERO) vende **agentes de WhatsApp plug-and-play para pymes**: el negocio que
+ASXUM (motor ZERO) vende **agentes de WhatsApp plug-and-play para pymes**: el negocio que
 contratamos tiene su agente respondiendo, cotizando y derivando a una persona lo antes
 posible. Su misión, y la vara con la que se decide todo:
 

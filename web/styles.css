@@ -2,20 +2,16 @@
 :root {
   --ease: cubic-bezier(.23, 1, .32, 1);
   --brand: #353532;
-  --brand-ink: #1d1d1b;
-  --pewter: #8c929b;
-  --gold: #c9a45c;
-  --gold-deep: #806125;
-  --champagne: #d8cdb0;
-  --offwhite: #f4f4f4;
-  --white: #ffffff;
-  --zinc-50: #fafaf9;
-  --zinc-100: #f4f4f5;
-  --zinc-200: #e4e4e7;
-  --zinc-400: #a1a1aa;
-  --zinc-500: #696963;
-  --zinc-600: #52524f;
-  --zinc-900: #18181b;
+  --brand-ink: var(--asxum-ink);
+  --offwhite: var(--asxum-ivory);
+  --white: #fff;
+  --zinc-50: #faf9f7;
+  --zinc-100: #ece8e3;
+  --zinc-200: var(--asxum-border);
+  --zinc-400: var(--asxum-muted-text);
+  --zinc-500: #655f59;
+  --zinc-600: #524e49;
+  --zinc-900: var(--asxum-ink);
   --shadow-lift: 0 2px 6px rgba(16, 24, 40, 0.06), 0 18px 44px -16px rgba(16, 24, 40, 0.16);
 }
 
@@ -32,10 +28,10 @@ body {
   min-width: 320px;
   margin: 0;
   color: var(--zinc-900);
-  font-family: "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--asxum-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  background: var(--neu-surface, #e8e8e4);
+  background: var(--asxum-ivory);
 }
 
 a {
@@ -64,49 +60,30 @@ textarea {
   width: 100%;
   height: 84px;
   padding: 0 max(4%, (100% - 1200px) / 2);
-  background: var(--neu-surface, #e8e8e4);
+  background: var(--asxum-ivory);
   border-bottom: 1px solid var(--zinc-200);
 }
 
 .brand {
   display: inline-flex;
-  align-items: baseline;
-  min-width: max-content;
+  align-items: center;
   margin-right: auto;
-  font-family: "Satoshi", sans-serif;
-  font-size: 29px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+}
+
+.brand img {
+  display: block;
+  width: clamp(122px, 16vw, 168px);
+  height: auto;
 }
 
 .logo-mark {
   display: inline-block;
   flex: none;
-  background-image: url("./assets/logo-zeroai.png");
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 100%;
+  background: url("./assets/asxum/mark.svg") center / contain no-repeat;
 }
 
-/* LOCKED (Diego, 2026-07-10): logo del topbar aprobado tal cual.
-   No tocar width/height/margin/background-size/background-position aqui
-   sin que Diego lo pida explicitamente. */
-.brand .logo-mark {
-  width: 0.82em;
-  height: 0.82em;
-  margin: 0 0 0 0.02em;
-  vertical-align: -0.03em;
-  background-size: 148%;
-  background-position: 50% 42%;
-}
-
-.brand b {
-  color: var(--brand-ink);
-}
-
-.brand i {
-  color: var(--brand-ink);
-  font-style: normal;
+.nav, .nav-toggle, .topbar-cta {
+  font-family: var(--asxum-heading);
 }
 
 .nav {
@@ -171,7 +148,7 @@ textarea {
 }
 
 [id] { scroll-margin-top: 84px; }
-:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--asxum-accent); outline-offset: 4px; }
 p, li { text-wrap: pretty; }
 h1, h2 { text-wrap: balance; }
 
@@ -209,7 +186,7 @@ h1, h2 { text-wrap: balance; }
 }
 
 .chat-preview {
-  background: #f5f4f0;
+  background: var(--asxum-ivory);
   border-radius: 16px;
   margin: 16px 0;
 }
@@ -222,7 +199,7 @@ h1, h2 { text-wrap: balance; }
   border-bottom: 1px solid #19191410;
 }
 
-.preview-head .logo-mark { width: 36px; height: 36px; background-size: 144%; }
+.preview-head .logo-mark { width: 36px; height: 36px; }
 .preview-head small { display: block; color: var(--zinc-600); }
 #replay {
   display: grid;
@@ -294,7 +271,7 @@ main svg {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--gold-deep);
+  background: var(--asxum-accent);
   animation: typing 700ms alternate infinite;
 }
 .typing i:nth-child(2) { animation-delay: 120ms; }
@@ -303,7 +280,7 @@ main svg {
 
 .demo-contact {
   width: 100%;
-  background: #ebc478;
+  background: var(--asxum-ivory);
   color: var(--brand-ink);
   font-size: 16px;
   font-weight: 700;
@@ -315,7 +292,7 @@ main svg {
   transition: transform 180ms var(--ease);
 }
 
-.demo-contact:hover { background: #e2b662; }
+.demo-contact:hover { background: var(--asxum-ivory); }
 .demo-contact:hover span { transform: translateX(4px); }
 .demo-contact:active { transform: scale(0.985); }
 
@@ -324,7 +301,7 @@ main svg {
   display: flex;
   padding: 4px;
   border-radius: 24px;
-  background: #f4f3ef;
+  background: var(--asxum-ivory);
 }
 
 .examples button {
@@ -339,7 +316,7 @@ main svg {
   min-height: 44px;
 }
 
-.examples button:hover { color: var(--gold-deep); }
+.examples button:hover { color: var(--asxum-accent-text); }
 .examples [aria-pressed="true"] {
   background: white;
   color: var(--brand-ink);
@@ -355,7 +332,7 @@ p {
 h1,
 h2,
 h3 {
-  font-family: "Satoshi", sans-serif;
+  font-family: var(--asxum-heading);
   font-weight: 700;
   letter-spacing: -0.028em;
 }
@@ -365,7 +342,7 @@ h1 {
   color: var(--brand-ink);
   font-size: clamp(48px, 5.95vw, 84px);
   letter-spacing: -0.03em;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.04;
 }
 
@@ -381,7 +358,7 @@ h3 {
   color: var(--brand-ink);
 }
 
-h1 em { font-style: normal; color: #946b24; }
+h1 em { font-style: normal; color: var(--asxum-accent); }
 
 .hero-copy p {
   max-width: 47ch;
@@ -407,7 +384,7 @@ main > section:not(.hero, .legal-section) {
 }
 
 #sistema {
-  background: var(--neu-surface);
+  background: var(--asxum-ivory);
   margin-inline: min(-4cqw, (1200px - 100cqw) / 2);
   padding-inline: max(4cqw, (100cqw - 1200px) / 2);
 }
@@ -464,8 +441,8 @@ main > section:not(.hero, .legal-section) {
   align-items: center;
   gap: 2px;
   padding: 0 10px;
-  background: #fff6df;
-  color: #6e5115;
+  background: #f9eae6;
+  color: var(--asxum-accent-text);
   font-size: 17px;
   border: 2px solid transparent;
   cursor: text;
@@ -492,9 +469,9 @@ main > section:not(.hero, .legal-section) {
   box-shadow: none;
   outline: none;
 }
-.price-field input::placeholder { color: var(--gold-deep); opacity: 1; }
+.price-field input::placeholder { color: var(--asxum-accent-text); opacity: 1; }
 #priceHelp { margin: 20px 0 0; line-height: 1.5; }
-#priceHelp.is-error { color: #9a4321; }
+#priceHelp.is-error { color: var(--asxum-accent-text); }
 /* «Restaurar precio» conserva su lugar aunque esté oculto: la tarjeta no cambia de alto. */
 #resetPrice.is-off { visibility: hidden; }
 #resetPrice {
@@ -502,7 +479,7 @@ main > section:not(.hero, .legal-section) {
   background: none;
   padding: 0;
   min-height: 44px;
-  color: var(--gold-deep);
+  color: var(--asxum-accent-text);
   font-weight: 700;
   cursor: pointer;
   text-decoration: underline;
@@ -528,7 +505,7 @@ main > section:not(.hero, .legal-section) {
   letter-spacing: -.025em;
   text-wrap: pretty;
 }
-.reply strong { color: #ebc478; font-weight: inherit; }
+.reply strong { color: var(--asxum-ivory); font-weight: inherit; }
 .reply a { padding-block: 10px; text-decoration: underline; text-underline-offset: 6px; }
 #customerRequest {
   margin: 0 0 20px;
@@ -553,9 +530,9 @@ main > section:not(.hero, .legal-section) {
 
 .handoff { align-items: center; }
 .handoff > div > p { margin: 22px 0; max-width: 44ch; }
-.handoff a { font-weight: 700; color: var(--gold-deep); }
+.handoff a { font-weight: 700; color: var(--asxum-accent-text); }
 .handoff a:hover { text-decoration: underline; }
-.mockup { padding: 16px; border-radius: 24px; background: #efeee9; }
+.mockup { padding: 16px; border-radius: 24px; background: var(--asxum-ivory); }
 .inbox, .notice {
   padding: 22px;
   border-radius: 16px;
@@ -572,13 +549,13 @@ main > section:not(.hero, .legal-section) {
   font-weight: 700;
 }
 .tags span:last-child, .roles article:not(:last-child) span {
-  color: #74561a;
-  background: #faf0d8;
+  color: var(--asxum-accent-text);
+  background: #f9eae6;
 }
 #handoffStatus { margin: 4px 0 18px; font-size: 14px; color: var(--zinc-600); }
-.reason { border-left: 2px solid var(--gold); padding-left: 14px; margin-bottom: 20px; }
+.reason { border-left: 2px solid var(--asxum-accent); padding-left: 14px; margin-bottom: 20px; }
 .notice { display: flex; gap: 12px; margin-top: 12px; }
-.notice svg { flex: none; color: var(--gold-deep); width: 26px; height: 26px; }
+.notice svg { flex: none; color: var(--asxum-accent-text); width: 26px; height: 26px; }
 .roles article { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 6px; }
 .roles article + article { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--zinc-200); }
 .roles p { grid-column: 1 / -1; }
@@ -625,7 +602,7 @@ main > section:not(.hero, .legal-section) {
   min-height: 44px;
   border: none;
   border-radius: 999px;
-  background: #efefec;
+  background: var(--asxum-ivory);
   color: var(--brand);
   font-weight: 700;
   font-size: 15px;
@@ -633,7 +610,7 @@ main > section:not(.hero, .legal-section) {
   transition: background 160ms, color 160ms;
 }
 
-.volume-guide button:hover { background: #f3e5c5; color: var(--brand-ink); }
+.volume-guide button:hover { background: #f9eae6; color: var(--brand-ink); }
 .volume-guide [aria-pressed="true"] {
   background: var(--brand-ink);
   color: white;
@@ -649,7 +626,7 @@ main > section:not(.hero, .legal-section) {
 .pricing-grid h3 span {
   float: right;
   margin-top: 4px;
-  color: #f0d399;
+  color: var(--asxum-ivory);
   font-size: 14px;
   letter-spacing: 0;
 }
@@ -667,7 +644,7 @@ main > section:not(.hero, .legal-section) {
   flex-direction: column;
   border-radius: 16px;
   padding: clamp(16px, 1.7vw, 24px);
-  background: #efefec;
+  background: var(--asxum-ivory);
 }
 
 .pricing-grid h3 { margin-bottom: 8px; font-size: 24px; color: inherit; }
@@ -715,7 +692,7 @@ main > section:not(.hero, .legal-section) {
 }
 
 .pricing-grid li + li { margin-top: 11px; }
-.pricing-grid li::before { content: "✓"; color: var(--gold-deep); }
+.pricing-grid li::before { content: "✓"; color: var(--asxum-accent-text); }
 .pricing-grid .btn {
   margin-top: auto;
   background: transparent;
@@ -731,9 +708,9 @@ main > section:not(.hero, .legal-section) {
 
 .featured ul { border-color: #ffffff40; }
 .featured p { color: #e2e8f0; }
-.featured li::before { color: var(--gold); }
+.featured li::before { color: var(--asxum-ivory); }
 .featured .btn, .pricing-grid .btn:hover {
-  background: #f3e5c5;
+  background: #f9eae6;
   color: var(--brand-ink);
   border-color: transparent;
 }
@@ -755,7 +732,7 @@ main > section:not(.hero, .legal-section) {
 }
 
 .faq-item { border-bottom: 1px solid var(--zinc-200); }
-.faq-q:hover { color: var(--gold-deep); }
+.faq-q:hover { color: var(--asxum-accent-text); }
 
 .faq-q {
   display: flex;
@@ -767,7 +744,7 @@ main > section:not(.hero, .legal-section) {
   border: 0;
   background: none;
   color: var(--brand-ink);
-  font-family: "Satoshi", sans-serif;
+  font-family: var(--asxum-body);
   font-size: 18px;
   font-weight: 700;
   text-align: left;
@@ -871,7 +848,7 @@ textarea {
 
 input:focus,
 textarea:focus {
-  border-color: rgba(201, 164, 92, 0.62);
+  border-color: var(--asxum-accent);
 }
 
 .form-note {
@@ -890,7 +867,7 @@ textarea:focus {
 .site-footer {
   margin-top: 86px;
   padding: 56px 0 32px;
-  border-top: 1px solid rgba(228, 228, 231, 0.86);
+  border-top: 1px solid var(--asxum-border);
 }
 
 .footer-top {
@@ -949,7 +926,7 @@ textarea:focus {
   justify-content: space-between;
   gap: 8px;
   padding-top: 24px;
-  border-top: 1px solid rgba(228, 228, 231, 0.7);
+  border-top: 1px solid var(--asxum-border);
   color: var(--zinc-400);
   font-size: 13px;
 }
@@ -1012,6 +989,7 @@ textarea:focus {
 }
 
 .chat-fab .logo-mark {
+  background-image: url("./assets/asxum/mark-white.svg");
   width: 32px;
   height: 32px;
 }
@@ -1024,7 +1002,7 @@ textarea:focus {
   width: min(372px, calc(100vw - 32px));
   max-height: calc(100dvh - 104px);
   overflow-y: auto;
-  border: 1px solid rgba(228, 228, 231, 0.9);
+  border: 1px solid var(--asxum-border);
   border-radius: 16px;
   background: var(--white);
 }
@@ -1111,7 +1089,7 @@ textarea:focus {
 }
 
 .chat-form select:focus {
-  border-color: rgba(201, 164, 92, 0.62);
+  border-color: var(--asxum-accent);
 }
 
 .chat-start {
@@ -1121,15 +1099,14 @@ textarea:focus {
 .chat-foot {
   padding: 10px 16px 14px;
   color: var(--zinc-400);
-  font-family: "Satoshi", system-ui, sans-serif;
+  font-family: var(--asxum-body);
   font-size: 10px;
   letter-spacing: 0.1em;
   text-align: center;
   text-transform: uppercase;
 }
 
-.chat-foot b,
-.chat-foot i {
+.chat-foot b {
   color: var(--zinc-500);
   font-style: normal;
 }
@@ -1209,6 +1186,7 @@ textarea:focus {
 @media (max-width: 640px) {
   .topbar { height: 62px; padding: 0 16px; gap: 8px; }
   .topbar button.topbar-cta { display: none; }
+  .topbar a.topbar-cta { padding-inline: 10px; font-size: 13px; }
   .volume-guide button { font-size: 14px; padding: 0 12px; }
   .intro > p, .handoff > div > p, .diagnostic-section p { font-size: 17px; }
   .mockup { padding: 8px; }
@@ -1278,7 +1256,7 @@ textarea:focus {
   display: inline-block;
   margin-bottom: 14px;
   color: var(--zinc-500);
-  font-family: "Satoshi", system-ui, sans-serif;
+  font-family: var(--asxum-body);
   font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1323,15 +1301,15 @@ textarea:focus {
   padding: 2px 6px;
   border-radius: 6px;
   background: var(--zinc-100);
-  font-family: "Satoshi", system-ui, sans-serif;
+  font-family: var(--asxum-body);
   font-size: 13.5px;
 }
 
 .legal-disclaimer {
   padding: 16px 18px;
-  border: 1px solid rgba(201, 164, 92, 0.35);
+  border: 1px solid var(--asxum-border);
   border-radius: 12px;
-  background: rgba(216, 205, 176, 0.16);
+  background: var(--asxum-ivory);
 }
 
 .legal-consent {

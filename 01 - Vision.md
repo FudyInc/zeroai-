@@ -2,7 +2,7 @@
 
 ## Qué es
 
-**ZeroAI (ZERO)** vende **agentes de WhatsApp plug-and-play para pymes**: el negocio contrata, sube su catálogo y sus preguntas frecuentes, y su agente responde, cotiza y deriva a una persona cuando hace falta. Por dentro sigue siendo un orquestador **multi-agente** que habla un mismo contrato JSON.
+**ASXUM (motor ZERO)** vende **agentes de WhatsApp plug-and-play para pymes**: el negocio contrata, sube su catálogo y sus preguntas frecuentes, y su agente responde, cotiza y deriva a una persona cuando hace falta. Por dentro sigue siendo un orquestador **multi-agente** que habla un mismo contrato JSON.
 
 ## Misión
 

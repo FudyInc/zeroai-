@@ -23,7 +23,7 @@ load_env()   # load secrets from .env if present
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="ZERO — B2B lead-gen orchestrator")
+    p = argparse.ArgumentParser(description="ASXUM — B2B lead-gen orchestrator")
     p.add_argument("--client", required=True, help="client_id")
     p.add_argument("--tier", required=True, choices=list(TIERS), help="client tier")
     p.add_argument("--action", choices=["pipeline", "followups", "replies", "forecast", "crm"],
@@ -202,7 +202,7 @@ def _print_followups(d: dict) -> None:
         print(f"✗ Follow-ups fallaron en '{d['error']}': {d.get('notes')}")
         return
     msgs = d.get("followups", [])
-    print(f"\n=== ZERO · TRACKER · seguimientos para {d['client_id']} ===")
+    print(f"\n=== ASXUM · TRACKER · seguimientos para {d['client_id']} ===")
     if not msgs:
         print(d.get("notes", "no hay seguimientos pendientes"))
         return
@@ -219,7 +219,7 @@ def _print_followups(d: dict) -> None:
 
 
 def _print_replies(d: dict) -> None:
-    print(f"\n=== ZERO · detección de respuestas ({d.get('source', 'mock')}) ===")
+    print(f"\n=== ASXUM · detección de respuestas ({d.get('source', 'mock')}) ===")
     if not d.get("checked"):
         print("bandeja vacía — sin mensajes nuevos")
         return
@@ -239,7 +239,7 @@ def _print_forecast(d: dict) -> None:
         return
     f = d.get("forecast", {})
     inp, asm, proj = f.get("inputs", {}), f.get("assumptions", {}), f.get("projection", {})
-    print(f"\n=== ZERO · ANALYST · forecast para {d['client_id']} ===")
+    print(f"\n=== ASXUM · ANALYST · forecast para {d['client_id']} ===")
     print(f"Funnel: descubiertos {inp.get('discovered')} → calificados {inp.get('qualified')} "
           f"→ contactados {inp.get('contacted')} (secuencias abiertas {inp.get('open_sequences')})")
     print(f"Tasas: reply {asm.get('reply_rate')} · meeting {asm.get('meeting_rate')} "
@@ -259,7 +259,7 @@ def _print_report(d: dict, mock: bool) -> None:
         return
     s = d["summary"]
     mode = "MOCK" if mock else "LIVE"
-    print(f"\n=== ZERO · entrega para {d['client_id']} ({d['tier']}) · {mode} ===")
+    print(f"\n=== ASXUM · entrega para {d['client_id']} ({d['tier']}) · {mode} ===")
     print(f"Query: {d['query']}")
     print(f"Scoring: {s['scoring_model']} | Canales: {', '.join(s['channels'])}")
     print(f"Descubiertos {s['discovered']} → calificados {s['qualified']} "

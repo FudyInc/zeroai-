@@ -188,7 +188,7 @@ export {
   useCarousel
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Carousel = React.forwardRef(function Carousel(props, ref) {
   return CarouselImpl(ref ? { ...props, ref } : props)
 })

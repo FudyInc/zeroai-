@@ -113,7 +113,7 @@ export {
   useFormField
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const FormItem = React.forwardRef(function FormItem(props, ref) {
   return FormItemImpl(ref ? { ...props, ref } : props)
 })

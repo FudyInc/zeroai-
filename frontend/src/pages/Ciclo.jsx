@@ -21,7 +21,7 @@ export default function Ciclo() {
     <motion.div className="workspace-page" initial="hidden" animate="show" variants={rise}>
       <motion.div variants={fade}>
         <WorkspaceHero eyebrow="Operación autónoma" title="Ciclo autónomo"
-          description="Lo que ZERO hizo sin que nadie lo pidiera: qué tareas tomó, qué agentes corrieron y con qué motor, y qué encontró la auditoría diaria."
+          description="Lo que ASXUM hizo sin que nadie lo pidiera: qué tareas tomó, qué agentes corrieron y con qué motor, y qué encontró la auditoría diaria."
           icon={Activity} />
       </motion.div>
       <section className="workspace-section max-w-3xl">

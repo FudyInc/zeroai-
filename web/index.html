@@ -5,20 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="ZeroAI configura un agente de WhatsApp con tu catálogo, tus preguntas frecuentes y tu tono. Compara planes, implementación y cupos en pesos chilenos."
+      content="ASXUM configura un agente de WhatsApp con tu catálogo, tus preguntas frecuentes y tu tono. Compara planes, implementación y cupos en pesos chilenos."
     />
-    <title>ZeroAI · IA para tu WhatsApp</title>
-    <link rel="icon" href="./favicon.svg" />
-    <link rel="preconnect" href="https://api.fontshare.com" />
-    <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
-    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&amp;display=swap" />
+    <title>ASXUM · IA para tu WhatsApp</title>
+    <meta name="theme-color" content="#F4F1EC" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./assets/asxum/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" />
+    <link rel="stylesheet" href="./assets/asxum/tokens.css" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./neu.css" />
   </head>
   <body>
     <header class="topbar neu-line-b">
-      <a class="brand" href="#top" aria-label="ZeroAI inicio">
-        <b>ZER<span class="logo-mark" aria-hidden="true"></span></b><i>AI</i>
+      <a class="brand" href="#top" aria-label="ASXUM inicio">
+        <img src="./assets/asxum/horizontal.svg" alt="ASXUM" width="168" height="24" />
       </a>
       <button type="button" class="nav-toggle neu neu-control neu-active-sink" id="navToggle" aria-controls="mainNav" aria-expanded="false">
         Menú <span aria-hidden="true"></span>
@@ -30,7 +33,7 @@
         <a href="#precios">Planes</a>
         <a href="#faq">Preguntas</a>
       </nav>
-      <button class="topbar-cta neu neu-control neu-active-sink neu-tint ink-key" type="button" data-chat-open>Hablar con Fernanda &rarr;</button>
+      <button class="topbar-cta neu neu-control neu-active-sink ink-key" type="button" data-chat-open>Hablar con Fernanda &rarr;</button>
     </header>
 
     <div class="page-shell">
@@ -40,7 +43,7 @@
             <h1>Tu WhatsApp,<br />bien atendido<em>.</em></h1>
             <p>Un agente de IA responde las preguntas de tus clientes con tu catálogo. Si alguien pide una cotización especial, te avisa y te pasa la conversación.</p>
             <div class="hero-actions">
-              <button class="btn btn-accent cta-chat neu neu-control neu-active-sink neu-tint ink-key" type="button" data-chat-open>
+              <button class="btn btn-accent cta-chat neu neu-control neu-active-sink ink-key" type="button" data-chat-open>
                 Hablar con Fernanda <span class="cta-arrow" aria-hidden="true">→</span>
               </button>
               <a class="btn btn-soft neu neu-control neu-active-sink" href="#precios">Ver precios</a>
@@ -82,7 +85,7 @@
                 </div>
               </div>
             </div>
-            <button class="btn demo-contact neu neu-control neu-active-sink neu-tint gold-key" type="button" data-chat-open data-example>
+            <button class="btn demo-contact neu neu-control neu-active-sink ink-key" type="button" data-chat-open data-example>
               Quiero esto en mi negocio <span aria-hidden="true">→</span>
             </button>
           </figure>
@@ -119,7 +122,7 @@
               <p id="priceHelp" role="status">Prueba otro precio y mira cómo cambia la respuesta.</p>
               <button id="resetPrice" class="is-off neu neu-control neu-active-sink" type="button">Restaurar precio</button>
             </div>
-            <figure class="reply neu neu-tint ink-panel">
+            <figure class="reply neu ink-panel">
               <figcaption>Así responde el agente</figcaption>
               <blockquote id="sampleReply" aria-live="polite" aria-atomic="true">¡Hola! La torta para 20 personas cuesta <strong>$32.000</strong>.</blockquote>
               <a href="#agentes">Ver en el chat <span aria-hidden="true">↑</span></a>
@@ -142,7 +145,7 @@
                 <p id="handoffStatus" role="status">Esperando a una persona</p>
                 <blockquote id="customerRequest"></blockquote>
                 <div class="reason"><strong>Motivo de la derivación</strong><p id="reason"></p></div>
-                <button type="button" class="btn btn-accent neu neu-control neu-active-sink neu-tint ink-key" id="takeChat" aria-pressed="false">Tomar la conversación</button>
+                <button type="button" class="btn btn-accent neu neu-control neu-active-sink ink-key" id="takeChat" aria-pressed="false">Tomar la conversación</button>
               </div>
               <div class="notice neu neu-tile">
                 <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26 21H6l3-5v-5a7 7 0 0 1 14 0v5zM13 25a3 3 0 0 0 6 0"/></svg>
@@ -181,7 +184,7 @@
           </div>
           <p class="pricing-currency">Precios en <strong>CLP + IVA</strong> · Implementación obligatoria</p>
           <div class="pricing-grid">
-            <article class="featured neu neu-tint ink-panel" data-cap="200">
+            <article class="featured neu ink-panel" data-cap="200">
               <h3>Pymes <span>Para empezar</span></h3>
               <p>Para negocios pequeños que reciben consultas a diario.</p>
               <div class="price">$79.000 <small>/ mes</small></div>
@@ -193,7 +196,7 @@
                 <li>Derivación a una persona</li>
                 <li>Ajustes mensuales simples</li>
               </ul>
-              <button class="btn neu neu-control neu-active-sink neu-tint gold-key" type="button" data-chat-open data-plan="Pymes">Consultar Pymes <span aria-hidden="true">↗</span></button>
+              <button class="btn neu neu-control neu-active-sink ink-key" type="button" data-chat-open data-plan="Pymes">Consultar Pymes <span aria-hidden="true">↗</span></button>
             </article>
             <article class="neu" data-cap="600">
               <h3>Esencial</h3>
@@ -295,24 +298,24 @@
           </div>
         </section>
 
-        <section class="diagnostic-section neu neu-tint ink-panel" id="diagnostico">
+        <section class="diagnostic-section neu ink-panel" id="diagnostico">
           <h2>¿Empezamos?</h2>
           <p>Con tu catálogo y tus preguntas frecuentes podemos preparar tu agente en horas. Probamos las respuestas antes de activarlo.</p>
-          <button type="button" class="btn demo-contact neu neu-control neu-active-sink neu-tint gold-key" data-chat-open>Hablar con Fernanda <span aria-hidden="true">→</span></button>
+          <button type="button" class="btn demo-contact neu neu-control neu-active-sink ink-key" data-chat-open>Hablar con Fernanda <span aria-hidden="true">→</span></button>
         </section>
       </main>
 
       <footer class="site-footer neu-line-t">
         <div class="footer-top">
           <div class="footer-brand">
-            <a class="brand" href="#top" aria-label="ZeroAI inicio">
-              <b>ZER<span class="logo-mark" aria-hidden="true"></span></b><i>AI</i>
+            <a class="brand" href="#top" aria-label="ASXUM inicio">
+              <img src="./assets/asxum/horizontal.svg" alt="ASXUM" width="168" height="24" />
             </a>
             <p>IA para tu WhatsApp, adaptada a tu negocio y a tu presupuesto.</p>
           </div>
 
           <nav class="footer-nav" aria-label="Navegaci&oacute;n del pie de p&aacute;gina">
-            <span class="footer-nav-title">ZeroAI</span>
+            <span class="footer-nav-title">ASXUM</span>
             <a href="#sistema">Cómo funciona</a>
             <a href="#derivacion">Derivación</a>
             <a href="#agentes">Ejemplo</a>
@@ -355,7 +358,7 @@
                   placeholder="Atendemos a familias que preguntan por medidas y envíos. Recibimos unas 150 consultas al mes."
                 ></textarea>
               </label>
-              <button class="btn btn-accent wide neu neu-control neu-active-sink neu-tint ink-key" type="submit">Solicitar recomendación</button>
+              <button class="btn btn-accent wide neu neu-control neu-active-sink ink-key" type="submit">Solicitar recomendación</button>
               <p class="form-note wide" id="formNote" role="status">Te contactamos al correo que dejes. Sin compromiso.</p>
               <p class="legal-consent wide">
                 Al enviar, aceptas nuestra
@@ -365,7 +368,7 @@
         </details>
 
         <div class="footer-bottom">
-          <span>&copy; 2026 ZeroAI. Todos los derechos reservados.</span>
+          <span>&copy; 2026 ASXUM. Todos los derechos reservados.</span>
           <span>
             <a href="./privacidad.html">Pol&iacute;tica de Privacidad</a>
             &middot; Hecho en Chile.
@@ -374,11 +377,11 @@
       </footer>
     </div>
 
-    <button class="chat-fab neu neu-control neu-active-sink neu-tint ink-key" id="chatFab" type="button" aria-label="Solicitar contacto con Fernanda">
+    <button class="chat-fab neu neu-control neu-active-sink ink-key" id="chatFab" type="button" aria-label="Solicitar contacto con Fernanda">
       <span class="logo-mark"></span>
     </button>
 
-    <aside class="chat-widget neu" id="chatWidget" hidden aria-label="Chat con Fernanda de ZeroAI">
+    <aside class="chat-widget neu" id="chatWidget" hidden aria-label="Chat con Fernanda de ASXUM">
       <header class="chat-head">
         <div>
           <strong>Habla con Fernanda</strong>
@@ -410,12 +413,12 @@
           <p class="legal-consent">Al enviar, aceptas nuestra
             <a href="./privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a>.
           </p>
-          <button class="btn btn-accent chat-start neu neu-control neu-active-sink neu-tint gold-key" type="submit">Solicitar contacto</button>
+          <button class="btn btn-accent chat-start neu neu-control neu-active-sink ink-key" type="submit">Solicitar contacto</button>
         </form>
         <p class="form-note" id="chatNote" role="status"></p>
       </div>
 
-      <footer class="chat-foot">Powered by <b>ZERO</b><i>AI</i></footer>
+      <footer class="chat-foot">Powered by <b>ASXUM</b></footer>
     </aside>
 
     <script src="./script.js"></script>

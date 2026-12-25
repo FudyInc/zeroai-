@@ -313,7 +313,7 @@ function Regla({ regla, client, bloqueado, onSaved }) {
         <div className="min-w-0">
           <div className="text-sm font-semibold text-zinc-800 flex items-center gap-2">
             {regla.etiqueta}
-            {regla.sobrescrita && <Badge color="#8A6B2D">personalizada</Badge>}
+            {regla.sobrescrita && <Badge color="#B4503A">personalizada</Badge>}
           </div>
           <div className="text-xs text-zinc-500 mt-0.5">{regla.ayuda}</div>
           <div className="text-xs text-zinc-400 mt-0.5">Por defecto: {mostrar(regla.default)}</div>

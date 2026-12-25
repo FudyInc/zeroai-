@@ -196,7 +196,7 @@ def build_finance_rows(data: Dict[str, Any]) -> Tuple[List[List[Any]], Dict[str,
     "layout" con los índices de fila (0-based) de cada sección, para que el
     formato y el gráfico se apliquen a las celdas correctas sin adivinar,
     sin importar cuántas categorías de costo o meses de histórico haya."""
-    rows: List[List[Any]] = [["ZeroAI — Finanzas de la agencia"]]
+    rows: List[List[Any]] = [["ASXUM — Finanzas de la agencia"]]
     rows.append([f"Mes: {data.get('month')}", f"Fuente: {data.get('source')}"])
     rows.append([])
     resumen_header_row = len(rows)

@@ -100,7 +100,7 @@ export {
   tabsListVariants
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Tabs = React.forwardRef(function Tabs(props, ref) {
   return TabsImpl(ref ? { ...props, ref } : props)
 })

@@ -46,7 +46,7 @@ def ultimas_lineas(unidad: str, usuario: bool, n: int = AVISO_FALLA_LINEAS_JOURN
 
 def armar_texto(unidad: str, lineas: list, usuario: bool) -> str:
     donde = "usuario" if usuario else "sistema"
-    return (f"ZERO: la unidad {unidad} ({donde}) falló.\nÚltimas líneas del journal:\n"
+    return (f"ASXUM: la unidad {unidad} ({donde}) falló.\nÚltimas líneas del journal:\n"
             + "\n".join("  " + l for l in lineas))
 
 

@@ -51,7 +51,7 @@ class BaseAgent:
             p = PROMPT_DIR / self.prompt_file
             if p.exists():
                 return p.read_text("utf-8")
-        return f"You are {self.name}, a sub-agent of ZERO. Reply only with JSON."
+        return f"You are {self.name}, a sub-agent of ASXUM. Reply only with JSON."
 
     def run(self, task: TaskPayload) -> AgentResponse:
         if self.mock:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Animated terminal demo of ZERO's multi-agent pipeline.
+"""Animated terminal demo of ASXUM's multi-agent pipeline.
 
-Runs a real (mock-backend) pipeline in memory, then animates ZERO dispatching to
+Runs a real (mock-backend) pipeline in memory, then animates ASXUM dispatching to
 each sub-agent — spinner while the agent "thinks", JSON flowing back, the funnel
 filtering down to qualified leads, outreach typing out, and a forecast.
 
@@ -53,9 +53,9 @@ class UI:
         print(s)
 
     def dispatch(self, agent: str, verb: str, result: str) -> None:
-        """ZERO → AGENT with a spinner, then a green check + result."""
+        """ASXUM → AGENT with a spinner, then a green check + result."""
         col = AGENT_COLOR.get(agent, "white")
-        tag = self.c(f"ZERO", "violet") + self.c(" → ", "grey") + self.c(f"{agent:<10}", col)
+        tag = self.c("ASXUM", "violet") + self.c(" → ", "grey") + self.c(f"{agent:<10}", col)
         label = self.c(verb, "white")
         if not self.anim:
             print(f"  {tag} {label}  {self.c('✓', 'green')} {self.c(result, 'grey')}")
@@ -89,7 +89,7 @@ def funnel_bar(ui: UI, label: str, n: int, total: int, color: str) -> None:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="ZERO animated pipeline demo")
+    p = argparse.ArgumentParser(description="ASXUM animated pipeline demo")
     p.add_argument("--fast", action="store_true", help="short pauses")
     p.add_argument("--anim", action="store_true",
                    help="force the animation even if a TTY isn't detected (VS Code Run button, etc.)")
@@ -115,7 +115,7 @@ def main(argv=None) -> int:
 
     ui.line()
     ui.line(ui.c("  ╭───────────────────────────────────────────────╮", "violet"))
-    ui.line(ui.c("  │  ", "violet") + ui.c("ZERO", "bold") + ui.c("  ·  orquestador multi-agente de lead-gen   ", "white") + ui.c("│", "violet"))
+    ui.line(ui.c("  │  ", "violet") + ui.c("ASXUM", "bold") + ui.c("  ·  orquestador multi-agente de lead-gen  ", "white") + ui.c("│", "violet"))
     ui.line(ui.c("  ╰───────────────────────────────────────────────╯", "violet"))
     ui.line(f"   {ui.c('cliente', 'grey')} {d['client_id']}   {ui.c('tier', 'grey')} {d['tier']}   {ui.c('query', 'grey')} {d['query']}")
     ui.line()

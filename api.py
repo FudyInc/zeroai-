@@ -68,7 +68,7 @@ CRM_PATH = os.environ.get("CRM_PATH", "crm.json")
 STATE_PATH = os.environ.get("STATE_PATH", "state.json")
 FINANCE_PATH = "finance.json"   # costos de la agencia — local, gitignorado
 
-app = FastAPI(title="ZERO API", version="0.1.0",
+app = FastAPI(title="ASXUM API", version="0.1.0",
               description="Lead-gen B2B — pipeline y CRM por HTTP")
 
 # Open CORS so a frontend on another port (Vite, etc.) can call it during dev.
@@ -83,7 +83,7 @@ async def supabase_error_handler(request: Request, exc: SupabaseError):
     tirar un 500 crudo. `SupabaseCRM`/`SupabaseMemory` cargan de forma perezosa
     (por diseño, para escalar), así que el fallo real pasa recién al primer query,
     no al construirlas — por eso el manejo va acá, centralizado, y no en cada
-    endpoint. 503 = "el servicio de datos está caído ahora", no un bug de ZeroAI."""
+    endpoint. 503 = "el servicio de datos está caído ahora", no un bug de ASXUM."""
     return JSONResponse(
         {"detail": f"Servicio de datos en la nube no disponible: {exc}"},
         status_code=503,
@@ -1686,7 +1686,7 @@ def _agents_whatsapp(source=None):
         def _warn_paid(err: Exception) -> None:
             from zero.alerts import notify_owner
             notify_owner(
-                f"ZERO: tampoco respondió la nube de WhatsApp ({err}). "
+                f"ASXUM: tampoco respondió la nube de WhatsApp ({err}). "
                 f"Estoy contestando con Claude (API paga).",
                 kind="whatsapp_paid_fallback",
             )
@@ -1699,7 +1699,7 @@ def _agents_whatsapp(source=None):
     def _warn(err: Exception) -> None:
         from zero.alerts import notify_owner
         notify_owner(
-            f"ZERO: el motor local de WhatsApp no respondió ({err}). "
+            f"ASXUM: el motor local de WhatsApp no respondió ({err}). "
             f"Estoy contestando con {respaldo} hasta que vuelva.",
             kind="whatsapp_engine_fallback",
         )
@@ -1762,7 +1762,7 @@ def _whatsapp_cloud_chain(model, url, paid=None):
 
     def _warn_cloud(err: Exception) -> None:
         from zero.alerts import notify_owner
-        notify_owner(f"ZERO: el modelo principal de WhatsApp en la nube no respondió "
+        notify_owner(f"ASXUM: el modelo principal de WhatsApp en la nube no respondió "
                      f"({err}). Contesta el respaldo.", kind="whatsapp_engine_fallback")
     return FallbackBackend(cloud, secondary=tail or _NoWhatsAppBackup(),
                            on_fallback=_warn_cloud)
@@ -1801,12 +1801,12 @@ def _warn_whatsapp_claude(err: Exception) -> None:
     con su propio `kind`: no puede quedar tapado por el antirrebote de otra falla."""
     from zero.alerts import notify_owner
     if _claude_sin_saldo(err):
-        notify_owner("ZERO: se acabó el saldo de Anthropic. WhatsApp sigue "
+        notify_owner("ASXUM: se acabó el saldo de Anthropic. WhatsApp sigue "
                      "contestando con Groq (gratis), con menos calidad. Para volver a "
                      "Claude, carga saldo en console.anthropic.com/settings/billing.",
                      kind="whatsapp_claude_sin_saldo")
         return
-    notify_owner(f"ZERO: Claude no respondió en WhatsApp ({str(err)[:200]}). "
+    notify_owner(f"ASXUM: Claude no respondió en WhatsApp ({str(err)[:200]}). "
                  f"Contesta Groq (gratis) mientras tanto.",
                  kind="whatsapp_engine_fallback")
 
@@ -3041,8 +3041,8 @@ def test_email(body: TestEmail):
     try:
         res = EmailSender(credentials(body.client, "email")).send({
             "channel": "email", "to": body.to.strip(),
-            "subject": "Prueba de ZeroAI ✅",
-            "body": "Si lees esto, tu envío por email quedó funcionando. — ZeroAI",
+            "subject": "Prueba de ASXUM ✅",
+            "body": "Si lees esto, tu envío por email quedó funcionando. — ASXUM",
         })
     except Exception as e:   # SMTP auth/connection errors → readable message
         raise HTTPException(status_code=400, detail=f"SMTP falló: {e}")

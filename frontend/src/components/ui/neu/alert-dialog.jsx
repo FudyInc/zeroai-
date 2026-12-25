@@ -155,7 +155,7 @@ export {
   AlertDialogTrigger
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const AlertDialog = React.forwardRef(function AlertDialog(props, ref) {
   return AlertDialogImpl(ref ? { ...props, ref } : props)
 })

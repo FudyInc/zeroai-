@@ -12,7 +12,7 @@ export const AGENTS = [
 export const PIPELINE = [
   ['Descubrir', 'PROSPECTOR', 'Encuentra oportunidades'],
   ['Calificar', 'QUALIFIER', 'Prioriza por encaje'],
-  ['Validar', null, 'ZERO revisa antes de enviar'],
+  ['Validar', null, 'ASXUM revisa antes de enviar'],
   ['Contactar', 'OUTREACH', 'Prepara el mensaje'],
   ['Dar seguimiento', 'TRACKER', 'Retoma la conversación'],
   ['Responder', 'CONCIERGE', 'Resuelve y agenda'],
@@ -21,7 +21,7 @@ export const PIPELINE = [
 
 // Capabilities confirmed in the repository, not health checks for deployed services.
 export const TECHNOLOGIES = [
-  { title: 'Orquestación', icon: Cpu, tags: ['Python', 'FastAPI', 'JSON'], text: 'ZERO asigna tareas, valida respuestas y coordina el trabajo de los agentes.', note: 'Lógica de control · no es un LLM' },
+  { title: 'Orquestación', icon: Cpu, tags: ['Python', 'FastAPI', 'JSON'], text: 'ASXUM asigna tareas, valida respuestas y coordina el trabajo de los agentes.', note: 'Lógica de control · no es un LLM' },
   { title: 'Inferencia', icon: BrainCircuit, tags: ['Ollama · qwen2.5', 'Anthropic', 'OpenAI'], text: 'Backends intercambiables para ejecutar los mismos agentes. Hoy corre en local con qwen2.5:14b; Anthropic y OpenAI se activan con su API key.', note: 'Sin motor real el backend responde 503 — ya no simula' },
   { title: 'Memoria y datos', icon: Database, tags: ['Supabase', 'CRM', 'ICP'], text: 'Conserva leads, contexto y criterios de calificación. También admite persistencia local.', note: 'La persistencia depende de la configuración' },
   { title: 'Comunicación', icon: MessagesSquare, tags: ['WhatsApp', 'SMTP', 'Meta'], text: 'Los agentes preparan las respuestas y la capa de canales gestiona su envío.', note: 'Envíos reales sujetos a configuración' },

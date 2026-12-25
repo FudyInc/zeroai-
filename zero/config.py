@@ -111,11 +111,12 @@ WHATSAPP_REVIEW_NOTICES = (
     "Recibí su consulta y la voy a revisar para responderle bien; la respuesta le llega por este chat.",
 )
 
-# Grupo de revisión por cliente: el aviso GENÉRICO que ZERO publica en el grupo de WhatsApp
+# Grupo de revisión por cliente: el aviso GENÉRICO que ASXUM publica en el grupo de WhatsApp
 # del dueño del negocio (<CLIENTE>_REVIEW_GROUP_ID) cuando una consulta queda para una persona.
-# El prefijo identifica la publicación como del propio ZERO: nunca se lee como respuesta del dueño.
+# El prefijo identifica la publicación como del propio ASXUM: nunca se lee como respuesta del dueño.
 # PoolEdge conserva su formato propio (presupuestos y pedidos).
-REVIEW_GROUP_NOTICE_PREFIX = "*AVISO ZERO*"
+REVIEW_GROUP_NOTICE_PREFIX = "*AVISO ASXUM*"
+REVIEW_GROUP_NOTICE_PREFIX_ANTERIOR = "*AVISO ZERO*"   # publicaciones previas al cambio de marca (2026-12-24)
 REVIEW_GROUP_NOTICE_TEMPLATE = (
     "{prefix} · {empresa}\n"
     "Cliente: {cliente}\n"
@@ -478,7 +479,7 @@ QUOTE_REVIEW_REQUIRED_CLIENT_IDS = frozenset({"losetaschile"})
 # Nombre que el dashboard muestra para un cliente cuando no coincide con su id.
 # Solo es un rótulo: el id (`losetaschile`) sigue siendo la llave de los datos,
 # del CRM y de la configuración.
-CLIENT_DISPLAY_NAMES = {"losetaschile": "Pooledge"}
+CLIENT_DISPLAY_NAMES = {"zeroai": "ASXUM", "losetaschile": "Pooledge"}
 
 # Pedidos del agente de WhatsApp que el equipo manda a mano al backlog de Linear.
 # La key va en LINEAR_API_KEY (env), nunca aquí. Un pedido va como "Feature".
@@ -1620,7 +1621,7 @@ ONBOARDING_ORDER_PATTERNS = (
 ONBOARDING_RESERVED_SHEET_ENVS = ("GOOGLE_SHEETS_ID", "POOLEDGE_SHEET_ID")
 
 
-# --- Formularios públicos de la landing (zeroai.cl) ----------------------------
+# --- Formularios públicos de la landing ----------------------------
 # Quien deja sus datos en la landing es un lead NUESTRO, no de un cliente: entra
 # al CRM bajo este client_id. Hoy vale lo mismo que DEFAULT_INBOUND_CLIENT_ID —
 # son la misma idea vista desde dos puertas (el que escribe al WhatsApp y el que

@@ -574,7 +574,7 @@ export {
   useSidebar
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const SidebarProvider = React.forwardRef(function SidebarProvider(props, ref) {
   return SidebarProviderImpl(ref ? { ...props, ref } : props)
 })

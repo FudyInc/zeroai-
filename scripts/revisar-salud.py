@@ -532,7 +532,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.probar:
-        res = notify_owner("ZERO: aviso de prueba. Si te llegó, el canal funciona.",
+        res = notify_owner("ASXUM: aviso de prueba. Si te llegó, el canal funciona.",
                            kind="prueba", throttle_minutes=0)
         print("aviso de prueba →", res["status"],
               "" if res["status"] == "sent" else f"({res.get('reason')})")
@@ -557,11 +557,11 @@ def main() -> int:
         _latido(False)
         return 0
 
-    texto = "ZERO tiene problemas:\n· " + "\n· ".join(urgentes)
+    texto = "ASXUM tiene problemas:\n· " + "\n· ".join(urgentes)
     print(texto)
     # Healthchecks recibe el estado de falla. Los nombres de negocios van solo a Diego.
     publicas = [f for f in urgentes if not f.startswith(PREFIJO_CLIENTE)]
-    resumen = "ZERO tiene problemas" + "".join("\n· " + f for f in publicas)
+    resumen = "ASXUM tiene problemas" + "".join("\n· " + f for f in publicas)
     _latido(True, resumen)          # segundo canal: llega aunque WhatsApp sea lo caído
     # Una ventana por cada conjunto de problemas: el mismo se repite cada
     # SALUD_REPETIR_MISMO_AVISO_HORAS; uno distinto sale de inmediato.

@@ -36,7 +36,7 @@ export {
   Switch
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Switch = React.forwardRef(function Switch(props, ref) {
   return SwitchImpl(ref ? { ...props, ref } : props)
 })
