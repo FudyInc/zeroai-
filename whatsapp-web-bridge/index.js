@@ -44,7 +44,7 @@ const { sendGuarded } = require('./send-guard')
 const { chatAliases } = require('./chat-aliases')
 const { readChatMessages } = require('./chat-history')
 const { servePhoto } = require('./chat-media')
-const { recentInbound, recoveryWindow } = require('./recovery')
+const { recentInbound, recoveryWindow, readCachedInbound, withStableIds } = require('./recovery')
 const recoverySeconds = recoveryWindow(process.env.WHATSAPP_WEB_RECOVERY_SECONDS)
 const { CATALOGS, makeCatalogPdf } = require('./catalog-document')
 const { actsFor } = require('./account-scope')
@@ -179,21 +179,10 @@ async function recoverRecentMessages() {
   if (state !== 'ready') return
   try {
     const cutoff = Math.floor(Date.now() / 1000) - recoverySeconds
-    const cached = await client.pupPage.evaluate(since =>
-      window.require('WAWebCollections').Chat.getModelsArray()
-        .filter(chat => /^\d{8,20}@(c\.us|lid)$/.test(chat.id?._serialized || ''))
-        .flatMap(chat => {
-          const messages = chat.msgs?.getModelsArray?.() || []
-          const lastOutgoingTimestamp = messages.reduce((latest, msg) =>
-            msg.id?.fromMe ? Math.max(latest, msg.t || 0) : latest, 0)
-          return messages
-            .filter(msg => !msg.id?.fromMe && (msg.t || 0) >= since)
-            .map(msg => ({ id: msg.id?._serialized || '',
-              from: msg.from?._serialized || '', fromMe: !!msg.id?.fromMe,
-              timestamp: msg.t || 0, type: msg.type || '',
-              body: msg.type === 'chat' ? String(msg.body || '') : '',
-              lastOutgoingTimestamp }))
-        }), cutoff)
+    const { messages: cached, withoutId } = withStableIds(
+      await client.pupPage.evaluate(readCachedInbound, cutoff))
+    // Sin id no se puede rescatar sin duplicar: que quede a la vista, no en silencio.
+    if (withoutId) console.error(`Recuperación entrante: ${withoutId} mensaje(s) sin id estable`)
     const candidates = recentInbound(cached, Math.floor(Date.now() / 1000), recoverySeconds)
       .filter(message => isCustomerMessageType(message.type))
     let queued = 0
