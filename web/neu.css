@@ -33,7 +33,7 @@
 .neu-field::placeholder { opacity: 1; color: var(--zinc-500); }
 .price-field { color: var(--asxum-accent-text); }
 .price-field input:focus-visible { outline: none; }
-.price-field:has([aria-invalid="true"]) { outline: 2px solid var(--asxum-accent); }
+.price-field:has([aria-invalid="true"]) { outline: 2px solid var(--asxum-error); }
 #resetPrice { padding-inline: 16px; margin-top: 12px; text-decoration: none; }
 
 .key-rail, .examples:not([hidden]) {

@@ -22,7 +22,7 @@ Las cuatro composiciones incluyen SVG y PNG transparentes en carbón y blanco. C
 
 ## Color y tipografía
 
-Los valores provienen de la tabla de la guía. El [archivo de variables](../web/assets/asxum/tokens.css) define carbón `#0B0B0B`, marfil `#F4F1EC`, terracota `#B4503A`, gris `#77736E` y borde `#D9D5CE`. Para texto pequeño sobre marfil usa terracota oscuro `#963F2B` o gris oscuro `#655F59`.
+Los valores provienen de la tabla de la guía, salvo el acento: Diego cambió la terracota por un bronce más sutil el 24 de diciembre de 2026. El [archivo de variables](../web/assets/asxum/tokens.css) define carbón `#0B0B0B`, marfil `#F4F1EC`, bronce `#A08350`, gris `#77736E` y borde `#D9D5CE`. Para texto pequeño sobre marfil usa bronce oscuro `#735B2E` o gris oscuro `#655F59`.
 
 Usa Space Grotesk en títulos y navegación e Inter en formularios, tablas y texto funcional. Arial y Helvetica sirven como alternativas. El nombre del logo está dibujado en curvas.
 

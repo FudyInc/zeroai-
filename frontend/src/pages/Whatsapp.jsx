@@ -170,7 +170,7 @@ export default function Whatsapp() {
             <span>Preparación del negocio</span>
             <strong>{readyItems == null ? '…' : `${readyItems}/4`}</strong>
             <Progress value={(readyItems || 0) * 25} aria-label="Preparación del negocio"
-              className="wa-progress-slot h-2 [&>[data-slot=progress-indicator]]:bg-[#e99a87]" />
+              className="wa-progress-slot h-2 [&>[data-slot=progress-indicator]]:bg-[#d9c08d]" />
             <small>Ficha, reglas, número y precios</small>
           </div>
           </div>
