@@ -4,12 +4,6 @@ import { api } from '../lib/api'
 import { entrarConGoogle } from '../lib/acceso-google'
 import { Card, Button, Input } from './ui'
 
-function Mark() {
-  return (
-    <img src="/logo-mark.png" alt="ZeroAI" width="40" height="40" className="shrink-0" />
-  )
-}
-
 function GoogleMark() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -82,12 +76,9 @@ export default function Login({ onSuccess, googleClientId = null }) {
   return (
     <div className="min-h-screen grid place-items-center p-4">
       <Card className="p-8 w-full max-w-sm">
-        <div className="flex items-center gap-3 mb-1">
-          <Mark />
-          <div className="font-display font-extrabold text-xl tracking-tight text-brand">
-            ZEROAI
-          </div>
-        </div>
+        <img src="/asxum/primary.svg" alt="ASXUM" width="164" className="mx-auto mb-7 dark:hidden" />
+        <img src="/asxum/primary-white.svg" alt="ASXUM" width="164" className="mx-auto mb-7 hidden dark:block" />
+        <h1 className="font-display text-xl font-semibold mb-2">Iniciar sesión</h1>
         <div className="text-sm text-zinc-500 mb-5">Ingresa con tu cuenta de Google, o con usuario y contraseña.</div>
 
         {googleClientId && !directoCaido ? (
@@ -115,7 +106,7 @@ export default function Login({ onSuccess, googleClientId = null }) {
             </Button>
           </div>
           {err && <div className="text-sm text-rose-600">{err}</div>}
-          <Button variant="accent" type="submit" disabled={busy} className="w-full">
+          <Button variant="primary" type="submit" disabled={busy} className="w-full">
             {busy ? 'Entrando…' : 'Entrar'}
           </Button>
         </form>

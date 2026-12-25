@@ -1,7 +1,7 @@
-# Ficha de ZeroAI — base de conocimiento del agente de WhatsApp
+# Ficha de ASXUM — base de conocimiento del agente de WhatsApp
 
 Esta es la **fuente canónica y versionada** de la ficha que Fernanda usa para vender
-los servicios de ZeroAI por WhatsApp. Se carga en `memory.set_client_knowledge`
+los servicios de ASXUM por WhatsApp. Se carga en `memory.set_client_knowledge`
 (cliente `zeroai`) y viaja en `data.knowledge` hacia CONCIERGE.
 
 - **Editar acá, no solo en el dashboard.** El dashboard escribe en `state.json`, que es
@@ -11,6 +11,11 @@ los servicios de ZeroAI por WhatsApp. Se carga en `memory.set_client_knowledge`
 - **Sin montos.** Los precios de los planes NO van acá a propósito: el prompt de
   CONCIERGE prohíbe que el agente escriba cifras (los presupuestos los calcula
   `quotes.py`, determinista). Una cifra en la ficha es una invitación a romper esa regla.
+
+- **Cambio de marca verificado en el repositorio el 24 de diciembre de 2026.**
+  La empresa se presenta como ASXUM y conserva el identificador interno `zeroai`.
+  La ficha local v2 coincide con el repositorio (3980 caracteres). Se comprobó
+  que el resto del almacén no cambió. Falta verificar la respuesta en producción.
 
 - **Landing verificada en producción el 19 de diciembre de 2026.** La oferta pública
   de WhatsApp en [la landing](https://zeroai-landing-ashen.vercel.app/#precios) distingue Pymes, Esencial,
@@ -35,7 +40,7 @@ los servicios de ZeroAI por WhatsApp. Se carga en `memory.set_client_knowledge`
 
 <!-- INICIO FICHA (esto es lo que se carga tal cual) -->
 
-ZeroAI es una empresa chilena de IA aplicada a ventas y marketing B2B. No vendemos
+ASXUM es una empresa chilena de IA aplicada a ventas y marketing B2B. No vendemos
 software para que el cliente lo use: operamos los agentes nosotros y el cliente recibe
 el resultado.
 
@@ -110,7 +115,7 @@ OFERTA DE ENTRADA (depende de qué se le ofreció)
   contacto verificado y el primer mensaje escrito. Sin compromiso ni tarjeta.
 - Agente de WhatsApp: le mostramos el agente respondiendo con su propio catálogo, sin
   que instale nada. La mejor demo es esta misma conversación: quien escribe está
-  hablando con un agente de ZeroAI.
+  hablando con un agente de ASXUM.
 
 LO QUE NO HACEMOS
 

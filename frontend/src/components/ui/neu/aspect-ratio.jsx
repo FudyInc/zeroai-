@@ -11,7 +11,7 @@ export {
   AspectRatio
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const AspectRatio = React.forwardRef(function AspectRatio(props, ref) {
   return AspectRatioImpl(ref ? { ...props, ref } : props)
 })

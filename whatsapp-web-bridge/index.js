@@ -258,7 +258,7 @@ async function forward(message) {
     } catch (err) { lastError = `Backend: ${err.message}` }
     await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)))
   }
-  console.error('Inbound not delivered to ZeroAI:', message.id, lastError)
+  console.error('Inbound not delivered to ASXUM:', message.id, lastError)
   return false
 }
 

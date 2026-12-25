@@ -1,4 +1,4 @@
-/* ZEROAI surfaces and type inherit the dashboard palette in both themes. */
+/* ASXUM surfaces and type inherit the dashboard palette in both themes. */
 .architecture-brain {
   --brain-surface: var(--neu-surface);
   --brain-raised: var(--color-zinc-50);
@@ -20,8 +20,6 @@
 .architecture-brain button:focus-visible, .architecture-brain select:focus-visible { outline: 2px solid var(--brain-accent); outline-offset: 4px; }
 .brain-header { padding: 30px 32px 26px; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--color-champagne) 14%, transparent), transparent 65%); }
 .brain-brand { display: flex; gap: 10px; align-items: center; font-size: 10px; letter-spacing: .16em; color: var(--brain-muted); }
-.brain-brand > span { font-family: var(--font-display); letter-spacing: -.04em; font-size: 17px; font-weight: 800; color: var(--brain-text); }
-.brain-brand-ai { color: var(--brain-accent); }
 .brain-brand i { width: 1px; height: 14px; background: var(--brain-line); margin-inline: 3px; }
 .brain-header h2 { font-family: var(--font-display); font-size: clamp(23px, 2.5vw, 32px); font-weight: 700; letter-spacing: -.045em; line-height: 1.25; margin: 18px 0 10px; max-width: 560px; }
 .brain-header h2 > span { color: var(--brain-gold); }

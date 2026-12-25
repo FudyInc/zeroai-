@@ -162,7 +162,7 @@ export {
   SelectValue
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Select = React.forwardRef(function Select(props, ref) {
   return SelectImpl(ref ? { ...props, ref } : props)
 })

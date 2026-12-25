@@ -165,6 +165,8 @@ class GrupoRevisionClienteTest(unittest.TestCase):
         payload = {"id": "1234567890", "chat_id": "555123456@g.us", "to_phone_id": BOT, "text": text}
         with mock.patch.dict(os.environ, {"ACME_REVIEW_GROUP_ID": payload["chat_id"]}):
             self.assertIsNone(parse_review_group_message(payload, ["acme"]))
+            payload["text"] = text.replace("ASXUM", "ZERO")      # avisos previos al cambio de marca
+            self.assertIsNone(parse_review_group_message(payload, ["acme"]))
             payload["text"] = "Ya lo vi, le escribo yo"
             self.assertEqual(parse_review_group_message(payload, ["acme"])["client"], "acme")
 

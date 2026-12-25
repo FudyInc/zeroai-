@@ -456,7 +456,7 @@ def main() -> int:
         if args.encolar:
             from zero.alerts import notify_owner
             _res = notify_owner(
-                f"ZERO — el planificador no pudo correr: {plan['error']}\n"
+                f"ASXUM — el planificador no pudo correr: {plan['error']}\n"
                 "Hoy no se encoló ninguna tarea nueva.",
                 kind="planificador-caido")
             print("  aviso →", _res["status"],

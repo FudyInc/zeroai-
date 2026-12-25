@@ -296,12 +296,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         r = respaldar(raiz, Path(destino).expanduser(), Path(clave).expanduser(), extra,
                       sqlites=sqlites, recientes=RESPALDO_RETENER_RECIENTES)
     except Exception as e:  # noqa: BLE001 — cualquier falla se avisa
-        _avisar(f"⚠️ Respaldo de ZeroAI FALLÓ: {e}")
+        _avisar(f"⚠️ Respaldo de ASXUM FALLÓ: {e}")
         return 1
     print(f"respaldo ok: {r['archivo']} ({r['bytes']} B) · incluye: {', '.join(r['incluidos'])}"
           + (f" · podados: {', '.join(r['podados'])}" if r["podados"] else ""))
     if r["errores_poda"]:
-        _avisar("⚠️ Respaldo de ZeroAI OK, pero no se pudieron borrar respaldos viejos: "
+        _avisar("⚠️ Respaldo de ASXUM OK, pero no se pudieron borrar respaldos viejos: "
                 + "; ".join(r["errores_poda"]))
     return 0
 

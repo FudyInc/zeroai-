@@ -37,6 +37,7 @@ class CompanyContextTest(unittest.TestCase):
         self.assertIn("bordes de piscina", accepted["reply"])
         self.assertNotIn("leads B2B", accepted["reply"])
         self.assertNotIn("ZeroAI", accepted["reply"])
+        self.assertNotIn("ASXUM", accepted["reply"])
         self.assertIn("No tengo ejemplos confirmados", accepted["reply"])
 
     def test_pooledge_does_not_send_product_total_without_shipping_review(self):
@@ -84,12 +85,12 @@ class CompanyContextTest(unittest.TestCase):
         self.memory.upsert_vendor({"id": "pool", "name": "Paula", "tone": "cercana",
                                    "whatsapp_phone_id": "pool-number"})
         self.memory.set_client_vendor("pooledge", "pool")
-        self.crm.upsert("zeroai", {"phone": "+56911112222", "name": "Nombre ZeroAI"})
+        self.crm.upsert("zeroai", {"phone": "+56911112222", "name": "Nombre ASXUM"})
         self.crm.upsert("pooledge", {"phone": "+56911112222", "name": "Nombre PoolEdge"})
         result = self.zero.handle_inbound("56911112222", "hola", to_phone_id="pool-number")
         self.assertTrue(result["matched"])
         self.assertIn("Nombre PoolEdge", result["reply"])
-        self.assertNotIn("Nombre ZeroAI", result["reply"])
+        self.assertNotIn("Nombre ASXUM", result["reply"])
         self.assertEqual(self.crm.get("zeroai", "+56911112222")["stage"], "new")
         self.assertEqual(self.crm.get("pooledge", "+56911112222")["stage"], "replied")
 

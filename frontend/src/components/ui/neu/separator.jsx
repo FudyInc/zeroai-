@@ -24,7 +24,7 @@ export {
   Separator
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Separator = React.forwardRef(function Separator(props, ref) {
   return SeparatorImpl(ref ? { ...props, ref } : props)
 })

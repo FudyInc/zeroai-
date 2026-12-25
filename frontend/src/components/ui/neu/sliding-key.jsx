@@ -68,7 +68,7 @@ export {
   useSlidingKey
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const SlidingKey = React.forwardRef(function SlidingKey(props, ref) {
   return SlidingKeyImpl(ref ? { ...props, ref } : props)
 })

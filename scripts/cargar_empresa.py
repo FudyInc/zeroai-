@@ -11,6 +11,7 @@ Seguro por defecto: NO escribe nada sin `--write`. Sin esa bandera muestra qué
 cambiaría y termina. Con `--write` respalda `state.json` antes de tocarlo.
 
     python3 scripts/cargar_empresa.py --empresa zeroai            # simulacro
+    python3 scripts/cargar_empresa.py --empresa zeroai --solo-ficha  # simulacro sin cambiar el ICP
     python3 scripts/cargar_empresa.py --empresa zeroai --write    # aplica
 
 Solo stdlib.
@@ -113,8 +114,6 @@ def main() -> int:
     ap.add_argument("--empresa", required=True, choices=sorted(EMPRESAS))
     ap.add_argument("--write", action="store_true",
                     help="aplica los cambios (sin esto, solo simulacro)")
-    args = ap.parse_args()
-
     ap.add_argument("--solo-ficha", action="store_true",
                     help="no toca el ICP, solo carga la ficha de conocimiento")
     args = ap.parse_args()

@@ -29,8 +29,8 @@ import { fade, surface, stagger, prefersReducedMotion } from '../lib/motion'
    mañana, cae en el `default` y se ve gris, pero no rompe nada. */
 const TONO = {
   descubierta: { punto: '#8C929B', texto: 'text-pewter' },
-  calificada: { punto: '#C9A45C', texto: 'text-gold-deep' },
-  aprobada: { punto: '#C9A45C', texto: 'text-gold-deep' },
+  calificada: { punto: 'var(--accent)', texto: 'text-gold-deep' },
+  aprobada: { punto: 'var(--accent)', texto: 'text-gold-deep' },
   lista: { punto: '#16a34a', texto: 'text-emerald-600' },
   descartada: { punto: '#e11d48', texto: 'text-rose-600' },
 }

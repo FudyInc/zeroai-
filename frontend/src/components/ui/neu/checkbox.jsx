@@ -41,7 +41,7 @@ export {
   Checkbox
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Checkbox = React.forwardRef(function Checkbox(props, ref) {
   return CheckboxImpl(ref ? { ...props, ref } : props)
 })

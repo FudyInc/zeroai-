@@ -68,7 +68,7 @@ export {
   AccordionTrigger
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Accordion = React.forwardRef(function Accordion(props, ref) {
   return AccordionImpl(ref ? { ...props, ref } : props)
 })

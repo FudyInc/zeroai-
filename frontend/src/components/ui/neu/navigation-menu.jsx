@@ -149,7 +149,7 @@ export {
   navigationMenuTriggerStyle
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const NavigationMenu = React.forwardRef(function NavigationMenu(props, ref) {
   return NavigationMenuImpl(ref ? { ...props, ref } : props)
 })

@@ -1,7 +1,4 @@
-/* Satoshi: la misma sans de la landing (web/styles.css) — una sola voz de marca.
-   Montserrat queda solo para display (titulares y cifras). */
-@import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
 @import "tailwindcss";
 
 /* Modo oscuro por CLASE (no por prefers-color-scheme): togglear .dark en
@@ -9,54 +6,38 @@
    Tailwind v4 para dark mode manual. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ─── ZEROAI design tokens ───────────────────────────────────────────────
-   Paleta oficial de marca (brand sheet 2026): slate / pewter / champagne
-   gold / off-white. Usar SIEMPRE estos tokens (bg-brand, text-gold-deep,
-   border-champagne, …) en vez de hex sueltos — el rebrand vive aquí.
-   gold-deep es la variante del dorado apta para texto sobre blanco. */
+/* ASXUM. Los nombres anteriores de las utilidades siguen disponibles
+   para las páginas y se resuelven con la paleta compartida de la marca. */
 @theme {
-  --color-brand: #2C3529;        /* slate — primario oscuro */
-  --color-brand-ink: #222923;    /* slate más profundo (gradientes/hover) */
-  --color-brand-surface: #2C3529; /* botones y superficies sólidas de marca.
-                                     Existe aparte de --color-brand porque en oscuro
-                                     los dos roles divergen: el texto tiene que
-                                     aclararse para leerse, la superficie no. */
-  --color-pewter: #5F656E;       /* gris secundario — 4.8:1 sobre el suelo claro */
-  --color-gold: #C9A45C;         /* champagne gold rico — acentos grandes */
-  --color-gold-deep: #7A5D24;    /* dorado legible — links y texto chico */
-  --color-champagne: #D8CDB0;    /* champagne claro — fondos/tintes/rings */
-  --color-offwhite: #E8E8E4;     /* fondo de marca = --neu-surface */
-  /* 50–200 son huecos y bordes: un paso más oscuros que el suelo. 400–500 son texto y
-     se oscurecen porque el suelo ya no es blanco (el zinc-400 de fábrica daba 2:1). */
-  --color-zinc-50: #E0E0DC;
-  --color-zinc-100: #DADAD5;
-  --color-zinc-200: #CFCFC9;
-  --color-zinc-400: #65676E;
-  --color-zinc-500: #56585F;
+  --color-brand: var(--asxum-ink);
+  --color-brand-ink: #272521;
+  --color-brand-surface: var(--asxum-ink);
+  --color-pewter: color-mix(in srgb, var(--asxum-muted) 85%, black);
+  --color-gold: var(--asxum-accent);
+  --color-gold-deep: var(--asxum-accent-text);
+  --color-champagne: var(--asxum-border);
+  --color-offwhite: var(--asxum-ivory);
+  --color-zinc-50: #EEEAE5;
+  --color-zinc-100: #E6E2DC;
+  --color-zinc-200: var(--asxum-border);
+  --color-zinc-400: #696560;
+  --color-zinc-500: #5D5954;
+  --color-zinc-900: var(--asxum-ink);
+  --font-display: var(--asxum-heading);
+  --font-sans: var(--asxum-body);
   /* Semánticos como texto: los de fábrica daban entre 2:1 y 4:1 sobre el suelo claro. */
   --color-amber-700: #8F4300;
   --color-rose-500: #B8143C;  --color-rose-600: #B8143C;
   --color-emerald-500: #04694A;  --color-emerald-600: #04694A;
-  --font-display: 'Montserrat', 'Satoshi', sans-serif;
 }
 
-/* ─── Modo oscuro — gris neutro ─────────────────────────────────────────
-   Ningún canal domina: el color lo pone solo el champagne. Hasta 2026-12-24 el fondo
-   era negro (#0B0B0C); el relieve neumórfico necesita un suelo más claro para que la
-   sombra se distinga. Los tonos 50–300 son superficies y bordes; de 400 en adelante,
-   texto (AA o más sobre el suelo). */
+/* En oscuro se aclaran el texto y los indicadores, conservando el
+   carbón como superficie de los controles principales. */
 .dark {
-  --color-offwhite: #212124;     /* gris neutro = --neu-surface */
-  --color-gold-deep: #E0BD7A;    /* el claro (#8A6B2D) es ilegible en oscuro */
-  --color-pewter: #A6ACB4;       /* texto secundario de marca */
-
-  /* --color-brand es texto en 25 sitios (títulos, cifras grandes) y superficie en 17
-     (botones). En claro ambos roles conviven en el mismo verde oscuro. En oscuro no
-     pueden: #2C3529 sobre el fondo da 1.54:1, invisible — era la causa real de que los
-     títulos y los números se vieran apagados, peor aún que el zinc-400. Aquí el rol de
-     texto se aclara; el de superficie vive en --color-brand-surface y no cambia, porque
-     un botón oscuro con texto blanco sigue leyéndose perfecto sobre negro. */
-  --color-brand: #EDEDEF;        /* texto de marca — 16.83:1 sobre el fondo */
+  --color-offwhite: #212124;
+  --color-gold-deep: #F1A493;
+  --color-pewter: #B5B0A9;
+  --color-brand: var(--asxum-ivory);
 
   --color-zinc-50: #1A1A1C;      /* superficie hundida */
   --color-zinc-100: #2B2B2F;     /* superficie elevada / hover */
@@ -92,32 +73,29 @@
      resto:     panel · hairline · focus-ring · rounded-panel / rounded-control
    REGLA: nunca shadow-*, ring-* ni transition-* de Tailwind sobre un elemento neu:
    pisan su box-shadow y su animación. Foco y error van con outline.
-   Un solo acento (champagne); el resto, neutros. */
+   Un solo acento (terracota); el resto, neutros. */
 
 :root {
   /* Alias que usan los CSS de página (whatsapp.css, workspace.css): derivan del suelo. */
   --surface: var(--neu-surface);
   --glass-bg: var(--neu-surface);
   --glass-bg-strong: color-mix(in oklab, var(--neu-surface) 60%, white);
-  --glass-border: rgba(44, 53, 41, 0.10);
+  --glass-border: var(--asxum-border);
   --glass-highlight: 0 0 #0000;
-  --glass-shadow: 6px 6px 14px rgba(70, 72, 62, 0.20), -6px -6px 14px rgba(255, 255, 255, 0.75);
+  --glass-shadow: 0 2px 5px rgb(11 11 11 / 5%);
+  --text: var(--asxum-ink);
+  --text-muted: var(--color-zinc-500);
+  --accent: var(--asxum-accent);
+  --accent-fg: white;
+  --ring: var(--asxum-accent);
 
-  --text: #1B1F1A;          /* 13:1 sobre el suelo claro */
-  --text-muted: #565B64;    /* 5.5:1 sobre el suelo — AA en texto chico */
-  --accent: #C9A45C;        /* champagne gold — el único acento */
-  --accent-fg: #222923;     /* 7.4:1 sobre --accent */
-  --ring: #7A5D24;          /* gold-deep: 3:1+ sobre claro, anillo visible */
-
-  /* Pack neumórfico (neu.beyondtheinnovation.com): el relieve sale de estos
-     escalares. Distancia, blur, sombra y cara son los del pack (decisión de Diego,
-     2026-12-24: el relieve tiene que verse); la superficie va con el tono de marca. */
-  --neu-surface: oklch(0.925 0.005 106);
-  --neu-distance: 12px;
-  --neu-blur: 24px;
+  /* Conserva la respuesta táctil de los controles con un relieve sutil. */
+  --neu-surface: var(--asxum-ivory);
+  --neu-distance: 4px;
+  --neu-blur: 9px;
   --neu-depth: 1;
-  --neu-shade: 0.1;
-  --neu-face: 0.03;
+  --neu-shade: 0.05;
+  --neu-face: 0.01;
   --neu-light-angle: 315deg;
   --neu-radius: 18px;
   --neu-corner: round;
@@ -139,13 +117,13 @@
   --glass-bg-strong: color-mix(in oklab, var(--neu-surface) 60%, #3a3a40);
   --glass-border: rgba(255, 255, 255, 0.08);
   --glass-highlight: 0 0 #0000;
-  --glass-shadow: 6px 6px 14px rgba(0, 0, 0, 0.45), -6px -6px 14px rgba(255, 255, 255, 0.035);
+  --glass-shadow: 0 2px 6px rgb(0 0 0 / 18%);
 
   --text: #F5F5F7;
   --text-muted: #A3A6AD;    /* 7.6:1 sobre el fondo oscuro */
-  --accent: #C9A45C;
-  --accent-fg: #17140D;
-  --ring: #E0BD7A;
+  --accent: #E58D79;
+  --accent-fg: var(--asxum-ink);
+  --ring: var(--color-gold-deep);
 
   /* Gris neutro y no negro: sobre #0B0B0C la sombra no se ve y el relieve muere. */
   --neu-surface: oklch(0.245 0.004 286);
@@ -506,7 +484,7 @@
   }
 }
 
-:root { --brand: #2C3529; --brand-accent: #C9A45C; }
+:root { --brand: var(--asxum-ink); --brand-accent: var(--asxum-accent); }
 
 /* Le dice al navegador de qué color es la página, y no es un detalle cosmético: los
    controles NATIVOS (el desplegable de un <select>, la barra de scroll, el calendario de
@@ -538,12 +516,28 @@
   color: var(--color-brand-ink) !important;
 }
 
-html { font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background-color: var(--color-offwhite); }
+html { font-family: var(--asxum-body); background-color: var(--color-offwhite); }
 /* Suelo de toda la app: liso y del mismo color que las tarjetas, o no hay relieve. */
 body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; min-height: 100vh; background: var(--surface); color: var(--text); }
 
-/* paleta de marca — oscura y sobria (negro → slate), botones/píldoras/scrollbars */
-.bg-brand-grad { background-image: linear-gradient(135deg, #222923, #2C3529 60%, #3a4536); }
+.bg-brand-grad { background: var(--asxum-ink); }
+h1, h2, h3, nav { font-family: var(--asxum-heading); }
+table, .tabular-nums, .font-display.tabular-nums { font-family: var(--asxum-body); }
+
+/* Navegación siempre oscura, también con el área de trabajo en marfil. */
+.asxum-sidebar {
+  background: var(--asxum-ink);
+  color: var(--asxum-ivory);
+  --neu-surface: var(--asxum-ink);
+  --ring: #F1A493;
+  --color-pewter: #B5B0A9;
+  --color-zinc-400: #B5B0A9;
+  --color-zinc-500: #D9D5CE;
+  --color-zinc-600: #D9D5CE;
+  --color-zinc-800: var(--asxum-ivory);
+  --color-zinc-900: white;
+  --color-gold-deep: #F1A493;
+}
 
 /* Chevron propio para <select> con appearance-none (Select y StageSelect). Un
    <select> no admite ::after, así que va como background-image; el gris pewter
@@ -559,7 +553,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
    claro se leía como una barra más de la interfaz (muy visible junto al sidebar).
    Se usan las propiedades estándar (scrollbar-width/color): Chrome 121+ y Firefox
    las respetan y, cuando existen, ignoran las ::-webkit-scrollbar — por eso no hay. */
-:root { --scroll-thumb: rgba(44, 53, 41, 0.22); }
+:root { --scroll-thumb: rgb(11 11 11 / 22%); }
 .dark { --scroll-thumb: rgba(255, 255, 255, 0.16); }
 /* En @layer base: sin capa, este `*` le ganaría a toda utilidad de Tailwind
    (p.ej. [scrollbar-width:none] del sidebar) — en v4 lo sin capa pisa lo con capa. */
@@ -571,7 +565,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 
 /* halo de gradiente animado para el CTA estrella (componente <Glow>) */
 .glow-halo {
-  background: linear-gradient(90deg, #2C3529, #C9A45C, #8C929B, #2C3529);
+  background: linear-gradient(90deg, var(--asxum-ink), var(--accent), var(--asxum-muted), var(--asxum-ink));
   background-size: 300% 100%;
   animation: glow-pan 6s linear infinite;
 }
@@ -754,7 +748,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     initial-value: 0.3;
 }
 
-/* Ajustes ZEROAI sobre el pack (van después para ganarle en la misma capa). */
+/* Ajustes ASXUM sobre el pack (van después para ganarle en la misma capa). */
 @layer components {
   .neu-ground, .neu, .neu-pressed, .neu-concave, .neu-convex, .neu-realism { --neu-ring: var(--ring); }
   .neu-overlay, .neu-overlay-scrim { border-color: var(--glass-border); }

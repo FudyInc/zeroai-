@@ -56,11 +56,11 @@ const TITLES = {
   '/clientes': ['Clientes', 'Tus cuentas'],
   '/clientes/:id/onboarding': ['Onboarding', 'Deja listo el agente de WhatsApp de un negocio nuevo'],
   '/finanzas': ['Finanzas', 'Entra, sale y margen de la agencia'],
-  '/arquitectura': ['Arquitectura', 'Cómo está armado ZeroAI por dentro'],
+  '/arquitectura': ['Arquitectura', 'Cómo está armado ASXUM por dentro'],
   '/config': ['Configuración', 'Ajustes y conexiones'],
   '/equipo': ['Equipo', 'Quién tiene cuenta, qué rol y quién está conectado'],
   '/funciones': ['Funciones', 'Código a medida corriendo aislado contra leads reales'],
-  '/ciclo': ['Ciclo autónomo', 'Qué hizo ZERO por su cuenta: cola, agentes y auditoría diaria'],
+  '/ciclo': ['Ciclo autónomo', 'Qué hizo ASXUM por su cuenta: cola, agentes y auditoría diaria'],
   '/aprobar': ['Por aprobar', 'Lo que los agentes redactaron y espera tu visto bueno'],
   '/preferencias': ['Preferencias', 'Cómo ves tu propio dashboard — por dispositivo'],
   '/avances': ['Avances', 'Decisiones, cambios y estado real de cada pedido'],
@@ -83,7 +83,7 @@ export default function App() {
   const { pathname } = useLocation()
   const nav = useNavigate()
   const qc = useQueryClient()
-  const [title, sub] = TITLES[pathname] || (/^\/clientes\/[^/]+\/onboarding$/.test(pathname) && TITLES['/clientes/:id/onboarding']) || ['ZeroAI', '']
+  const [title, sub] = TITLES[pathname] || (/^\/clientes\/[^/]+\/onboarding$/.test(pathname) && TITLES['/clientes/:id/onboarding']) || ['ASXUM', '']
   const [authed, setAuthed] = useState(null)   // null=checking · false=login · true=in
   const [authError, setAuthError] = useState(null)
   const [username, setUsername] = useState(null)
@@ -365,7 +365,7 @@ function NoRoleScreen({ username, onLogout }) {
         <div className="font-display font-bold text-lg tracking-tight text-brand mb-2">Cuenta reconocida, sin rol asignado</div>
         <div className="text-sm text-zinc-500 mb-1">
           {username ? <>Tu cuenta (<b className="text-zinc-700">{username}</b>) inició sesión bien</> : 'Tu cuenta inició sesión bien'},
-          pero todavía no tiene un rol asignado en ZeroAI.
+          pero todavía no tiene un rol asignado en ASXUM.
         </div>
         <div className="text-sm text-zinc-500 mb-6">Avísale a Diego para que te asigne uno.</div>
         <Button variant="soft" onClick={onLogout} className="w-full">Salir</Button>

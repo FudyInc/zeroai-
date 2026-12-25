@@ -155,7 +155,7 @@ def main() -> int:
     print(f"{len(rotos)} regla(s) rota(s) en {len(CASOS)} casos")
     if args.avisar:
         from zero.alerts import notify_owner
-        res = notify_owner("ZERO: el agente de WhatsApp se salió de las reglas:\n· "
+        res = notify_owner("ASXUM: el agente de WhatsApp se salió de las reglas:\n· "
                            + "\n· ".join(rotos[:5]),
                            kind="golden-whatsapp")
         print("aviso →", res["status"], res.get("via") or res.get("reason") or "")

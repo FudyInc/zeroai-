@@ -7,7 +7,7 @@
 
 Hay que separar dos planos que hoy conviven en el código:
 
-- **Finanzas de la AGENCIA** — cuánto entra y cuánto sale de ZeroAI. De esto solo
+- **Finanzas de la AGENCIA** — cuánto entra y cuánto sale de ASXUM. De esto solo
   existe el lado "entra" (MRR); el lado "sale" (costos) no existe en ningún lado.
 - **Finanzas DEL CLIENTE** — pipeline proyectado, gasto de ads, cotizaciones a sus
   leads. Es plata del cliente, no de la agencia; útil como contexto pero no debe

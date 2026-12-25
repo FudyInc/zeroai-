@@ -95,7 +95,7 @@ el webhook simplemente no recibe nada — no hay forma de activarlo "a medias".
 Meta exige una plantilla pre-aprobada para el primer mensaje a un lead que nunca
 escribió, o cualquier mensaje fuera de la ventana de 24h desde su último mensaje —
 un mensaje de texto libre ahí es **rechazado** por la Graph API real. Sin esto
-configurado, ZeroAI no manda nada en frío (queda como error visible en el CRM, nunca
+configurado, ASXUM no manda nada en frío (queda como error visible en el CRM, nunca
 intenta un texto libre que Meta rechazaría).
 
 1. En **Meta Business Manager → WhatsApp Manager → Plantillas de mensajes**, crea una
@@ -110,7 +110,7 @@ intenta un texto libre que Meta rechazaría).
 3. Esto **no afecta** las respuestas a un lead que ya escribió (`handle_inbound`) —
    esas siguen como texto libre, están dentro de la ventana de 24h.
 4. Costo: Meta cobra por conversación una vez que empiezas a mandar plantillas con un
-   número real (no es gratis como el resto de ZeroAI) — revisa el precio vigente para
+   número real (no es gratis como el resto de ASXUM) — revisa el precio vigente para
    tu país en el panel de WhatsApp Business antes de activar `OUTBOX_LIVE=1`.
 
 ---

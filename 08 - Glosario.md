@@ -1,6 +1,6 @@
 # Glosario
 
-Términos clave de ZeroAI, una línea cada uno. Ver también [[02 - Arquitectura]] y [[04 - CRM y Pipeline de Ventas]].
+Términos clave de ASXUM, una línea cada uno. Ver también [[02 - Arquitectura]] y [[04 - CRM y Pipeline de Ventas]].
 
 | Término | Definición |
 |---|---|

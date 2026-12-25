@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ZeroAI en local.
+# ASXUM en local.
 #
 # Normalmente NO necesitas este script: backend (:8800), túnel y dashboard
 # (:5173) corren como servicios y arrancan solos con el sistema.
@@ -33,7 +33,7 @@ if [ "${1:-}" = "--dev" ]; then
   exit 0
 fi
 
-echo "Estado de los servicios de ZeroAI:"
+echo "Estado de los servicios de ASXUM:"
 echo ""
 
 if up http://localhost:8800/api/health; then

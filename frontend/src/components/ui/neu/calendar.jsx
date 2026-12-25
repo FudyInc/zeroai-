@@ -204,7 +204,7 @@ export {
   CalendarDayButton
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Calendar = React.forwardRef(function Calendar(props, ref) {
   return CalendarImpl(ref ? { ...props, ref } : props)
 })

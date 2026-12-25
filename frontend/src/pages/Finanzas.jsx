@@ -137,14 +137,14 @@ export default function Finanzas() {
                   <AreaChart data={trend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                     <defs>
                       <linearGradient id="marginFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#C9A45C" stopOpacity={0.35} />
-                        <stop offset="100%" stopColor="#C9A45C" stopOpacity={0} />
+                        <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} />
+                        <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid vertical={false} stroke="var(--color-zinc-100)" />
                     <XAxis dataKey="name" tick={{ fontSize: 12, fill: 'var(--color-zinc-500)' }} axisLine={false} tickLine={false} />
                     <YAxis hide />
-                    <Tooltip cursor={{ stroke: '#C9A45C', strokeWidth: 1 }}
+                    <Tooltip cursor={{ stroke: 'var(--accent)', strokeWidth: 1 }}
                       contentStyle={{ borderRadius: 12, border: '1px solid var(--color-zinc-200)', fontSize: 13, background: 'var(--color-zinc-50)' }}
                       labelStyle={{ color: 'var(--color-zinc-700)' }}
                       formatter={(v) => [clp(v), 'Margen']} />

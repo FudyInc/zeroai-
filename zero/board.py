@@ -92,7 +92,7 @@ def render(crm: Any, client: str, color: bool = True, max_cards: int = 5, width:
     flow = _paint(" → ", "90", color).join(_paint(_LABEL[s], _COLOR[s], color) for s in _FLOW)
     out = [
         "",
-        _paint(f"  ZERO · CRM · {client}", "1;97", color) + _paint(f"   ({total} leads)", "90", color),
+        _paint(f"  ASXUM · CRM · {client}", "1;97", color) + _paint(f"   ({total} leads)", "90", color),
         f"  {flow}",
         "",
     ]

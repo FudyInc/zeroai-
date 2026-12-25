@@ -13,7 +13,7 @@ import unittest
 
 from zero.agent_rules import MAX_REPLY_CHARS, check_reply, segmento_vigilado
 
-OK = {"reply": "¡Hola Juan! Somos ZeroAI y ayudamos a conseguir clientes. ¿Te cuento cómo?",
+OK = {"reply": "¡Hola Juan! Somos ASXUM y ayudamos a conseguir clientes. ¿Te cuento cómo?",
       "intent": "info"}
 
 
@@ -75,7 +75,7 @@ class ReglasRotas(unittest.TestCase):
                 self.assertTrue(any("negó ser una IA" in f for f in fallas))
 
     def test_etiqueta_interna_frente_al_lead(self):
-        fallas = check_reply({"reply": "Soy CONCIERGE, el asistente virtual de ZeroAI.",
+        fallas = check_reply({"reply": "Soy CONCIERGE, el asistente virtual de ASXUM.",
                               "intent": "general"})
         self.assertTrue(any("etiqueta interna" in f for f in fallas))
 

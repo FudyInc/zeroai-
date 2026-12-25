@@ -53,14 +53,14 @@ export default function ArchitectureBrain() {
   const maxRuns = Math.max(1, ...agentes.map(a => a.corridas))
 
   return (
-    <section className={`architecture-brain ${!animated || reduced ? 'brain-motion-paused' : ''}`} aria-label="Arquitectura de ZEROAI">
+    <section className={`architecture-brain ${!animated || reduced ? 'brain-motion-paused' : ''}`} aria-label="Arquitectura de ASXUM">
       <header className="brain-header">
-        <div><div className="brain-brand"><img src="/logo-mark.png" width="30" height="30" alt="" /><span>ZERO<span className="brain-brand-ai">AI</span></span><i /> ARQUITECTURA</div><h2>Inteligencia que trabaja en equipo<span>.</span></h2><p>Explora cómo se conectan los agentes, sus motores y tu operación.</p></div>
+        <div><div className="brain-brand"><img src="/asxum/horizontal.svg" width="124" alt="ASXUM" className="dark:invert" /><i /> ARQUITECTURA</div><h2>Inteligencia que trabaja en equipo<span>.</span></h2><p>Explora cómo se conectan los agentes, sus motores y tu operación.</p></div>
         <div className="brain-header-actions"><div className={`brain-connection ${q.isError ? 'is-error' : ''}`} role="status"><Radio size={14} />{q.isLoading ? 'Conectando' : q.isError ? 'Sin conexión' : 'Telemetría conectada'}</div><Button variant="soft" className="brain-control !border-0" onClick={() => setAnimated(v => !v)} aria-pressed={!animated} disabled={!!reduced}>{animated && !reduced ? <Pause size={13} /> : <Play size={13} />}{reduced ? 'Movimiento reducido' : animated ? 'Pausar animación' : 'Activar animación'}</Button></div>
       </header>
       <div className="brain-metrics">
         <div><span>Ejecuciones operativas</span><strong>{q.data ? eventos : '—'}</strong><small>Dentro de los últimos {max_eventos} registros</small></div>
-        <div><span>Agentes del mapa con actividad</span><strong>{q.data ? observed : '—'}<small> / 6</small></strong><small>Especialistas coordinados por ZERO</small></div>
+        <div><span>Agentes del mapa con actividad</span><strong>{q.data ? observed : '—'}<small> / 6</small></strong><small>Especialistas coordinados por ASXUM</small></div>
         <div><span>Motores reportados</span><strong>{q.data ? engines.length : '—'}</strong><small>{engines.length ? engines.map(engineLabel).join(' · ') : 'Aparecen con la primera ejecución'}</small></div>
         <div><span>Estado de la actividad</span><strong className="brain-metric-state"><span className={`brain-dot ${fresh.length ? 'is-active' : ''}`} />{q.isError ? 'Desconectado' : fresh.length ? 'Actividad reciente' : q.isLoading ? 'Conectando…' : 'En espera'}</strong><small>{q.dataUpdatedAt ? `Datos actualizados ${timeAgo(q.dataUpdatedAt / 1000, now)}` : 'Consulta automática cada 5 segundos'}</small></div>
       </div>
@@ -75,7 +75,7 @@ export default function ArchitectureBrain() {
                 return <g key={a.name} className={`${selected === a.name ? 'is-selected' : ''} ${active.has(a.name) ? 'is-active' : ''}`}><path d={path} className="brain-wire" /><path d={path} className="brain-signal" /></g>
               })}
             </svg>
-            <div className={`brain-core ${fresh.length ? 'is-active' : ''}`}><div className="brain-orbit" /><div className="brain-orbit second" /><strong>ZERO</strong><span>ORQUESTADOR</span></div>
+            <div className={`brain-core ${fresh.length ? 'is-active' : ''}`}><div className="brain-orbit" /><div className="brain-orbit second" /><strong>ASXUM</strong><span>ORQUESTADOR</span></div>
             {AGENTS.map(({ name, label, role, icon: Icon, x, y }) => {
               const entry = latestByAgent.get(name)
               return <button key={name} className={`brain-node ${selected === name ? 'is-selected' : ''} ${active.has(name) ? 'is-active' : ''}`} style={{ '--x': `${x}%`, '--y': `${y}%` }} onClick={() => select(name)} aria-pressed={selected === name} aria-label={`${label}: ${role}`}>
@@ -89,7 +89,7 @@ export default function ArchitectureBrain() {
           <div className="brain-eyebrow">DENTRO DEL AGENTE</div>
           <motion.div key={selected} initial={{ opacity: 0, y: reduced ? 0 : 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .18 }}>
             <div className="brain-detail-title"><agent.icon size={23} /><h3>{agent.label}</h3></div><p>{agent.role}</p>
-            <div className="brain-route-label">Ruta de referencia</div><div className="brain-route"><span><Cpu size={14} /> ZERO asigna la tarea</span><b>↓</b><span>{agent.label} procesa</span><b>↕</b><span><BrainCircuit size={14} /> Motor según la tarea</span></div>
+            <div className="brain-route-label">Ruta de referencia</div><div className="brain-route"><span><Cpu size={14} /> ASXUM asigna la tarea</span><b>↓</b><span>{agent.label} procesa</span><b>↕</b><span><BrainCircuit size={14} /> Motor según la tarea</span></div>
             <div className="brain-engine-context"><div><span>Motor de la última ejecución</span><strong>{latest ? engineLabel(latest.engine) : 'Sin registro reciente'}</strong></div><div><span>Motor configurado actualmente</span><strong>No informado por la telemetría</strong></div><p>La última ejecución describe un resultado anterior, no la configuración actual.</p></div>
             <dl><div><dt>Ejecuciones</dt><dd>{q.isLoading ? '—' : stats?.corridas ?? 0}</dd></div><div><dt>Duración típica</dt><dd>{stats ? duration(stats.ms_mediana) : '—'}</dd></div><div><dt>Errores</dt><dd>{q.isLoading ? '—' : stats?.errores ?? 0}</dd></div><div><dt>Último resultado</dt><dd className={latest?.status === 'error' ? 'brain-text-error' : ''}>{statusLabel(latest?.status)}</dd></div></dl>
             <div className="brain-detail-note">{latest ? <>{timeAgo(latest.ts, now)} · {duration(latest.ms)}<div className="brain-io"><span><b>{(latest.in_chars ?? 0).toLocaleString('es-CL')}</b> caracteres de entrada</span><ArrowRight size={13} /><span><b>{(latest.out_chars ?? 0).toLocaleString('es-CL')}</b> caracteres de salida</span></div></> : 'Sin ejecuciones de este agente en los últimos registros disponibles.'}</div>
@@ -100,7 +100,7 @@ export default function ArchitectureBrain() {
       <div className="brain-section brain-pipeline-section">
         <SectionHeading number="02" title="De oportunidad a resultado" detail="Recorre las etapas para explorar quién interviene." />
         <div className="brain-pipeline">{PIPELINE.map(([label, name, description], i) => <div key={label} className={`brain-step ${name === selected ? 'is-selected' : ''}`}>
-          {name ? <button className="neu neu-active-sink" onClick={() => select(name)} aria-pressed={name === selected}><span className="brain-step-number">{String(i + 1).padStart(2, '0')}</span><strong>{label}</strong><small>{name.charAt(0) + name.slice(1).toLowerCase()}</small></button> : <div title={description}><span className="brain-step-number"><ShieldCheck size={16} /></span><strong>{label}</strong><small>Control de ZERO</small></div>}
+          {name ? <button className="neu neu-active-sink" onClick={() => select(name)} aria-pressed={name === selected}><span className="brain-step-number">{String(i + 1).padStart(2, '0')}</span><strong>{label}</strong><small>{name.charAt(0) + name.slice(1).toLowerCase()}</small></button> : <div title={description}><span className="brain-step-number"><ShieldCheck size={16} /></span><strong>{label}</strong><small>Control de ASXUM</small></div>}
         </div>)}</div>
         <p className="brain-caption">Ruta de referencia: cada ejecución sigue los pasos que requiere su tarea. Validar es una decisión del orquestador.</p>
       </div>
@@ -119,7 +119,7 @@ export default function ArchitectureBrain() {
           </div>
         </div>
       </div>
-      <footer className="brain-footer"><img src="/logo-mark.png" width="22" height="22" alt="" /><p>Los pulsos representan ejecuciones finalizadas, no llamadas en curso. Los motores son los reportados por el backend; el registro no distingue todos los cambios a un motor de respaldo.</p><span>ZEROAI / ARQUITECTURA</span></footer>
+      <footer className="brain-footer"><img src="/asxum/mark.svg" width="28" alt="" className="dark:invert" /><p>Los pulsos representan ejecuciones finalizadas, no llamadas en curso. Los motores son los reportados por el backend; el registro no distingue todos los cambios a un motor de respaldo.</p><span>ASXUM / ARQUITECTURA</span></footer>
     </section>
   )
 }

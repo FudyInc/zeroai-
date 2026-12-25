@@ -6,7 +6,7 @@
 > estado de cada integración en código y en el entorno activo antes de usar este mapa
 > como descripción de producción.
 
-Mapa para entender ZeroAI de un vistazo (útil para onboarding del socio).
+Mapa para entender ASXUM de un vistazo (útil para onboarding del socio).
 Hay **dos tipos de mock**: el **cerebro** (IA) y los **canales/datos externos**. No todo
 depende de Anthropic.
 

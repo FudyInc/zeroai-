@@ -2,7 +2,7 @@
   "name": "zero-whatsapp-web-bridge",
   "private": true,
   "version": "0.1.0",
-  "description": "Local WhatsApp Web bridge for ZeroAI",
+  "description": "Local WhatsApp Web bridge for ASXUM",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"

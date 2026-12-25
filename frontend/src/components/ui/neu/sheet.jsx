@@ -114,7 +114,7 @@ export {
   SheetTrigger
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Sheet = React.forwardRef(function Sheet(props, ref) {
   return SheetImpl(ref ? { ...props, ref } : props)
 })

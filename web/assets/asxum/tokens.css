@@ -1,0 +1,11 @@
+:root {
+  --asxum-ink: #0b0b0b;
+  --asxum-ivory: #f4f1ec;
+  --asxum-accent: #b4503a;
+  --asxum-muted: #77736e;
+  --asxum-border: #d9d5ce;
+  --asxum-accent-text: #963f2b;
+  --asxum-muted-text: #655f59;
+  --asxum-heading: "Space Grotesk", Arial, Helvetica, sans-serif;
+  --asxum-body: Inter, Arial, Helvetica, sans-serif;
+}

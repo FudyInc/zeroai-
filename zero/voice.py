@@ -9,7 +9,7 @@ It needs YOUR credentials (the cloning + the account are yours, not Claude's):
   - voice_id               : the id of your cloned Chilean voice (see docs/voice.md)
 
     from zero.voice import speak
-    speak("Hola, soy Fernanda de ZeroAI...", voice_id="abc123", out="hola.mp3")
+    speak("Hola, soy Fernanda de ASXUM...", voice_id="abc123", out="hola.mp3")
 
     from zero.voice import speak_with_typing
     speak_with_typing("Dame un segundo... encontré 12 leads para tu ICP.",
@@ -199,7 +199,7 @@ def speak_with_typing(
 
 def _main(argv=None) -> int:
     import argparse
-    p = argparse.ArgumentParser(description="ZERO · voz (ElevenLabs)")
+    p = argparse.ArgumentParser(description="ASXUM · voz (ElevenLabs)")
     p.add_argument("--voices", action="store_true", help="listar tus voces y sus ids")
     p.add_argument("--voice-id", help="id de la voz (tu clon)")
     p.add_argument("--text", help="texto a decir")

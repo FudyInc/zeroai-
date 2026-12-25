@@ -483,7 +483,7 @@ def main() -> int:
         if args.ejecutar:
             from zero.alerts import notify_owner
             _res = notify_owner(
-                "ZERO — TANDA ABORTADA: hay credenciales o datos de producción en un "
+                "ASXUM — TANDA ABORTADA: hay credenciales o datos de producción en un "
                 "workspace, así que hoy no se ejecutó ninguna tarea.\n· "
                 + "\n· ".join(intrusos)
                 + "\nSaca esos archivos del workspace y la tanda vuelve sola.",
@@ -530,7 +530,7 @@ def main() -> int:
     if args.avisar and args.ejecutar:
         from zero.alerts import notify_owner
         lineas = [f"{h['resultado']}: {h['tarea']}" for h in hechas]
-        _res = notify_owner("ZERO — tanda automática:\n· " + "\n· ".join(lineas),
+        _res = notify_owner("ASXUM — tanda automática:\n· " + "\n· ".join(lineas),
                             kind="tanda")
         print("  aviso →", _res["status"],
               f"({_res['reason']})" if _res.get("reason") else "")

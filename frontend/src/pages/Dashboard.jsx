@@ -249,7 +249,7 @@ function NeedsAttention({ clients, setClient }) {
 export function NoClient() {
   const { openRun } = useApp()
   const steps = [
-    ['Define tu cliente', 'Dile a ZeroAI qué vende y a quién (su ICP).'],
+    ['Define tu cliente', 'Dile a ASXUM qué vende y a quién (su ICP).'],
     ['Busca leads', 'Descubre, califica y deja listos para contactar.'],
     ['Contacta y sigue', 'Primer mensaje + follow-ups que corren solos.'],
   ]
@@ -257,7 +257,7 @@ export function NoClient() {
     <motion.div className="max-w-lg mx-auto py-16 text-center" initial="hidden" animate="show" variants={rise}>
       <div className="w-14 h-14 rounded-2xl bg-champagne/40 text-gold-deep grid place-items-center mx-auto mb-4"><Rocket size={26} /></div>
       <h2 className="text-2xl font-display font-bold tracking-tight text-brand">Empieza con tu primer cliente</h2>
-      <p className="text-zinc-500 mt-1.5 mb-6">En un clic, ZeroAI descubre, califica y prepara leads B2B listos para contactar.</p>
+      <p className="text-zinc-500 mt-1.5 mb-6">En un clic, ASXUM descubre, califica y prepara leads B2B listos para contactar.</p>
       <motion.div className="text-left space-y-3 mb-7" variants={stagger()}>
         {steps.map(([t, d], i) => (
           <motion.div key={i} className="flex gap-3" variants={fade}>

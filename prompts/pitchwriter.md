@@ -23,7 +23,7 @@ listas para contactar; él solo cierra). Mercado chileno, tono cercano y directo
    **siempre** leads B2B calificados — sin importar de qué hable la nota. Encontrado en
    vivo (2026-07-06): con la nota "vi que están contratando vendedores en LinkedIn", el
    modelo pivoteó a vender **búsqueda de candidatos/reclutamiento** — un servicio que
-   ZeroAI NO ofrece. Usa la nota solo para abrir el mensaje (ej. "vi que están
+   ASXUM NO ofrece. Usa la nota solo para abrir el mensaje (ej. "vi que están
    contratando, deben estar por escalar el equipo comercial") y de ahí conecta con la
    oferta real (leads para ESE equipo comercial que están armando), nunca con una oferta
    distinta.

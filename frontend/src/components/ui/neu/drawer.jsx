@@ -110,7 +110,7 @@ export {
   DrawerTrigger
 };
 
-/* ZEROAI: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
+/* ASXUM: React 18 no pasa `ref` como prop; forwardRef lo devuelve a la implementación. */
 const Drawer = React.forwardRef(function Drawer(props, ref) {
   return DrawerImpl(ref ? { ...props, ref } : props)
 })

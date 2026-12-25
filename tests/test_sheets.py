@@ -99,6 +99,7 @@ class BuildRowsTest(unittest.TestCase):
 
     def test_finance_rows_include_summary_costs_and_history(self):
         rows, layout = sheets.build_finance_rows(_SAMPLE_FINANCE)
+        self.assertEqual(rows[0], ["ASXUM — Finanzas de la agencia"])
         flat = [str(c) for row in rows for c in row]
         self.assertIn("1000000", flat)
         self.assertIn("vapi", flat)
