@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, ExternalLink, Mail, Megaphone, MessageCircle, Unplug } from 'lucide-react'
+import { ExternalLink, Unplug } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../lib/api'
 import { CLAVE_META, estadoWhatsapp, proveedorDeCorreo, telefono } from '../../lib/conectar'
+import ChannelIcon from '../ChannelIcon'
 import { Badge, Button, Card, Input, SectionTitle, Select, Spinner } from '../ui'
 
 /* Las cuatro conexiones del negocio. Cada tarjeta dice si está conectada y trae un solo
@@ -13,14 +14,15 @@ const LISTO = '#16a34a'
 const FALTA = '#b45309'
 const NEUTRO = '#71717a'
 
-function Canal({ icon: Icon, titulo, para, estado, color, children }) {
+function Canal({ canal, titulo, para, estado, color, children }) {
   return (
     <Card className="p-6 flex flex-col gap-4 min-w-0">
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <SectionTitle className="flex items-center gap-2"><Icon size={18} aria-hidden="true" className="shrink-0 text-gold-deep" /> {titulo}</SectionTitle>
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div aria-hidden="true" className="neu neu-control grid h-11 w-11 shrink-0 place-items-center rounded-xl"><ChannelIcon channel={canal} /></div>
           <Badge color={color} className="shrink-0">{estado}</Badge>
         </div>
+        <SectionTitle>{titulo}</SectionTitle>
         <p className="mt-1 text-sm text-zinc-500">{para}</p>
       </div>
       {children}
@@ -56,7 +58,7 @@ export function CanalWhatsapp({ client, bloqueado, onCambio }) {
   }, [e.clave, data?.account]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Canal icon={MessageCircle} titulo="WhatsApp" para="El número desde el que tu agente responde." estado={e.texto} color={e.clave === 'listo' ? LISTO : FALTA}>
+    <Canal canal="wa" titulo="WhatsApp" para="El número desde el que tu agente responde." estado={e.texto} color={e.clave === 'listo' ? LISTO : FALTA}>
       {error && <p role="alert" className="text-sm text-rose-600">{error.message}</p>}
       {e.clave === 'inicio' && !bloqueado && (
         <Button variant="accent" className="self-start" onClick={() => iniciar.mutate()} disabled={iniciar.isPending}>
@@ -110,7 +112,7 @@ export function CanalCorreo({ client, correo, bloqueado, onCambio }) {
   const quitar = useMutation({ mutationFn: () => api.conectarCorreoQuitar(client), onSuccess: onCambio, onError: alFallar })
   const enviar = (ev) => { ev.preventDefault(); conectar.mutate() }
   return (
-    <Canal icon={Mail} titulo="Correo" para="Para escribirles a tus clientes desde tu dirección." estado={correo.conectado ? 'Conectado' : 'Opcional'} color={correo.conectado ? LISTO : NEUTRO}>
+    <Canal canal="email" titulo="Correo" para="Para escribirles a tus clientes desde tu dirección." estado={correo.conectado ? 'Conectado' : 'Opcional'} color={correo.conectado ? LISTO : NEUTRO}>
       {correo.conectado ? (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-zinc-600">
           <span className="min-w-0 break-all">Desde <b>{correo.cuenta}</b></span>
@@ -179,7 +181,7 @@ export function CanalesMeta({ client, meta, instagram, bloqueado, onCambio }) {
   )
   return (
     <>
-      <Canal icon={Megaphone} titulo="Meta Ads" para="Para ver cuánto gastan tus anuncios y qué traen." estado={meta.cuenta ? 'Conectado' : meta.autorizado ? 'Elige tu cuenta' : 'Opcional'} color={meta.cuenta ? LISTO : meta.autorizado ? FALTA : NEUTRO}>
+      <Canal canal="meta" titulo="Meta Ads" para="Para ver cuánto gastan tus anuncios y qué traen." estado={meta.cuenta ? 'Conectado' : meta.autorizado ? 'Elige tu cuenta' : 'Opcional'} color={meta.cuenta ? LISTO : meta.autorizado ? FALTA : NEUTRO}>
         {!meta.autorizado ? entrada : cargando || fallo || (d && (
           <>
             {d.cuentas.length ? (
@@ -197,7 +199,7 @@ export function CanalesMeta({ client, meta, instagram, bloqueado, onCambio }) {
           </>
         ))}
       </Canal>
-      <Canal icon={Camera} titulo="Instagram" para="Para recibir los contactos que dejan sus datos en tus formularios." estado={instagram.formularios ? 'Conectado' : meta.autorizado ? 'Elige tus formularios' : 'Opcional'} color={instagram.formularios ? LISTO : meta.autorizado ? FALTA : NEUTRO}>
+      <Canal canal="ig" titulo="Instagram" para="Para recibir los contactos que dejan sus datos en tus formularios." estado={instagram.formularios ? 'Conectado' : meta.autorizado ? 'Elige tus formularios' : 'Opcional'} color={instagram.formularios ? LISTO : meta.autorizado ? FALTA : NEUTRO}>
         {!meta.autorizado ? entrada : cargando || fallo || (d && (d.formularios.length ? (
           <fieldset className="space-y-2" disabled={bloqueado || elegir.isPending}>
             <legend className="mb-2 text-xs text-zinc-500">Formularios que quieres recibir</legend>
