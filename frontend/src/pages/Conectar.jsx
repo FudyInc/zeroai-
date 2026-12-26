@@ -11,6 +11,7 @@ import { rise, surface } from '../lib/motion'
 import { useApp } from '../App'
 import AgentTester from '../components/AgentTester'
 import EntradaUnica from '../components/onboarding/EntradaUnica'
+import CambiarContrasena from '../components/conectar/CambiarContrasena'
 import { CanalCorreo, CanalesMeta, CanalWhatsapp } from '../components/conectar/Canales'
 import { Button, Card, pageState, SectionTitle, Skeleton } from '../components/ui'
 import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceHero'
@@ -19,7 +20,7 @@ import { WorkspaceHero, WorkspaceSectionHeading } from '../components/WorkspaceH
    rol cliente; un administrador la abre para el negocio que tenga elegido. */
 
 export default function Conectar() {
-  const { client, setClient } = useApp()
+  const { client, setClient, role } = useApp()
   const clientLabel = useClientLabel()
   const qc = useQueryClient()
   useRetornoMeta(setClient, qc)
@@ -73,6 +74,7 @@ export default function Conectar() {
           </section>
         </>
       )}
+      {role === 'cliente' && <CambiarContrasena />}
     </motion.div>
   )
 }

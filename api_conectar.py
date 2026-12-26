@@ -22,8 +22,8 @@ from zero.client_data import client_data
 from zero.client_integrations import (FIELDS, configured, credentials, save_credentials, secret_key,
                                       whatsapp_provider)
 from zero.cloud_env import save_secret
-from zero.config import (CORREO_PROVEEDORES, DEFAULT_INBOUND_WHATSAPP_NUMBER, ONBOARDING_LOCKED_CLIENTS,
-                         PLAN_WHATSAPP_CLIENTES)
+from zero.config import (CORREO_PROVEEDORES, DEFAULT_INBOUND_WHATSAPP_NUMBER, LOCAL_LOGIN_MIN_PASSWORD_LEN,
+                         ONBOARDING_LOCKED_CLIENTS, PLAN_WHATSAPP_CLIENTES)
 
 router = APIRouter()
 _estado_lock = threading.RLock()     # leer, cambiar y guardar el estado de una vez
@@ -333,6 +333,43 @@ def encender(request: Request, client: str, body: Encender):
         r = _api().set_whatsapp_response_mode(client, _api().ResponseModeBody(
             response_mode="automatic" if body.activo else "manual"))
     return {"encendido": body.activo, "chats_en_pausa": r["paused_chats"]}
+
+
+# --- la contraseña propia ---------------------------------------------------------
+
+class Contrasena(BaseModel):
+    actual: SecretStr = Field(max_length=200)
+    nueva: SecretStr = Field(max_length=200)
+
+
+@router.post("/api/conectar/contrasena")
+def cambiar_contrasena(request: Request, body: Contrasena):
+    """El negocio cambia su propia contraseña. Cierra sus otras sesiones y devuelve una nueva
+    para esta. Los fallos usan el mismo freno que el ingreso, y son 400: un 401 lo sacaría."""
+    identidad = getattr(request.state, "auth", None) or {}
+    if identidad.get("source") != "local" or identidad.get("role") != "cliente":
+        raise HTTPException(403, "Esta opción es solo para la cuenta de un negocio.")
+    panel, usuario = _api(), identidad["username"]
+    actual, nueva = body.actual.get_secret_value(), body.nueva.get_secret_value()
+    ip = panel._client_ip(request)
+    freno = usuario.lower()
+    claves = ("u:" + freno, "ip:" + ip, "p:" + repr((freno, ip)))
+    with _accesos_lock:
+        if panel._login_blocked(*claves, ip) > 0:
+            raise HTTPException(429, "Demasiados intentos. Espera unos minutos.")
+        if not auth.verify_password(usuario, actual):
+            panel._login_register_fail(*claves)
+            raise HTTPException(400, "La contraseña actual no es correcta.")
+        if len(nueva) < LOCAL_LOGIN_MIN_PASSWORD_LEN:
+            raise HTTPException(400, f"La nueva debe tener al menos {LOCAL_LOGIN_MIN_PASSWORD_LEN} caracteres.")
+        if nueva == actual:
+            raise HTTPException(400, "La nueva tiene que ser distinta de la actual.")
+        try:
+            auth.add_user(usuario, nueva, role="cliente", clients=identidad["clients"])
+        except (OSError, ValueError) as exc:
+            raise HTTPException(409, "No se pudo guardar la contraseña. Sigue sirviendo la actual.") from exc
+        panel._login_register_success(claves[0], claves[2], ip)   # como al entrar: borra sus fallos
+        return {"token": auth.make_token(usuario)}
 
 
 # --- administración: accesos y saldo (solo admin) --------------------------------
