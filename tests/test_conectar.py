@@ -196,6 +196,54 @@ class AccesosTest(Base):
         self.assertEqual((r["aplicada"], r["saldo"]["disponibles"]), (True, 40))
 
 
+class ContrasenaTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.poner(mock.patch.object(api, "_login_fails", {}))
+        self.poner(mock.patch.object(api, "_login_trusted", {}))
+        self.actual = self.http.post("/api/accesos?client=amigo", json={"usuario": "amigo"},
+                                     headers=self.admin).json()["clave"]
+        self.h = self.entrar("amigo")
+
+    def cambiar(self, actual, nueva, h=None):
+        return self.http.post("/api/conectar/contrasena", json={"actual": actual, "nueva": nueva},
+                              headers=self.h if h is None else h)
+
+    def test_cambia_la_suya_y_conserva_rol_negocio_y_google(self):
+        auth.link_google_email("amigo", "a@ejemplo.cl")
+        r = self.cambiar(self.actual, "mi-clave-nueva-1")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertFalse(auth.verify_password("amigo", self.actual))
+        self.assertTrue(auth.verify_password("amigo", "mi-clave-nueva-1"))
+        self.assertEqual(self.http.get("/api/conectar?client=amigo", headers=self.h).status_code, 401)
+        nueva = {"Authorization": "Bearer " + r.json()["token"]}
+        self.assertEqual(self.http.get("/api/conectar?client=amigo", headers=nueva).status_code, 200)
+        self.assertEqual(self.http.get("/api/conectar?client=otro", headers=nueva).status_code, 404)
+        self.assertEqual(auth.username_for_google_email("a@ejemplo.cl"), "amigo")
+        self.assertTrue(auth.verify_password("diego", "clave-de-diego-1"))
+
+    def test_rechaza_sin_cambiar_nada(self):
+        for actual, nueva in (("no-es-la-actual", "mi-clave-nueva-1"), (self.actual, "corta"),
+                              (self.actual, self.actual)):
+            self.assertEqual(self.cambiar(actual, nueva).status_code, 400)
+        self.assertTrue(auth.verify_password("amigo", self.actual))
+
+    def test_frena_a_quien_adivina_con_la_sesion_abierta(self):
+        codigos = [self.cambiar("adivino", "mi-clave-nueva-1").status_code for _ in range(30)]
+        self.assertEqual((codigos[0], codigos[-1]), (400, 429))
+        self.assertEqual(self.cambiar(self.actual, "mi-clave-nueva-1").status_code, 429)
+
+    def test_acertar_borra_los_fallos(self):
+        for _ in range(3):
+            self.cambiar("adivino", "mi-clave-nueva-1")
+        self.assertEqual(self.cambiar(self.actual, "mi-clave-nueva-1").status_code, 200)
+        self.assertFalse([k for k in api._login_fails if k.startswith("p:")])
+
+    def test_solo_la_cuenta_de_un_negocio(self):
+        self.assertEqual(self.cambiar("clave-de-diego-1", "mi-clave-nueva-1", self.admin).status_code, 403)
+        self.assertEqual(self.cambiar(self.actual, "mi-clave-nueva-1", {}).status_code, 401)
+
+
 class WhatsAppTest(Base):
     def test_iniciar_asigna_puerto_propio_y_deja_el_agente_apagado(self):
         h = self.cliente()

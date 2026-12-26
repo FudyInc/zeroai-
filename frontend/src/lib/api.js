@@ -10,6 +10,9 @@ const TOKEN_KEY = 'zero_token'
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
 
+const RUTA_CONTRASENA = '/api/conectar/contrasena'
+let cambioContrasena = null
+
 // Respuesta cruda con sesión y errores ya resueltos; `req` la lee como JSON.
 async function request(path, opts = {}) {
   const headers = { ...(opts.headers || {}) }
@@ -24,6 +27,10 @@ async function request(path, opts = {}) {
   headers['ngrok-skip-browser-warning'] = 'true'
   const r = await fetch(BASE + path, { ...opts, headers })
   if (r.status === 401) {
+    // Cambiar la contraseña anula la sesión anterior: lo que iba en camino se repite con la nueva.
+    if (path !== RUTA_CONTRASENA) await cambioContrasena
+    const vigente = getToken()
+    if (t && vigente && vigente !== t) return request(path, opts)
     setToken(null)
     window.dispatchEvent(new Event('zero-unauth'))
     throw new Error('Sesión no autorizada')
@@ -219,6 +226,12 @@ export const api = {
   loginGoogle: (credential) =>
     req('/api/login/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential }) })
       .then((d) => abrirSesionLocal(d)),
+  cambiarContrasena: (actual, nueva) => {
+    const cambio = req(RUTA_CONTRASENA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actual, nueva }) })
+      .then((d) => { setToken(d.token) })
+    cambioContrasena = cambio.catch(() => {})
+    return cambio
+  },
   logout: () => {
     setToken(null)
     supabase.auth.signOut().finally(() => window.location.reload())
