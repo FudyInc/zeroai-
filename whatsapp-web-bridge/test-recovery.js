@@ -1,7 +1,7 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-const { recentInbound, recoveryWindow } = require('./recovery')
+const { recentInbound, recoveryWindow, readCachedInbound, withStableIds } = require('./recovery')
 
 const now = 10000
 const messages = [
@@ -38,4 +38,22 @@ assert.deepEqual(recentInbound(apagado, 100000, recoveryWindow('43200')).map(mes
   ['sin-respuesta'])
 assert.equal(recoveryWindow(undefined), 1800)
 assert.equal(recoveryWindow('abc'), 1800)
+
+// Ids como los entrega hoy WhatsApp Web: sin `_serialized`.
+const lid = '123456789@lid'
+const chat = (id, msgs) => ({ id: { _serialized: id }, msgs: { getModelsArray: () => msgs } })
+const msg = (id, t, type = 'chat') => ({ id, t, type, body: 'x' })
+global.window = { require: () => ({ Chat: { getModelsArray: () => [
+  chat(lid, [msg({ fromMe: true, id: 'AAA1' }, 900), msg({ fromMe: false, $1: `false_${lid}_BBB2` }, 950),
+    msg({ fromMe: false, remote: { user: '123456789', server: 'lid' }, id: 'CCC3' }, 960),
+    msg(`false_${lid}_DDD4`, 970), msg({ fromMe: false, id: 'EEE5' }, 100),
+    msg({ fromMe: false }, 980), msg({ fromMe: false, id: 'FFF6' }, 981, 'e2e_notification')]),
+  chat('987654321@lid', [msg({ fromMe: false, id: 'GGG7' }, 950), msg('true_987654321@lid_HHH8', 990)]),
+  chat('123-456@g.us', [msg({ fromMe: false, id: 'III9' }, 950)]),
+] } }) }
+const { messages: rescued, withoutId } = withStableIds(readCachedInbound(500))
+delete global.window
+assert.equal(withoutId, 1)
+assert.deepEqual(recentInbound(rescued, 1000, 500).map(m => [m.id, m.from]),
+  ['BBB2', 'CCC3', 'DDD4'].map(id => [`false_${lid}_${id}`, lid]))
 console.log('recovery selection OK')
