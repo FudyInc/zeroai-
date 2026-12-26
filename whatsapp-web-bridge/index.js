@@ -44,7 +44,7 @@ const { sendGuarded } = require('./send-guard')
 const { chatAliases } = require('./chat-aliases')
 const { readChatMessages } = require('./chat-history')
 const { servePhoto } = require('./chat-media')
-const { recentInbound, recoveryWindow } = require('./recovery')
+const { recentInbound, recoveryWindow, canForward, RECOVERY_DELAYS_MS, READY_GRACE_MS } = require('./recovery')
 const recoverySeconds = recoveryWindow(process.env.WHATSAPP_WEB_RECOVERY_SECONDS)
 const { CATALOGS, makeCatalogPdf } = require('./catalog-document')
 const { actsFor } = require('./account-scope')
@@ -61,6 +61,7 @@ if (!secret || secret.length < 32) {
 }
 
 let state = 'starting'
+let readyAt = 0
 let qrDataUrl = null
 let lastError = null
 let account = null
@@ -179,21 +180,34 @@ async function recoverRecentMessages() {
   if (state !== 'ready') return
   try {
     const cutoff = Math.floor(Date.now() / 1000) - recoverySeconds
-    const cached = await client.pupPage.evaluate(since =>
-      window.require('WAWebCollections').Chat.getModelsArray()
+    const rawCached = await client.pupPage.evaluate(since => {
+      const outgoing = msg => typeof msg.id === 'string' ? msg.id.startsWith('true_') : !!msg.id?.fromMe
+      const jid = value => typeof value === 'string' ? value : value?._serialized ||
+        (value?.user && value?.server ? `${value.user}@${value.server}` : '')
+      const keyParts = id => typeof id === 'string' ? id : {
+        _serialized: typeof id?._serialized === 'string' ? id._serialized : undefined,
+        $1: typeof id?.$1 === 'string' ? id.$1 : undefined,
+        fromMe: typeof id?.fromMe === 'boolean' ? id.fromMe : undefined,
+        remote: jid(id?.remote), id: typeof id?.id === 'string' ? id.id : undefined }
+      return window.require('WAWebCollections').Chat.getModelsArray()
         .filter(chat => /^\d{8,20}@(c\.us|lid)$/.test(chat.id?._serialized || ''))
         .flatMap(chat => {
           const messages = chat.msgs?.getModelsArray?.() || []
           const lastOutgoingTimestamp = messages.reduce((latest, msg) =>
-            msg.id?.fromMe ? Math.max(latest, msg.t || 0) : latest, 0)
+            outgoing(msg) ? Math.max(latest, msg.t || 0) : latest, 0)
           return messages
-            .filter(msg => !msg.id?.fromMe && (msg.t || 0) >= since)
-            .map(msg => ({ id: msg.id?._serialized || '',
-              from: msg.from?._serialized || '', fromMe: !!msg.id?.fromMe,
+            .filter(msg => !outgoing(msg) && (msg.t || 0) >= since)
+            .map(msg => ({ key: keyParts(msg.id),
+              // Chat 1 a 1: quien escribe es el chat. msg.from no siempre trae _serialized.
+              from: chat.id._serialized, fromMe: false,
               timestamp: msg.t || 0, type: msg.type || '',
               body: msg.type === 'chat' ? String(msg.body || '') : '',
               lastOutgoingTimestamp }))
-        }), cutoff)
+        })
+      }, cutoff)
+    // El id se arma en Node con el mismo helper que los mensajes en vivo: en algunas
+    // versiones de WhatsApp Web `_serialized` no viaja y el rescate descartaba todo.
+    const cached = rawCached.map(({ key, ...message }) => ({ ...message, id: stableMessageId(key) || '' }))
     const candidates = recentInbound(cached, Math.floor(Date.now() / 1000), recoverySeconds)
       .filter(message => isCustomerMessageType(message.type))
     let queued = 0
@@ -205,7 +219,10 @@ async function recoverRecentMessages() {
               fromMe: false, type: 'chat', body: candidate.body, timestamp: candidate.timestamp,
               getContact: () => client.getContactById(candidate.from) }
           : await client.getMessageById(candidate.id)
-        if (!message || message.fromMe || message.from !== candidate.from) continue
+        if (!message || message.fromMe) continue
+        // El candidato salió de los mensajes de este chat: su `from` puede venir vacío o en
+        // otro formato (@c.us en un chat @lid), así que se fija el del chat.
+        message.from = candidate.from
         const payload = await normalizeMessage(message)
         if (!payload) continue
         queuePayload(payload)
@@ -215,7 +232,10 @@ async function recoverRecentMessages() {
         console.error('Could not recover cached inbound:', err.message)
       }
     }
-    if (queued) console.info(`Recovered ${queued} recent inbound message(s) from WhatsApp Web cache`)
+    // Siempre se anota: sin este conteo una caché vacía y un id roto se veían iguales.
+    const withoutId = cached.filter(message => !message.id).length
+    console.info(`Recovery: ${cached.length} cached inbound, ${withoutId} without id, ` +
+      `${candidates.length} candidates, ${queued} queued`)
   } catch (err) {
     lastError = `Recuperación entrante: ${err.message}`
     console.error(lastError)
@@ -237,8 +257,13 @@ client.on('ready', () => {
   qrDataUrl = null
   lastError = null
   account = client.info?.wid?.user || null
-  setTimeout(() => { void recoverRecentMessages() }, 5000).unref()
-  setTimeout(() => { void recoverRecentMessages() }, 30000).unref()
+  readyAt = Date.now()
+  // WhatsApp Web termina de sincronizar los chats después de `ready`: se reintenta más tarde.
+  // recoveredIds evita encolar dos veces el mismo mensaje.
+  for (const ms of RECOVERY_DELAYS_MS) setTimeout(() => { void recoverRecentMessages() }, ms).unref()
+  // Lo que llegó antes de `ready` esperó en la cola; se entrega pasado el margen de
+  // sincronización (el setInterval de 10 s también lo hace).
+  setTimeout(() => { if (pending.size) void drainPending() }, READY_GRACE_MS + 1000).unref()
 })
 client.on('auth_failure', message => { state = 'auth_failed'; lastError = String(message); watchReadiness() })
 client.on('disconnected', reason => { state = 'disconnected'; account = null; lastError = String(reason); watchReadiness() })
@@ -332,6 +357,9 @@ async function drainPending() {
   draining = true
   try {
     while (pending.size) {
+      // Sin `ready` el backend no puede leer el chat para verificarlo y deja el mensaje sin
+      // respuesta (2026-12-26: un cliente escribió 2 s después de arrancar). Se espera.
+      if (!canForward(state, Date.now() - readyAt)) break
       const message = pending.values().next().value
       if (await forward(message)) {
         pending.delete(message.id)
