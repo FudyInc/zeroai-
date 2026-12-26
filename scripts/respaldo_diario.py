@@ -288,7 +288,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     evento = os.environ.get("WHATSAPP_WEB_EVENT_DB", "").strip()
     try:
         if evento:
-            sqlites = [Path(evento) if Path(evento).is_absolute() else raiz / evento]
+            sqlites[0] = Path(evento) if Path(evento).is_absolute() else raiz / evento
             if not sqlites[0].is_file():
                 raise RespaldoError(f"WHATSAPP_WEB_EVENT_DB apunta a algo que no existe: {sqlites[0]}")
         if not destino:

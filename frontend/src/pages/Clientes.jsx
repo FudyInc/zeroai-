@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowRight, MessageCircle, Plus, Search, Wallet } from 'lucide-react'
+import { ArrowRight, KeyRound, MessageCircle, Plus, Search, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { useDismiss } from '../hooks/useDismiss'
 import { Card, Skeleton, Select, Input, Button, Badge, CountUp, pageState, SectionTitle } from '../components/ui'
 import { Progress } from '../components/ui/neu/progress'
 import { useApp } from '../App'
+import AccesoCliente from '../components/AccesoCliente'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { canSeePage } from '../lib/roles'
 import { rise, fade, surface, stagger, overlay, dialog } from '../lib/motion'
@@ -29,6 +30,7 @@ export default function Clientes() {
   const [creating, setCreating] = useState(false)
   const [consulta, setConsulta] = useState('')
   const [cambio, setCambio] = useState(null)   // { client, desde, hasta }: plan por confirmar
+  const [acceso, setAcceso] = useState(null)   // negocio cuyo acceso y saldo se administra
   const veOnboarding = canSeePage('/clientes/:id/onboarding', role, !!role)
 
   const changePlan = async (client, tier) => {
@@ -101,7 +103,8 @@ export default function Clientes() {
           {visibles.map((a) => (
             <motion.div key={a.client} variants={surface}>
               <ClienteCard cuenta={a} plans={plans} nombre={clientLabel(a.client)} veOnboarding={veOnboarding}
-                onPlan={(tier) => setCambio({ client: a.client, desde: a.tier, hasta: tier })} onAbrir={(ruta) => abrir(a.client, ruta)} />
+                onPlan={(tier) => setCambio({ client: a.client, desde: a.tier, hasta: tier })} onAbrir={(ruta) => abrir(a.client, ruta)}
+                onAcceso={!role || role === 'admin' ? () => setAcceso(a.client) : null} />
             </motion.div>
           ))}
         </motion.div>
@@ -117,6 +120,8 @@ export default function Clientes() {
         </ConfirmDialog>
       )}
 
+      {acceso && <AccesoCliente client={acceso} onClose={() => setAcceso(null)} onAbrirConexiones={() => abrir(acceso, '/conectar')} />}
+
       {creating && <NewClientModal plans={plans} existingClients={accounts.map((a) => a.client)} onClose={() => setCreating(false)} onCreated={afterCreate} />}
     </motion.div>
   )
@@ -124,7 +129,7 @@ export default function Clientes() {
 
 /* Lo que importa para operar arriba (estado del agente, pasos del alta, WhatsApp);
    plan y leads abajo, en segundo plano. El checklist comparte caché con Onboarding. */
-function ClienteCard({ cuenta: a, plans, nombre, veOnboarding, onPlan, onAbrir }) {
+function ClienteCard({ cuenta: a, plans, nombre, veOnboarding, onPlan, onAbrir, onAcceso }) {
   const statusQ = useQuery({
     queryKey: ['onboarding-status', a.client], queryFn: () => api.onboardingStatus(a.client),
     enabled: veOnboarding, retry: false,
@@ -162,6 +167,11 @@ function ClienteCard({ cuenta: a, plans, nombre, veOnboarding, onPlan, onAbrir }
       <Button variant="soft" className="mt-4 w-full" onClick={() => onAbrir('/whatsapp')}>
         <MessageCircle size={14} /> Abrir su WhatsApp
       </Button>
+      {onAcceso && (
+        <Button variant="ghost" className="mt-2 w-full" onClick={onAcceso}>
+          <KeyRound size={14} /> Acceso y conversaciones
+        </Button>
+      )}
 
       <div className="mt-auto pt-5">
         <div className="border-t border-zinc-200 pt-4 space-y-2">

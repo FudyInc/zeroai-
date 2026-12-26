@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 from zoneinfo import ZoneInfo
 
-from . import consumo
+from . import consumo, saldo
 from .alerts import notify_owner
 from .config import (PLAN_WHATSAPP_CAMPOS_OVERRIDE, PLAN_WHATSAPP_CLIENTES, PLAN_WHATSAPP_DEFAULT,
                      PLANES_WHATSAPP, WHATSAPP_AVISO_CUPO_THROTTLE_MIN,
@@ -195,10 +195,51 @@ def _admitir(memory: Any, cliente: str, contacto: str, *, controlar_tope: bool =
     return None
 
 
+def es_prepago(memory: Any, cliente: str) -> bool:
+    """La marca del estado respalda al registro: si ese archivo se pierde, el negocio queda en
+    cero en vez de pasar al cupo mensual."""
+    if cliente in PLAN_WHATSAPP_CLIENTES:
+        return False
+    ficha = memory.clients.get(cliente)
+    return bool(isinstance(ficha, dict) and ficha.get("prepago")) or saldo.es_prepago(cliente)
+
+
+def devolver_prepago(memory: Any, cliente: str, contacto: str, desde: datetime) -> None:
+    """El motor no contestó: si no gastó, el negocio recupera lo descontado. Nunca levanta."""
+    try:
+        if es_prepago(memory, cliente):
+            saldo.devolver(cliente, contacto, desde)
+    except Exception:  # noqa: BLE001 — en la duda queda cobrado
+        logging.exception("No se pudo devolver el saldo de %s", cliente)
+
+
+def admitir_prepago(memory: Any, cliente: str, contacto: str, *,
+                    ahora: Optional[datetime] = None) -> Optional[str]:
+    """Negocio con saldo: valen su saldo, el tope diario de su plan y la reserva de PoolEdge;
+    los cupos mensuales no. Quien llama ya sabe que es prepago."""
+    plan = plan_efectivo(memory, cliente)
+    try:
+        verificar_tope(cliente, memory, ahora=ahora)
+    except TopeDiarioAlcanzado:
+        return _bloqueo(cliente, plan, "Tope diario de gasto del agente alcanzado",
+                        "tope_diario_plan")
+    if saldo.reserva_tocada(memory):
+        return _bloqueo(cliente, plan, saldo.SIN_RESPALDO, "reserva_saldo")
+    motivo = saldo.admitir(cliente, contacto, ahora=ahora)
+    return _bloqueo(cliente, plan, motivo, "saldo_agotado") if motivo else None
+
+
 def admitir(memory: Any, cliente: str, contacto: str, *, controlar_tope: bool = True,
             ahora: Optional[datetime] = None) -> Optional[str]:
     """Ver `_admitir`. Falla ABIERTO: un error de contabilidad se registra y el mensaje pasa;
-    el cliente final nunca se queda sin respuesta por un contador roto."""
+    el cliente final nunca se queda sin respuesta por un contador roto. La excepción es el
+    negocio con saldo prepagado, que falla CERRADO: sin poder leer su saldo no se gasta."""
+    try:
+        if es_prepago(memory, cliente):
+            return admitir_prepago(memory, cliente, contacto, ahora=ahora)
+    except Exception:  # noqa: BLE001
+        logging.exception("No se pudo leer el saldo de %s: el mensaje pasa a una persona", cliente)
+        return "No se pudo comprobar el saldo de conversaciones"
     try:
         return _admitir(memory, cliente, contacto, controlar_tope=controlar_tope, ahora=ahora)
     except Exception:  # noqa: BLE001 — contar no puede tumbar la respuesta

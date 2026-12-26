@@ -2623,8 +2623,13 @@ class Zero:
                          self.memory.clients.get(client_id, {}).get(
                              "whatsapp_display_names", {}).get(key) or ""])
         elif not blocked_reason:
-            res = self.converse_result(client_id, text, lead=rec, channel=channel,
-                                       history=prior_turns)
+            inicio, res = datetime.now(timezone.utc), {}
+            try:
+                res = self.converse_result(client_id, text, lead=rec, channel=channel,
+                                           history=prior_turns)
+            finally:
+                if channel == "whatsapp" and not res.get("reply"):
+                    planes.devolver_prepago(self.memory, client_id, key, inicio)
         if blocked_reason:
             # Sin cupo o sin tope: el modelo no se llama y el mensaje va a atención humana.
             res = {"reply": "", "intent": "handoff", "review_reason": blocked_reason}

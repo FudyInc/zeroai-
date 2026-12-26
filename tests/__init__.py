@@ -31,6 +31,20 @@ os.environ.setdefault(
     os.path.join(tempfile.gettempdir(), f"zero-consumo-tests-{os.getpid()}.jsonl"),
 )
 
+# `set_env` guarda llaves en el .env: el de la suite es un temporal.
+os.environ.setdefault(
+    "ZERO_ENV_PATH", os.path.join(tempfile.gettempdir(), f"zero-env-tests-{os.getpid()}"))
+
+# «Quién está conectado» (api.py) usa una ruta relativa: caería en la carpeta del repo.
+os.environ.setdefault(
+    "ACTIVITY_PATH", os.path.join(tempfile.gettempdir(), f"zero-activity-tests-{os.getpid()}.json"))
+
+# El saldo de conversaciones por negocio (zero/saldo.py) es plata: nunca el de producción.
+os.environ.setdefault(
+    "ZERO_SALDO_PATH",
+    os.path.join(tempfile.gettempdir(), f"zero-saldo-tests-{os.getpid()}.sqlite3"),
+)
+
 # Y con el estado de la vigilancia de infraestructura (zero/salud_infra.py).
 os.environ.setdefault(
     "ZERO_SALUD_ESTADO",

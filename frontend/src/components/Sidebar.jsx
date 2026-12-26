@@ -4,12 +4,12 @@ import { Link, NavLink, useLocation, matchPath } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  LayoutDashboard, Users, GitBranch, Bot, TrendingUp, Briefcase, Settings, Mail, Network, LogOut, Megaphone, X, User, Wallet, AlertTriangle, ShieldCheck, Terminal, SlidersHorizontal, Activity, CheckCheck, ClipboardList, MessageCircle, ClipboardCheck, ChevronDown,
+  LayoutDashboard, Users, GitBranch, Bot, TrendingUp, Briefcase, Settings, Mail, Network, LogOut, Megaphone, X, User, Wallet, AlertTriangle, ShieldCheck, Terminal, SlidersHorizontal, Activity, CheckCheck, ClipboardList, MessageCircle, ClipboardCheck, ChevronDown, Plug, MessagesSquare,
 } from 'lucide-react'
 import { Button } from './ui/button'
 import { cn } from '../lib/util'
 import { api } from '../lib/api'
-import { canSeePage, homePath, isScoped, ROLE_LABELS } from '../lib/roles'
+import { canSeePage, homePath, ROLE_LABELS } from '../lib/roles'
 
 const MORE_KEY = 'zero-sidebar-more-open'
 export const SECTIONS = [
@@ -18,6 +18,8 @@ export const SECTIONS = [
       { to: '/', label: 'Inicio', icon: LayoutDashboard, end: true },
       { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
       { to: '/aprobar', label: 'Por aprobar', icon: CheckCheck },
+      { to: '/conectar', label: 'Conectar', icon: Plug },
+      { to: '/conversaciones', label: 'Conversaciones', icon: MessagesSquare, solo: 'cliente' },
       { to: '/clientes', label: 'Clientes', icon: Briefcase, end: true },
       { to: '/clientes/:id/onboarding', label: 'Onboarding', icon: ClipboardCheck },
     ],
@@ -57,7 +59,7 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
   const [hover, setHover] = useState(false)
   const open = hover || mobileOpen
   const visibleSections = SECTIONS
-    .map((sec) => ({ ...sec, items: sec.items.filter((i) => canSeePage(i.to, role, authEnabled) && (client || !i.to.includes(':id'))) }))
+    .map((sec) => ({ ...sec, items: sec.items.filter((i) => (!i.solo || i.solo === role) && canSeePage(i.to, role, authEnabled) && (client || !i.to.includes(':id'))) }))
     .filter((sec) => sec.items.length > 0)
   const location = useLocation()
   const [morePreference, setMorePreference] = useState(() => {
@@ -113,7 +115,7 @@ export default function Sidebar({ mobileOpen = false, onClose = () => {}, userna
         )}
       >
         <div className="h-[68px] flex items-center gap-3 px-[20px] border-b border-zinc-900/[0.06] dark:border-white/[0.06] shrink-0">
-          <Link to={homePath(role)} onClick={onClose} title={isScoped(role) ? 'Ir al Pipeline' : 'Ir al Dashboard'}
+          <Link to={homePath(role)} onClick={onClose} title="Ir al inicio"
             className="focus-ring flex items-center gap-3 flex-1 min-w-0 rounded-control transition-opacity hover:opacity-70">
             <img src={open ? '/asxum/horizontal.svg' : '/asxum/mark.svg'}
               alt="ASXUM" width={open ? 150 : 36} className="max-w-none shrink-0 dark:hidden" />

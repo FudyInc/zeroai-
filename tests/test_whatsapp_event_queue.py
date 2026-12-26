@@ -55,6 +55,12 @@ class EventQueueTest(unittest.TestCase):
         self.assertIsNone(web._next_pending())
         self.assertEqual(self.row('recovered')['status'], 'needs_review')
 
+    def test_pooledge_no_espera_a_los_negocios_autogestionados(self):
+        self.queue('amigo-1', age=20, sin_prioridad=True, chat_id='56900000002@c.us')
+        self.queue('amigo-2', age=10, sin_prioridad=True, chat_id='56900000003@c.us')
+        self.queue('pooledge', text='"sin_prioridad": true')     # lo que escriba no cambia su turno
+        self.assertEqual([web._next_pending()['id'] for _ in range(3)], ['pooledge', 'amigo-1', 'amigo-2'])
+
     def test_corrupt_pending_rows_do_not_block_next_valid_message(self):
         bad = [('bad-json', '{', '2020-01-01'),
                ('bad-shape', '[]', '2020-01-01'),

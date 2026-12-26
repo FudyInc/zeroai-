@@ -17,7 +17,7 @@ import LeadModal from './components/LeadModal'
 import CommandPalette from './components/CommandPalette'
 import ThemeToggle from './components/ThemeToggle'
 import WhatsAppAttentionWatcher from './components/WhatsAppAttentionWatcher'
-import { canSeePage, isScoped, homePath } from './lib/roles'
+import { canSeePage, canStartPipeline, isScoped, homePath } from './lib/roles'
 import Dashboard from './pages/Dashboard'
 import Vender from './pages/Vender'
 import Campanas from './pages/Campanas'
@@ -38,6 +38,8 @@ import Aprobar from './pages/Aprobar'
 import Preferencias from './pages/Preferencias'
 import Avances from './pages/Avances'
 import Onboarding from './pages/Onboarding'
+import Conectar from './pages/Conectar'
+import Conversaciones from './pages/Conversaciones'
 import { useClientLabel } from './lib/clientLabels'
 
 const AppCtx = createContext(null)
@@ -55,6 +57,8 @@ const TITLES = {
   '/forecast': ['Forecast', 'Ventas que se pueden esperar'],
   '/clientes': ['Clientes', 'Tus cuentas'],
   '/clientes/:id/onboarding': ['Onboarding', 'Deja listo el agente de WhatsApp de un negocio nuevo'],
+  '/conectar': ['Conecta tu agente', 'Tus canales, tu información y el encendido'],
+  '/conversaciones': ['Conversaciones', 'Los chats de tu WhatsApp'],
   '/finanzas': ['Finanzas', 'Entra, sale y margen de la agencia'],
   '/arquitectura': ['Arquitectura', 'Cómo está armado ASXUM por dentro'],
   '/config': ['Configuración', 'Ajustes y conexiones'],
@@ -206,14 +210,14 @@ export default function App() {
                 <BusinessSwitcher clients={clients} client={client} onSelect={setClient}
                   canAdd={canAddBusiness} onAdd={() => setNewBusinessOpen(true)} />
               )}
-              <Glow>
+              {canStartPipeline(role, authEnabled) && <Glow>
                 {/* En móvil queda solo el "+": la etiqueta se come el ancho del
                     título y la acción se entiende igual por el icono. */}
                 <Button variant="primary" onClick={() => setRunOpen(true)}
                   className="max-sm:px-3" title="Buscar leads">
                   <Plus size={15} /> <span className="max-sm:hidden">Buscar leads</span>
                 </Button>
-              </Glow>
+              </Glow>}
             </div>
           </header>
 
@@ -236,6 +240,8 @@ export default function App() {
                 <Route path="/forecast" element={<Forecast />} />
                 <Route path="/clientes" element={<Clientes />} />
                 <Route path="/clientes/:id/onboarding" element={<Onboarding />} />
+                <Route path="/conectar" element={<Conectar />} />
+                <Route path="/conversaciones" element={<Conversaciones />} />
                 <Route path="/finanzas" element={<Finanzas />} />
                 <Route path="/arquitectura" element={<Arquitectura />} />
                 <Route path="/agentes" element={<Agentes />} />
