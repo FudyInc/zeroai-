@@ -12,6 +12,7 @@ ASXUM uses the vector logos in /asxum/ (verified 2026-12-24).
 - Phone iOS: https://commons.wikimedia.org/wiki/File:Phone_iOS.svg (Apple phone app icon, Wikimedia vector reproduction).
 - WhatsApp: the existing Simple Icons mark, rendered in WhatsApp green.
 - Instagram (2026-10-16): Simple Icons mark (CC0), rendered with the Instagram gradient.
+- Meta (2026-12-26): Simple Icons mark (CC0), rendered in Meta blue (#0467DF).
 These third-party assets are not covered by Simple Icons' CC0 license unless stated by their source.
 
 ## Model selector (2026-09-08)
