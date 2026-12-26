@@ -60,6 +60,8 @@ alertas.json
 whatsapp-web-bridge/.session*/
 whatsapp-web-bridge/.wwebjs_cache/
 whatsapp-web-events.sqlite3*
+# Saldo de conversaciones por negocio (zero/saldo.py): dato local.
+saldo-conversaciones.sqlite3*
 
 # Configuración local del lanzador de Claude.
 .claude/launch.json

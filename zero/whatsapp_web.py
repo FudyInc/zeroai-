@@ -10,6 +10,7 @@ import math
 import os
 import re
 import signal
+import socket
 import sqlite3
 import subprocess
 import threading
@@ -119,6 +120,53 @@ def _client_ports() -> Dict[str, int]:
 
 def has_client_bridge(client_id: str) -> bool:
     return client_id == config.DEFAULT_INBOUND_CLIENT_ID or client_id in _client_ports()
+
+
+_client_bridge_lock = threading.Lock()
+
+
+def _puerto_libre(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def ensure_client_bridge(client_id: str) -> int:
+    """Deja andando el puente propio de este negocio sin reiniciar el servidor.
+
+    El puerto se guarda en WHATSAPP_WEB_CLIENT_PORTS (.env): el próximo arranque lo levanta
+    `start_bridge` igual que a los demás. RuntimeError con un texto que se puede mostrar."""
+    from ._env import set_env
+    if not client_id.isascii() or not client_id.isalnum():
+        raise RuntimeError("El identificador del negocio no sirve para una sesión de WhatsApp")
+    if client_id == config.DEFAULT_INBOUND_CLIENT_ID:
+        raise RuntimeError("Este negocio usa el puente principal")
+    if len(os.environ.get("WHATSAPP_WEB_BRIDGE_TOKEN", "")) < 32:
+        raise RuntimeError("Falta configurar WHATSAPP_WEB_BRIDGE_TOKEN")
+    with _client_bridge_lock:
+        ports = _client_ports()
+        port = ports.get(client_id)
+        if port is None:
+            if len(ports) >= config.WHATSAPP_WEB_PUENTES_MAX:
+                raise RuntimeError("Ya no quedan conexiones de WhatsApp disponibles en este servidor")
+            desde, hasta = config.WHATSAPP_WEB_PUERTOS_CLIENTES
+            port = next((p for p in range(desde, hasta + 1)
+                         if p not in ports.values() and _puerto_libre(p)), None)
+            if port is None:
+                raise RuntimeError("No hay un puerto libre para la sesión de WhatsApp")
+            set_env("WHATSAPP_WEB_CLIENT_PORTS",
+                    json.dumps({**ports, client_id: port}, separators=(",", ":")))
+        name = f"whatsapp-web-{client_id}"
+        if not any(t.name == name and t.is_alive() for t in _extra_bridge_threads):
+            _bridge_stop.clear()
+            thread = threading.Thread(target=_extra_bridge_loop, args=(client_id, port),
+                                      name=name, daemon=True)
+            _extra_bridge_threads.append(thread)
+            thread.start()
+    return port
 
 
 def _terminate_bridge_group(process: subprocess.Popen) -> None:
@@ -429,7 +477,7 @@ def _next_pending() -> Optional[Dict[str, str]]:
     with closing(_connect_events()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         rows = db.execute("SELECT id, payload, created, not_before FROM received WHERE status='pending' "
-                          "ORDER BY created, rowid").fetchall()
+                          "ORDER BY instr(payload, '\"sin_prioridad\": true') > 0, created, rowid").fetchall()
         now = time.time()
         for row in rows:
             if row[3] is not None and float(row[3]) > now:

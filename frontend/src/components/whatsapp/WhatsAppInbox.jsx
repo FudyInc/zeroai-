@@ -31,7 +31,7 @@ function leadForChat(leads, chatId) {
 /* Bandeja de WhatsApp Web conectada a los datos reales: estado del puente y QR,
    chats, mensajes, tomar/soltar chat y respuesta del equipo. La presentación vive
    en los componentes de esta carpeta; aquí solo se consulta y se decide qué mostrar. */
-export default function WhatsAppInbox({ client, expectedNumber, responseMode, leads = EMPTY }) {
+export default function WhatsAppInbox({ client, expectedNumber, responseMode, leads = EMPTY, atencion = true }) {
   const clientLabel = useClientLabel()
   const location = useLocation()
   const nav = useNavigate()
@@ -58,7 +58,7 @@ export default function WhatsAppInbox({ client, expectedNumber, responseMode, le
   const chats = useQuery({ queryKey: ['whatsapp-web-chats', client], queryFn: () => api.whatsappWebChats(client), enabled: ready, refetchInterval: 10000, retry: false })
   const attention = useQuery({
     queryKey: ['whatsapp-attention', client], queryFn: () => api.whatsappAttention(client),
-    enabled: showsAttentionQueue(client), refetchInterval: 30000, retry: false,
+    enabled: atencion && showsAttentionQueue(client), refetchInterval: 30000, retry: false,
   })
   const messages = useQuery({ queryKey: ['whatsapp-web-messages', client, selected], queryFn: () => api.whatsappWebMessages(client, selected), enabled: ready && !!selected, refetchInterval: 5000, retry: false })
 

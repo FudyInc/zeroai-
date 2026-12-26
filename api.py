@@ -39,7 +39,7 @@ load_env()   # secrets locales (.env) — los de Render env ya están en os.envi
 from zero.cloud_env import backed_up_keys, load_into_environ, save_secret
 load_into_environ()   # + secretos guardados en la nube (sobreviven a redeploys)
 from zero.agents import build_agents
-from zero.config import (REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLAS_PRESUPUESTO_GENERICAS,
+from zero.config import (PLAN_WHATSAPP_CLIENTES, REGLAS_CLIENTES_CON_FLUJO, REGLAS_FLUJO_A_MEDIDA, REGLAS_PRESUPUESTO_GENERICAS,
                          REGLAS_CLIENTE_DEFAULT, REGLAS_CLIENTE_ETIQUETAS, LOGIN_LOCK_BASE_SECONDS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_PAIR,
                          LOGIN_MAX_FAILS_PER_USER, LOGIN_MAX_TRUSTED_IPS_PER_USER, LOGIN_TRUSTED_IP_SECONDS,
                          LOGIN_MAX_TRACKED_KEYS, LOGIN_MAX_USERNAME_LEN, LOGIN_WINDOW_SECONDS, AGENCY_CLIENT_ID, CLIENT_DISPLAY_NAMES, CRM_OPEN_STAGES, CRM_STAGES,
@@ -211,11 +211,26 @@ _ROLE_ALLOWED: dict = {
         ("GET", "/api/instagram/status"),       # estado: conectado, formularios, última importación
         ("POST", "/api/instagram/forms"),       # guardar los IDs de formulario de SU cliente
     ),
+    # Cliente (Diego, 2026-12-26): el dueño de un negocio, acotado al suyo. Conecta sus
+    # canales, le cuenta al agente sobre su negocio, lo prueba y lee sus chats. No ve ni
+    # cambia plan, saldo, llaves, equipo, leads ni nada de otro negocio.
+    "cliente": (
+        ("GET", "/api/clients"),
+        ("GET", "/api/conectar"),               # api_conectar.py: estado y opciones de SU negocio
+        ("POST", "/api/conectar"),
+        ("GET", "/api/onboarding/sheets"),
+        ("POST", "/api/onboarding/entrada"),    # contarle al agente; no llama al modelo
+        ("POST", "/api/whatsapp/simulate"),     # descuenta de su saldo
+        ("GET", "/api/whatsapp/readiness"),
+        ("GET", "/api/whatsapp/web"),           # estado, chats, mensajes y fotos
+        ("POST", "/api/whatsapp/web/chats/*/messages"),
+        ("POST", "/api/whatsapp/web/chats/*/handoff"),
+    ),
 }
 
 # Roles que exigen alcance por cliente: sin app_metadata.clients -> 403 (fail
 # closed), y todo lo que tocan se acota a esa lista (ver _client_scope).
-_SCOPED_ROLES = frozenset({"operador"})
+_SCOPED_ROLES = frozenset({"operador", "cliente"})
 
 _CLIENT_NOT_FOUND = "cliente no encontrado"
 
@@ -317,6 +332,9 @@ async def auth_guard(request: Request, call_next):
         if role in _SCOPED_ROLES:
             if not identity.get("clients"):
                 return JSONResponse({"detail": "sin clientes asignados"}, status_code=403)
+            if role == "cliente" and any(c in PLAN_WHATSAPP_CLIENTES for c in identity["clients"]):
+                # El panel no crea esta cuenta; el script de consola podría.
+                return JSONResponse({"detail": "este negocio no tiene acceso de cliente"}, status_code=403)
             # Defensa en profundidad: además de la validación en cada handler,
             # cualquier ?client= fuera del alcance se corta acá (todos los
             # valores: FastAPI se queda con uno solo y no hay que adivinar cuál).
@@ -2540,6 +2558,8 @@ async def whatsapp_web_inbound(req: Request, background_tasks: BackgroundTasks):
         # messages. Persist the takeover synchronously so an in-flight draft
         # sees it before the event itself reaches the worker.
         _pause_owner_chat_before_queue(memory, message)
+    if allowed[0] not in PLAN_WHATSAPP_CLIENTES:
+        message["sin_prioridad"] = True   # la cola es una sola: PoolEdge no espera a los demás
     if not claim_event(message["id"], message):
         return {"received": 0, "duplicate": True}
     # Inbox worker will process it; do not also run in background task.
@@ -2556,14 +2576,35 @@ class Simulate(BaseModel):
     vendor_id: Optional[str] = None   # probar una personalidad sin asignarla
 
 
+_CONTACTO_PRUEBA = "panel:prueba"   # el chat de prueba cuenta como un contacto más
+
+
 @app.post("/api/whatsapp/simulate")
-def whatsapp_simulate(body: Simulate):
+def whatsapp_simulate(request: Request, body: Simulate):
     """Try the agent without WhatsApp: draft (don't send) a reply to a message, to
     evaluate how it answers business questions with the same local engine and
-    prompt used for real inbound WhatsApp. No delivery or CRM writes."""
+    prompt used for real inbound WhatsApp. No delivery or CRM writes.
+
+    Un negocio con saldo lo paga de su saldo, igual que un chat real: el modelo es el mismo."""
+    from zero import planes
+    _require_client(request, body.client)   # el cliente viene en el cuerpo: auth_guard no lo ve
     memory = make_memory(STATE_PATH)
     if body.client not in memory.clients:
         raise HTTPException(status_code=404, detail="cliente no encontrado")
+    prepago = planes.es_prepago(memory, body.client)
+    if not prepago and (getattr(request.state, "auth", None) or {}).get("role") == "cliente":
+        raise HTTPException(status_code=409, detail="Este negocio todavía no tiene conversaciones asignadas.")
+    if prepago or _client_scope(request) is not None:
+        # Un ensayo no puede costar más que un mensaje de WhatsApp: mismo largo, historial corto.
+        body.message, body.vendor_id, body.lead = body.message[:4096], None, None
+        body.history = [{"role": "lead" if t.get("role") == "lead" else "agent",
+                         "text": str(t.get("text") or "")[:4096]}
+                        for t in (body.history or [])[-20:] if isinstance(t, dict)]
+    if prepago:
+        motivo = planes.admitir_prepago(memory, body.client, _CONTACTO_PRUEBA)
+        if motivo:
+            raise HTTPException(status_code=409, detail=motivo)
+    inicio, res = datetime.now(timezone.utc), {}
     vendor = memory.get_vendor(body.vendor_id) if body.vendor_id else None
     try:
         agents, mode = _agents_whatsapp()
@@ -2572,6 +2613,9 @@ def whatsapp_simulate(body: Simulate):
             history=body.history, vendor=vendor)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"el agente falló: {e}")
+    finally:
+        if prepago and not res.get("reply"):
+            planes.devolver_prepago(memory, body.client, _CONTACTO_PRUEBA, inicio)
     # `quote` viene solo si el mensaje pidió precios de ítems del catálogo: el
     # presupuesto se calculó en código (zero/quotes.py), no lo inventó el modelo.
     return {"reply": res.get("reply") or "", "mode": mode,
@@ -4084,6 +4128,10 @@ def _scheduler_loop() -> None:
             _scheduler_tick()
         except Exception:   # noqa: BLE001 — un tick roto no debe matar el hilo
             pass
+
+
+from api_conectar import router as _conectar_router   # noqa: E402
+app.include_router(_conectar_router)
 
 
 @app.on_event("startup")

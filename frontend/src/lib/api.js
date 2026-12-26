@@ -271,6 +271,23 @@ export const api = {
   clientIntegrations: (c) => req('/api/integrations?client=' + q(c)),
   setClientIntegration: (c, channel, values) =>
     req('/api/integrations?client=' + q(c) + '&channel=' + q(channel), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values }) }),
+  /* «Conecta tu agente» (api_conectar.py). */
+  conectar: (c) => req('/api/conectar?client=' + q(c)),
+  conectarWhatsapp: (c) => req('/api/conectar/whatsapp?client=' + q(c)),
+  conectarWhatsappIniciar: (c) => req('/api/conectar/whatsapp/iniciar?client=' + q(c), { method: 'POST' }),
+  conectarWhatsappNumero: (c) => req('/api/conectar/whatsapp/numero?client=' + q(c), { method: 'POST' }),
+  conectarCorreo: (c, body) => req('/api/conectar/correo?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  conectarCorreoQuitar: (c) => req('/api/conectar/correo/quitar?client=' + q(c), { method: 'POST' }),
+  conectarMetaIniciar: (c) => req('/api/conectar/meta/iniciar?client=' + q(c), { method: 'POST' }),
+  conectarMetaTerminar: (c, body) => req('/api/conectar/meta/terminar?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  conectarMetaOpciones: (c) => req('/api/conectar/meta/opciones?client=' + q(c)),
+  conectarMetaElegir: (c, body) => req('/api/conectar/meta/elegir?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  conectarMetaQuitar: (c) => req('/api/conectar/meta/quitar?client=' + q(c), { method: 'POST' }),
+  conectarEncender: (c, activo) => req('/api/conectar/encender?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activo }) }),
+  accesos: (c) => req('/api/accesos?client=' + q(c)),
+  crearAcceso: (c, usuario, confirmar = false) => req('/api/accesos?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, confirmar }) }),
+  quitarAcceso: (c, usuario) => req('/api/accesos/quitar?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario }) }),
+  cargarSaldo: (c, body) => req('/api/saldo?client=' + q(c), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   agentsTelemetry: (limit = 40) => req('/api/agents/telemetry?limit=' + limit),
   setConfig: (body) =>
     req('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),

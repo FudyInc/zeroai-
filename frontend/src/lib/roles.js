@@ -35,7 +35,11 @@
 //   - Preferencias (2026-07-23): cro/cto/cco (y admin) — es personal (tema, por
 //     ahora), 100% cliente/localStorage, nada sensible ni de la agencia. El
 //     "operador" NO la tiene (decisión de Diego: Leads, Pipeline y Agentes por ahora).
+//   - "cliente" (2026-12-26): el dueño de un negocio, acotado al suyo. Solo «Conecta tu
+//     agente» y sus conversaciones; nada de la agencia.
 export const PAGE_ROLES = {
+  '/conectar': ['cliente'],
+  '/conversaciones': ['cliente'],
   '/': ['cro', 'cto', 'cco'],
   '/leads': ['cto', 'operador'],
   '/pipeline': ['cro', 'cto', 'cco', 'operador'],
@@ -71,12 +75,17 @@ export function canSeePage(path, role, authEnabled) {
 
 // Solo para mostrar — el rol real (permisos) sigue siendo "admin"/"cro"/"cto"
 // en todo el backend; esto es la etiqueta que ve el humano en el sidebar.
-export const ROLE_LABELS = { admin: 'CEO', cro: 'CRO', cto: 'CTO', cco: 'CCO', operador: 'Operador' }
+export const ROLE_LABELS = { admin: 'CEO', cro: 'CRO', cto: 'CTO', cco: 'CCO', operador: 'Operador', cliente: 'Cliente' }
 
 // Roles que solo operan sobre los clientes que se les asignaron. Para ellos la UI
 // no lista, sugiere ni deja escribir clientes fuera de su alcance.
-export const SCOPED_ROLES = ['operador']
+export const SCOPED_ROLES = ['operador', 'cliente']
 export const isScoped = (role) => SCOPED_ROLES.includes(role)
 
 // Dónde aterriza cada rol: el operador no ve el Dashboard (muestra todos los clientes).
-export const homePath = (role) => (isScoped(role) ? '/pipeline' : '/')
+export const homePath = (role) => (role === 'cliente' ? '/conectar' : isScoped(role) ? '/pipeline' : '/')
+
+// Coincide con POST /api/pipeline/start y /start-selected en api.py.
+export function canStartPipeline(role, authEnabled) {
+  return !authEnabled || ['admin', 'cro', 'cto', 'operador'].includes(role)
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canSeePage, homePath, isScoped, ROLE_LABELS } from './roles.js'
+import { canSeePage, canStartPipeline, homePath, PAGE_ROLES, isScoped, ROLE_LABELS } from './roles.js'
 
 test('operador ve Leads y Pipeline, nada más de la agencia', () => {
   assert.equal(canSeePage('/pipeline', 'operador', true), true)
@@ -24,7 +24,16 @@ test('homePath: operador aterriza en Pipeline, el resto en el Dashboard', () => 
   for (const r of ['admin', 'cro', 'cto', 'cco', null]) assert.equal(homePath(r), '/')
 })
 
-test('isScoped solo para operador', () => {
+test('cliente ve solo su conexión y sus conversaciones', () => {
+  const suyas = Object.keys(PAGE_ROLES).filter((p) => canSeePage(p, 'cliente', true))
+  assert.deepEqual(suyas, ['/conectar', '/conversaciones'])
+  assert.equal(homePath('cliente'), '/conectar')
+  assert.equal(canStartPipeline('cliente', true), false)
+  for (const r of ['cro', 'cto', 'cco', 'operador']) assert.equal(canSeePage('/conectar', r, true), false, r)
+})
+
+test('isScoped solo para operador y cliente', () => {
+  assert.equal(isScoped('cliente'), true)
   assert.equal(isScoped('operador'), true)
   for (const r of ['admin', 'cro', 'cto', 'cco', null, undefined]) assert.equal(isScoped(r), false)
 })

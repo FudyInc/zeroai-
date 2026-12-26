@@ -905,6 +905,50 @@ PLAN_WHATSAPP_CLIENTES = {
     DEFAULT_INBOUND_CLIENT_ID: {"plan": "a_medida", "cupo_conversaciones": None,
                                 "cupo_respuestas": None, "tope_diario_usd": 2.0},
 }
+# Saldo prepagado (zero/saldo.py, 2026-12-26). Hay UNA cuenta de Claude, la de ASXUM: al
+# negocio se le asignan conversaciones, nunca tokens ni créditos. Se corta en cero, no se
+# reinicia con el mes y un negocio no puede usar lo de otro. Quien está en
+# PLAN_WHATSAPP_CLIENTES queda fuera: su atención no depende de este registro.
+SALDO_ARCHIVO = "saldo-conversaciones.sqlite3"
+# Una conversación = un contacto durante WHATSAPP_VENTANA_CONVERSACION_H, hasta este número
+# de respuestas; después se descuenta otra (una sola charla eterna no se come el saldo real).
+SALDO_RESPUESTAS_POR_CONVERSACION = 20
+SALDO_RECARGA_MAX = 5_000               # tope por movimiento: atrapa un cero de más
+# Del saldo real de Claude, lo que nunca se reparte: es para contestar a los clientes de PoolEdge.
+SALDO_RESERVA_POOLEDGE_USD = 5.0
+# Con menos conversaciones medidas que esto en el mes, el costo promedio no es confiable.
+SALDO_COSTO_MIN_CONVERSACIONES = 5
+SALDO_COBERTURA_CACHE_S = 300
+
+# Autogestión («Conecta tu agente»). Cada número vinculado es un navegador abierto en este PC.
+WHATSAPP_WEB_PUERTOS_CLIENTES = (8811, 8850)
+WHATSAPP_WEB_PUENTES_MAX = 6
+# Correo con clave de aplicación: solo proveedores conocidos. El host nunca lo escribe el
+# cliente (si no, podría apuntar el servidor a una máquina de la red interna).
+CORREO_PROVEEDORES = {
+    "google": {"nombre": "Gmail o Google Workspace", "host": "smtp.gmail.com", "puerto": 587,
+               "dominios": ("gmail.com", "googlemail.com"),
+               "ayuda": "https://myaccount.google.com/apppasswords"},
+    "yahoo": {"nombre": "Yahoo", "host": "smtp.mail.yahoo.com", "puerto": 587,
+              "dominios": ("yahoo.com", "yahoo.es", "yahoo.cl"),
+              "ayuda": "https://login.yahoo.com/account/security"},
+    "icloud": {"nombre": "iCloud", "host": "smtp.mail.me.com", "puerto": 587,
+               "dominios": ("icloud.com", "me.com", "mac.com"),
+               "ayuda": "https://account.apple.com/account/manage"},
+    "zoho": {"nombre": "Zoho Mail", "host": "smtp.zoho.com", "puerto": 587,
+             "dominios": ("zoho.com", "zohomail.com"),
+             "ayuda": "https://accounts.zoho.com/home#security/app_password"},
+}
+CORREO_INTENTOS_MAX = 5                 # comprobaciones por negocio en la ventana
+CORREO_INTENTOS_VENTANA_S = 600
+# Conexión de Meta con un botón. Necesita META_APP_ID y META_APP_SECRET en .env; mientras la
+# app no pase la revisión de Meta, solo entran las personas agregadas como tester en ella.
+META_OAUTH_VERSION = "v26.0"
+META_OAUTH_RETORNO = "https://zeroai-six.vercel.app/conectar"   # META_OAUTH_RETORNO en .env la pisa
+META_OAUTH_PERMISOS = ("ads_read", "leads_retrieval", "pages_show_list", "pages_read_engagement",
+                       "pages_manage_ads", "instagram_basic")
+META_OAUTH_ESTADO_TTL_S = 900
+
 # Fotos en el chat del panel: se leen de WhatsApp al pedirlas, nunca se guardan. Los topes
 # protegen al navegador del puente, que es el mismo que responde a los clientes.
 WHATSAPP_CHAT_PHOTO = {
@@ -1734,8 +1778,8 @@ def project_funnel(contacted: int, rates: Dict[str, Any], deal_value: float) -> 
 # --- Login local de emergencia (users.json, ver zero/auth.py) -----------------
 # Roles que acepta scripts/crear-usuario-local.py. Debe coincidir con
 # {"admin", *api._ROLE_ALLOWED} (lo verifica un test). "operador" exige clientes.
-LOCAL_LOGIN_ROLES = ("admin", "cro", "cto", "cco", "operador")
-LOCAL_LOGIN_SCOPED_ROLES = ("operador",)
+LOCAL_LOGIN_ROLES = ("admin", "cro", "cto", "cco", "operador", "cliente")
+LOCAL_LOGIN_SCOPED_ROLES = ("operador", "cliente")
 LOCAL_LOGIN_MIN_PASSWORD_LEN = 12
 
 # Login con Google DIRECTO (sin Supabase), 2026-12-24: con Supabase bloqueado por cuota
@@ -1793,7 +1837,7 @@ RESPALDO_ARCHIVOS = (".env", "state.json", "crm.json", "crm-retenido.json", "use
 RESPALDO_DIRECTORIOS = (".runtime",)
 RESPALDO_SESIONES_WEB = "whatsapp-web-bridge/.session-*"
 RESPALDO_SESION_EXCLUIR = ("Cache", "Code Cache", "GPUCache", "Service Worker/CacheStorage")
-RESPALDO_SQLITE = ("whatsapp-web-events.sqlite3",)
+RESPALDO_SQLITE = ("whatsapp-web-events.sqlite3", SALDO_ARCHIVO)
 RESPALDO_RETENER = 14          # días que se conservan en el destino (el último de cada día)
 RESPALDO_RETENER_RECIENTES = 48  # además, los más nuevos: con copia cada hora, dos días completos
 RESPALDO_AVISO_VENTANA_MIN = 24 * 60  # corre cada hora: si falla seguido, un aviso al día
