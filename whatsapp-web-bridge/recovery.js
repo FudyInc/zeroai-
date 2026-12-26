@@ -27,4 +27,15 @@ function recoveryWindow(raw) {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : 1800
 }
 
-module.exports = { recentInbound, recoveryWindow }
+// Reintentos del rescate tras `ready`: la sincronización de chats puede tardar minutos.
+const RECOVERY_DELAYS_MS = [5000, 30000, 120000, 300000]
+
+// La cola entrante solo se entrega al backend con WhatsApp listo y tras un margen: justo en
+// `ready` los chats pueden no haber sincronizado y el backend no logra verificar el mensaje.
+const READY_GRACE_MS = 20000
+
+function canForward(state, msSinceReady) {
+  return state === 'ready' && Number.isFinite(msSinceReady) && msSinceReady >= READY_GRACE_MS
+}
+
+module.exports = { recentInbound, recoveryWindow, canForward, RECOVERY_DELAYS_MS, READY_GRACE_MS }
